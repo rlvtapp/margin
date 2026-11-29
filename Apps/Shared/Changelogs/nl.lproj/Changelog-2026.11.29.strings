@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "Slimmere herinnering voor vergeten bijlagen";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "De herinnering kijkt alleen naar wat je zelf schreef, niet naar je handtekening of geciteerde en doorgestuurde mail.";
+"Undo no longer crashes after sending" = "Herstellen crasht niet meer na het versturen";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "Herstellen in de editor na het versturen van een bericht werkt zoals het hoort, in plaats van Margin te sluiten.";

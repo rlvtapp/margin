@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "Klügere Erinnerung an vergessene Anhänge";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "Die Erinnerung prüft nur, was du geschrieben hast, nicht deine Signatur oder zitierte und weitergeleitete Mails.";
+"Undo no longer crashes after sending" = "Widerrufen stürzt nach dem Senden nicht mehr ab";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "Widerrufen im Editor nach dem Senden einer Nachricht funktioniert wie vorgesehen, statt Margin zu schließen.";

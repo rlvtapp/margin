@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "Smarter forgotten-attachment reminder";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "The reminder only looks at what you wrote, not your signature or quoted and forwarded mail.";
+"Undo no longer crashes after sending" = "Undo no longer crashes after sending";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "Undoing in the editor after sending a message works as it should, instead of closing Margin.";

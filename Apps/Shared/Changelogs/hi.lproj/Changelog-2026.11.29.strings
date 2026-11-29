@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "भूले गए अटैचमेंट का बेहतर रिमाइंडर";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "रिमाइंडर सिर्फ़ वही देखता है जो आपने लिखा है, आपका हस्ताक्षर या उद्धृत और फ़ॉरवर्ड किया गया मेल नहीं।";
+"Undo no longer crashes after sending" = "भेजने के बाद पूर्ववत करने पर अब क्रैश नहीं";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "संदेश भेजने के बाद एडिटर में पूर्ववत करना अब Margin को बंद करने के बजाय ठीक से काम करता है।";

@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "Более умное напоминание о забытых вложениях";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "Напоминание учитывает только то, что вы написали, а не подпись, цитаты и пересланные письма.";
+"Undo no longer crashes after sending" = "Отмена больше не вызывает сбой после отправки";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "Отмена в редакторе после отправки письма работает как надо, а не закрывает Margin.";

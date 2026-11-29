@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "添付ファイルの付け忘れ通知がより賢く";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "通知はあなたが書いた部分だけを確認し、署名や引用・転送されたメールは対象外です。";
+"Undo no longer crashes after sending" = "送信後の取り消しでクラッシュしなくなりました";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "メッセージの送信後にエディタで取り消しても、Marginが終了せず正しく動作します。";

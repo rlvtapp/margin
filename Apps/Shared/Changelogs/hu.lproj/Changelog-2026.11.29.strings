@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "Okosabb emlékeztető az elfelejtett mellékletekre";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "Az emlékeztető csak azt nézi, amit te írtál, az aláírásodat, az idézett és a továbbított leveleket nem.";
+"Undo no longer crashes after sending" = "A visszavonás már nem omlik össze küldés után";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "Ha üzenetküldés után visszavonsz valamit a szerkesztőben, az rendesen működik, és nem zárja be a Margint.";

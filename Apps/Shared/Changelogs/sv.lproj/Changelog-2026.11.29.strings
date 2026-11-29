@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "Smartare påminnelse om glömda bilagor";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "Påminnelsen tittar bara på det du skrivit, inte på din signatur eller citerade och vidarebefordrade mejl.";
+"Undo no longer crashes after sending" = "Ångra kraschar inte längre efter att du skickat";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "Att ångra i redigeraren efter att du skickat ett meddelande fungerar som det ska i stället för att stänga Margin.";

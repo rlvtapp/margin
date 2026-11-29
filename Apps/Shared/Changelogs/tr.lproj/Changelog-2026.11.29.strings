@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "Unutulan ek için daha akıllı hatırlatıcı";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "Hatırlatıcı yalnızca sizin yazdıklarınıza bakar; imzanıza, alıntılanan veya iletilen postalara bakmaz.";
+"Undo no longer crashes after sending" = "Gönderdikten sonra Geri Al artık çökmüyor";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "İleti gönderdikten sonra düzenleyicide geri almak, Margin'i kapatmak yerine olması gerektiği gibi çalışır.";

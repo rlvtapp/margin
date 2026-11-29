@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "更聰明的遺漏附件提醒";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "提醒只檢查你寫的內容，不包括你的簽名以及引用和轉寄的郵件。";
+"Undo no longer crashes after sending" = "傳送後還原不再當機";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "傳送郵件後在編輯器中還原可以正常運作，不會再導致 Margin 關閉。";

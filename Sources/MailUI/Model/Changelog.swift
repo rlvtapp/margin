@@ -29,6 +29,14 @@ public enum Changelog {
     /// Newest first. Add a release at the top when tagging a new version.
     public static var releases: [ChangelogRelease] {
         [
+            ChangelogRelease(version: "2026.11.29", isFix: true, changes: [
+                .init(symbol: "arrow.uturn.backward", hue: 0,
+                      title: String(localized: "Undo no longer crashes after sending", table: "Changelog-2026.11.29"),
+                      detail: String(localized: "Undoing in the editor after sending a message works as it should, instead of closing Margin.", table: "Changelog-2026.11.29")),
+                .init(symbol: "paperclip", hue: 1,
+                      title: String(localized: "Smarter forgotten-attachment reminder", table: "Changelog-2026.11.29"),
+                      detail: String(localized: "The reminder only looks at what you wrote, not your signature or quoted and forwarded mail.", table: "Changelog-2026.11.29")),
+            ]),
             ChangelogRelease(version: "2026.11.24", isFix: true, changes: [
                 .init(symbol: "calendar", hue: 0,
                       title: String(localized: "Gmail calendars connect again", table: "Changelog-2026.11.24"),

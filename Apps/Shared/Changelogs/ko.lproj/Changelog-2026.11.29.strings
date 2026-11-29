@@ -1,0 +1,5 @@
+/* Margin 2026.11.29 release titles and descriptions. */
+"Smarter forgotten-attachment reminder" = "더 똑똑해진 첨부 파일 누락 알림";
+"The reminder only looks at what you wrote, not your signature or quoted and forwarded mail." = "알림은 직접 작성한 내용만 확인하며, 서명이나 인용·전달된 메일은 확인하지 않습니다.";
+"Undo no longer crashes after sending" = "보낸 후 실행 취소 시 더 이상 충돌하지 않음";
+"Undoing in the editor after sending a message works as it should, instead of closing Margin." = "메시지를 보낸 후 편집기에서 실행 취소해도 Margin이 종료되지 않고 제대로 작동합니다.";

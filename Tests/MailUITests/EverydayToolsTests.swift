@@ -141,6 +141,15 @@ import Testing
         // Quoted mail isn't what was written; whether it mentions a file is the assistant's call.
         state.draft.text = "See you then.\n> Attached is the plan."
         #expect(state.writtenText == "See you then.")
+
+        // The signature isn't what was written either: a disclaimer about attachments in it
+        // shouldn't ask about a file on every message.
+        model.setSignature("Alex\nThis email and any attachments are confidential.", for: account.id)
+        model.startCompose()
+        var signed = try #require(model.compose)
+        #expect(signed.writtenText.isEmpty)
+        signed.draft.text = "See you then." + signed.draft.text
+        #expect(signed.writtenText == "See you then.")
     }
 
     @Test func unsubscribeAndCodes() async throws {

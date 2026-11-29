@@ -145,7 +145,8 @@ The block editor that used to be in Settings → Experimental is gone: Margin ha
 Relevate's native editor, and the composer above is the one editor.
 
 **Forgotten attachment:** before sending with nothing attached, the quick assistant reads what
-you wrote (not the quoted mail) and says whether it says a file is coming with it, in any language
+you wrote (not the quoted or forwarded mail, nor the signature, whose disclaimers often mention
+attachments) and says whether it says a file is coming with it, in any language
 (`MailModel.forgotAttachment`, `MailIntelligence.mentionsAttachment`). It waits 3 seconds at most,
 then sends. With AI off there's no reminder: no word list guesses it. It can be turned off in
 Settings → Writing.

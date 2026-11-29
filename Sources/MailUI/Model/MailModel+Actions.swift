@@ -475,9 +475,14 @@ public struct ComposeState: Equatable {
         return draft.inReplyTo == nil && !draft.subject.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    /// What was written, without the quoted mail it answers (which can mention earlier files).
+    /// What was written: without the signature and "Sent from Margin" (a disclaimer such as "this
+    /// email and any attachments are confidential" isn't a file coming along), and without quoted
+    /// or forwarded mail, which can mention earlier files.
     public var writtenText: String {
-        draft.text.components(separatedBy: "\n>").first ?? draft.text
+        var text = draft.text
+        if let sentFrom, text.hasSuffix(sentFrom) { text.removeLast(sentFrom.count) }
+        if let signature, text.hasSuffix(signature) { text.removeLast(signature.count) }
+        return WritingProfile.ownWriting(text, signature: signature)
     }
 
     /// The message as it goes out. `includingForward` false leaves the forwarded email off, for

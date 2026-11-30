@@ -120,7 +120,7 @@ extension MailModel {
 
     /// Whether any account lets Margin read its calendar.
     public var readsAccountCalendars: Bool {
-        accounts.contains { usesAccountCalendar($0) }
+        calendarSources.contains { usesAccountCalendar($0) }
     }
 
     /// Everything on the calendar between two moments, soonest first: account calendars, and
@@ -311,7 +311,7 @@ extension MailModel {
         await refreshColleagues(around: day, force: force)
         if !force, let range = calendarEventsRange, range.contains(start), range.contains(end) { return }
         var readers: [(UUID, any CalendarReading)] = []
-        for account in accounts where usesAccountCalendar(account) {
+        for account in calendarSources where usesAccountCalendar(account) {
             do {
                 if let reader = try await calendarAdapter(for: account) as? any CalendarReading {
                     readers.append((account.id, reader))

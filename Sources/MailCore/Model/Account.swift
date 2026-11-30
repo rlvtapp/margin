@@ -88,6 +88,14 @@ public struct MailAccount: Identifiable, Hashable, Codable, Sendable {
     /// False keeps this mailbox off the signatures shared by all mailboxes or its workspace;
     /// nil or true uses them when it has none of its own.
     public var usesSharedSignatures: Bool?
+    /// True for an account added for its calendar alone: it has no mail in Margin (no inbox,
+    /// no sending), only its calendar and contacts. Kept with the other accounts and synced
+    /// with them, but `MailModel` holds it apart (`calendarAccounts`), so mail never sees it.
+    public var calendarOnly: Bool?
+    /// What this account is used for beside mail (its calendar and contacts, rules…), as
+    /// chosen when it was added or last signed in to: what signing in asks for, on the same
+    /// page as mail. Nil for accounts from before this was kept; what was granted stands in.
+    public var extras: Set<APIAccess>?
     /// The shared signatures this mailbox falls back on, filled in by the app (its workspace's,
     /// else all mailboxes'). Never saved.
     public var sharedSignatures = Unsaved<SharedSignatures>(nil)

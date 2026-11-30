@@ -52,7 +52,7 @@ extension MailModel {
     /// ⌃2, ⌃3… shortcuts all follow it.
     public func moveAccounts(from source: IndexSet, to destination: Int) {
         accounts.move(fromOffsets: source, toOffset: destination)
-        try? environment.accounts.save(accounts)
+        saveAccounts()
     }
 
     /// Moves one mailbox up (-1) or down (1) a place.
@@ -61,7 +61,7 @@ extension MailModel {
         let target = index + step
         guard accounts.indices.contains(target) else { return }
         accounts.swapAt(index, target)
-        try? environment.accounts.save(accounts)
+        saveAccounts()
     }
 
     /// Moves a dragged mailbox to where another one is.
@@ -69,7 +69,7 @@ extension MailModel {
         guard id != other, let from = accounts.firstIndex(where: { $0.id == id }),
               let to = accounts.firstIndex(where: { $0.id == other }) else { return }
         accounts.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
-        try? environment.accounts.save(accounts)
+        saveAccounts()
     }
 
     /// Puts these mailboxes in this order, in the places they already take among the others
@@ -82,7 +82,7 @@ extension MailModel {
         for (place, account) in zip(places, wanted) { reordered[place] = account }
         guard reordered.map(\.id) != accounts.map(\.id) else { return }
         accounts = reordered
-        try? environment.accounts.save(accounts)
+        saveAccounts()
     }
 
     func canMoveAccount(_ id: UUID, by step: Int) -> Bool {

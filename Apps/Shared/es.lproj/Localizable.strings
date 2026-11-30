@@ -615,6 +615,7 @@
 "Just mail" = "Solo correo";
 "Kaan, who makes Margin" = "Kaan, quien hace Margin";
 "Keep" = "Conservar";
+"Keep Only Calendar" = "Conservar solo el calendario";
 "Keep quiet (no alert)" = "Silenciar (sin aviso)";
 "Keyboard Shortcuts" = "Atajos de teclado";
 "Keyboard shortcuts" = "Atajos de teclado";
@@ -665,6 +666,8 @@
 "Looking…" = "Buscando…";
 /* A reaction to a message */
 "Love" = "Me encanta";
+"Mail" = "Correo";
+"Mail and calendar" = "Correo y calendario";
 "Mail from Margin on your iPhone shows up here." = "El correo de Margin en tu iPhone aparece aquí.";
 "Mail goes straight between this device and your provider. No account to make, nothing tracked." = "El correo va directo entre este dispositivo y tu proveedor. Sin cuenta que crear, sin rastreo.";
 "Mail goes straight between this device and your provider. Passwords and tokens stay in this device's Keychain." = "El correo va directamente entre este dispositivo y tu proveedor. Las contraseñas y los tokens se quedan en el llavero de este dispositivo.";
@@ -705,6 +708,7 @@
 "Margin quit unexpectedly" = "Margin se ha cerrado inesperadamente";
 "Margin quit unexpectedly. What were you doing just before?" = "Margin se ha cerrado inesperadamente. ¿Qué estabas haciendo justo antes?";
 "Margin shows meetings from invitations in your mail. To see your whole calendar, turn on Calendar for an account in Settings." = "Margin muestra las reuniones de las invitaciones de tu correo. Para ver todo tu calendario, activa Calendario en una cuenta en Ajustes.";
+"Margin wasn't allowed to see this calendar. Try again and allow the calendar." = "Margin no tiene permiso para ver este calendario. Inténtalo de nuevo y permite el calendario.";
 "Margin works well either way. You can change this later in Settings → AI." = "Margin funciona bien de las dos formas. Puedes cambiarlo más tarde en Ajustes → IA.";
 "Margin's own language, apart from the system's." = "El idioma de Margin, aparte del del sistema.";
 "Margin's relay" = "Relé de Margin";
@@ -872,6 +876,7 @@
 "Off" = "Desactivado";
 "Off means apps can only open a draft in Margin for you to send yourself." = "Si está desactivado, las apps solo pueden abrir un borrador en Margin para que lo envíes tú.";
 "Off, Margin checks for mail every so often instead: every 15 minutes to every few hours." = "Desactivado, Margin busca correo de vez en cuando: cada 15 minutos o cada pocas horas.";
+"Off: only this account's calendar comes into Margin." = "Desactivado: solo el calendario de esta cuenta llega a Margin.";
 "Offer to translate" = "Ofrecer traducción";
 "Offline · showing saved mail" = "Sin conexión · mostrando correo guardado";
 "Offline. Showing saved mail; it keeps trying." = "Sin conexión. Se muestra el correo guardado; sigue intentándolo.";
@@ -889,6 +894,7 @@
 "Only VIPs and sign-in codes" = "Solo VIP y códigos de inicio de sesión";
 "Only between dates" = "Solo entre fechas";
 "Only busy times are shared, never what." = "Solo se comparten las horas ocupadas, nunca el qué.";
+"Only your calendar and contacts are asked for, never your mail." = "Solo se piden tu calendario y tus contactos, nunca tu correo.";
 "Open" = "Abrir";
 "Open %@" = "Abrir %@";
 "Open AI Apps" = "Abrir apps de IA";
@@ -1155,6 +1161,8 @@
 "Side by side" = "Lado a lado";
 "Sign In" = "Iniciar sesión";
 "Sign In Again…" = "Volver a iniciar sesión…";
+"Sign In Without Calendar" = "Iniciar sesión sin calendario";
+"Sign In with Calendar" = "Iniciar sesión con calendario";
 "Sign in again" = "Volver a iniciar sesión";
 "Sign in at account.apple.com." = "Inicia sesión en account.apple.com.";
 "Sign in in the browser" = "Iniciar sesión en el navegador";
@@ -1369,6 +1377,7 @@
 "This invitation has no organizer to answer." = "Esta invitación no tiene organizador al que responder.";
 "This is a draft you haven't sent." = "Este es un borrador que no has enviado.";
 "This mailbox is already in Margin." = "Este buzón ya está en Margin.";
+"This mailbox's calendar can come along on the same page. Your mail and settings stay as they are." = "El calendario de este buzón puede venir en la misma página. Tu correo y tus ajustes se quedan como están.";
 "This mailbox's server doesn't keep rules, so rules for it run only while Margin is open." = "El servidor de este buzón no guarda reglas, así que sus reglas solo funcionan mientras Margin está abierto.";
 "This provider doesn't let apps set automatic replies. Use its website." = "Este proveedor no deja que las apps configuren respuestas automáticas. Usa su web.";
 "This sender" = "Este remitente";
@@ -1539,11 +1548,13 @@
 "You're not going · %@ has been told" = "No vas a ir · se ha avisado a %@";
 "Your @icloud.com address" = "Tu dirección @icloud.com";
 "Your mail" = "Tu correo";
+"Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Tu correo y tu calendario se permiten en la misma página. Tu correo y tus ajustes se quedan como están.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "Tu correo y tus ajustes se quedan como están. Si tu proveedor usa contraseñas de aplicación, introduce una de ellas.";
 "Your mail goes straight to your provider." = "Tu correo va directo a tu proveedor.";
 "Your mail is ready. Everything here can be changed later in Settings." = "Tu correo está listo. Puedes cambiar todo esto más tarde en Ajustes.";
 "Your mailboxes" = "Tus buzones";
 "Your mailboxes and settings on all your devices. Passwords stay encrypted end to end." = "Tus buzones y ajustes en todos tus dispositivos. Las contraseñas siguen cifradas de extremo a extremo.";
+"Your meetings in Margin, allowed on the same page as your mail." = "Tus reuniones en Margin, permitidas en la misma página que tu correo.";
 "Your meetings, bills and conversations, answered from what's on this device." = "Tus reuniones, facturas y conversaciones, respondidas con lo que hay en este dispositivo.";
 "Your name" = "Tu nombre";
 "Your organization hasn't allowed Margin to list meeting rooms." = "Tu organización no ha permitido a Margin ver las salas.";

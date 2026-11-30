@@ -615,6 +615,7 @@
 "Just mail" = "Csak levelezés";
 "Kaan, who makes Margin" = "Kaan, a Margin készítője";
 "Keep" = "Megtartás";
+"Keep Only Calendar" = "Csak a naptár megtartása";
 "Keep quiet (no alert)" = "Csendben (értesítés nélkül)";
 "Keyboard Shortcuts" = "Billentyűparancsok";
 "Keyboard shortcuts" = "Billentyűparancsok";
@@ -665,6 +666,8 @@
 "Looking…" = "Keresés…";
 /* A reaction to a message */
 "Love" = "Imádom";
+"Mail" = "Levelek";
+"Mail and calendar" = "Levelek és naptár";
 "Mail from Margin on your iPhone shows up here." = "A Margin iPhone-os verziójából küldött levelek itt jelennek meg.";
 "Mail goes straight between this device and your provider. No account to make, nothing tracked." = "A levelek közvetlenül az eszköz és a szolgáltató között mennek. Nincs regisztráció, nincs követés.";
 "Mail goes straight between this device and your provider. Passwords and tokens stay in this device's Keychain." = "A levelek közvetlenül a készüléked és a szolgáltatód között mozognak. A jelszavak és a tokenek a készüléked Kulcskarikáján maradnak.";
@@ -705,6 +708,7 @@
 "Margin quit unexpectedly" = "A Margin váratlanul kilépett";
 "Margin quit unexpectedly. What were you doing just before?" = "A Margin váratlanul kilépett. Mit csináltál közvetlenül előtte?";
 "Margin shows meetings from invitations in your mail. To see your whole calendar, turn on Calendar for an account in Settings." = "A Margin a leveleidben kapott meghívókból származó megbeszéléseket mutatja. A teljes naptárhoz kapcsold be a Naptárat egy fióknál a Beállításokban.";
+"Margin wasn't allowed to see this calendar. Try again and allow the calendar." = "A Margin nem kapott engedélyt a naptár megtekintésére. Próbáld újra, és engedélyezd a naptárat.";
 "Margin works well either way. You can change this later in Settings → AI." = "A Margin így is, úgy is jól működik. Ezt később a Beállítások → MI alatt módosíthatod.";
 "Margin's own language, apart from the system's." = "A Margin saját nyelve, a rendszertől függetlenül.";
 "Margin's relay" = "A Margin továbbítója";
@@ -872,6 +876,7 @@
 "Off" = "Ki";
 "Off means apps can only open a draft in Margin for you to send yourself." = "Kikapcsolva az alkalmazások csak megnyithatnak egy piszkozatot a Marginban, amit te küldesz el.";
 "Off, Margin checks for mail every so often instead: every 15 minutes to every few hours." = "Kikapcsolva a Margin időnként néz rá: 15 percenként vagy néhány óránként.";
+"Off: only this account's calendar comes into Margin." = "Ki: csak a fiók naptára kerül a Marginba.";
 "Offer to translate" = "Fordítás felajánlása";
 "Offline · showing saved mail" = "Offline · a mentett levelek láthatók";
 "Offline. Showing saved mail; it keeps trying." = "Offline. A mentett leveleket mutatja, és tovább próbálkozik.";
@@ -889,6 +894,7 @@
 "Only VIPs and sign-in codes" = "Csak VIP-ek és bejelentkezési kódok";
 "Only between dates" = "Csak két dátum között";
 "Only busy times are shared, never what." = "Csak a foglalt időpontok látszanak, az nem, hogy mivel.";
+"Only your calendar and contacts are asked for, never your mail." = "Csak a naptáradat és a névjegyeidet kéri, a leveleidet soha.";
 "Open" = "Megnyitás";
 "Open %@" = "%@ megnyitása";
 "Open AI Apps" = "MI-alkalmazások megnyitása";
@@ -1155,6 +1161,8 @@
 "Side by side" = "Egymás mellett";
 "Sign In" = "Belépés";
 "Sign In Again…" = "Bejelentkezés újra…";
+"Sign In Without Calendar" = "Bejelentkezés naptár nélkül";
+"Sign In with Calendar" = "Bejelentkezés naptárral";
 "Sign in again" = "Bejelentkezés újra";
 "Sign in at account.apple.com." = "Jelentkezz be az account.apple.com oldalon.";
 "Sign in in the browser" = "Belépés a böngészőben";
@@ -1369,6 +1377,7 @@
 "This invitation has no organizer to answer." = "Ennek a meghívónak nincs szervezője, akinek válaszolni lehetne.";
 "This is a draft you haven't sent." = "Ez egy piszkozat, amit még nem küldtél el.";
 "This mailbox is already in Margin." = "Ez a postafiók már szerepel a Marginban.";
+"This mailbox's calendar can come along on the same page. Your mail and settings stay as they are." = "A postafiók naptára ugyanazon az oldalon jöhet. A leveleid és a beállításaid változatlanok maradnak.";
 "This mailbox's server doesn't keep rules, so rules for it run only while Margin is open." = "Ennek a postafióknak a szervere nem tárol szabályokat, ezért a szabályai csak akkor futnak, ha a Margin nyitva van.";
 "This provider doesn't let apps set automatic replies. Use its website." = "Ez a szolgáltató nem engedi, hogy alkalmazások automatikus választ állítsanak be. Használd a webhelyét.";
 "This sender" = "Ez a feladó";
@@ -1539,11 +1548,13 @@
 "You're not going · %@ has been told" = "Nem veszel részt · %@ értesítve";
 "Your @icloud.com address" = "A @icloud.com-os címed";
 "Your mail" = "A leveleid";
+"Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "A leveleidet és a naptáradat ugyanazon az oldalon engedélyezed. A leveleid és a beállításaid változatlanok maradnak.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "A leveleid és a beállításaid változatlanok maradnak. Ha a szolgáltatód alkalmazásjelszavakat használ, egy olyat adj meg.";
 "Your mail goes straight to your provider." = "A leveleid egyenesen a szolgáltatódhoz mennek.";
 "Your mail is ready. Everything here can be changed later in Settings." = "A leveleid készen állnak. Mindezt később a Beállításokban módosíthatod.";
 "Your mailboxes" = "Postafiókjaid";
 "Your mailboxes and settings on all your devices. Passwords stay encrypted end to end." = "A postafiókjaid és beállításaid minden eszközödön. A jelszavak végpontok között titkosítva maradnak.";
+"Your meetings in Margin, allowed on the same page as your mail." = "A megbeszéléseid a Marginban, a levelekkel egy oldalon engedélyezve.";
 "Your meetings, bills and conversations, answered from what's on this device." = "Az értekezleteid, számláid és beszélgetéseid, az eszközön lévő adatokból.";
 "Your name" = "A neved";
 "Your organization hasn't allowed Margin to list meeting rooms." = "A szervezeted nem engedte, hogy a Margin listázza a termeket.";

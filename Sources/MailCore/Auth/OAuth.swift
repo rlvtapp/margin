@@ -112,6 +112,7 @@ public struct OAuthClient: Sendable {
             var error: String?
             var error_description: String?
             var id_token: String?
+            var scope: String?
         }
         let payload = try JSONDecoder().decode(Payload.self, from: data)
         guard let access = payload.access_token, (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -125,6 +126,8 @@ public struct OAuthClient: Sendable {
         )
         tokens.signedInAs = payload.id_token.flatMap(Self.address(inIdentityToken:)) ?? previous?.signedInAs
         tokens.signedInName = payload.id_token.flatMap(Self.name(inIdentityToken:)) ?? previous?.signedInName
+        tokens.grantedScopes = payload.scope.map { $0.split(whereSeparator: \.isWhitespace).map(String.init) }
+            ?? previous?.grantedScopes
         return tokens
     }
 
@@ -161,6 +164,9 @@ public struct OAuthTokens: Codable, Sendable {
     public var signedInAs: String?
     /// The person's name from the same token, for the sender name.
     public var signedInName: String?
+    /// What the provider said yes to, when it said (people can untick a permission on Google's
+    /// page). Nil: not told, so everything asked for counts as granted.
+    public var grantedScopes: [String]?
 
     public init(accessToken: String, refreshToken: String?, expiresAt: Date) {
         self.accessToken = accessToken
@@ -349,5 +355,44 @@ enum FormEncoding {
         return form.sorted { $0.key < $1.key }
             .map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }
             .joined(separator: "&")
+    }
+}
+
+extension OAuthTokens {
+    /// Which of `wanted` these tokens cover: each counts when its main scope was granted (the
+    /// first it asks for: calendar events, contacts…). Side scopes that some accounts never get
+    /// (shared calendars, the work directory) don't decide it. Microsoft may answer with short
+    /// names (`Calendars.ReadWrite`) for the URLs asked.
+    public func covers(_ wanted: Set<APIAccess>, on provider: OAuthProviderID) -> Set<APIAccess> {
+        guard let grantedScopes else { return wanted }
+        let short = { (scope: String) in (scope.split(separator: "/").last.map(String.init) ?? scope).lowercased() }
+        let granted = Set(grantedScopes.map(short))
+        return wanted.filter { access in
+            access.scopes(for: provider).first.map { granted.contains(short($0)) } ?? true
+        }
+    }
+}
+
+extension OAuthClientRegistry {
+    /// The mail sign-in that also asks for `extras` on the same page, so an account's calendar
+    /// (and whatever else it uses) never needs a second sign-in. Google adds them to what was
+    /// granted before (`include_granted_scopes`).
+    public func client(for provider: OAuthProviderID, alsoAskingFor extras: Set<APIAccess>) -> OAuthClient? {
+        client(for: provider).map { adding(extras, to: $0, provider: provider) }
+    }
+
+    /// The same for a mailbox that's set up. A shared mailbox signs in for its mail only.
+    public func client(for account: MailAccount, alsoAskingFor extras: Set<APIAccess>) -> OAuthClient? {
+        guard let client = client(for: account), case .oauth(let provider, _) = account.auth else { return nil }
+        return account.sharedMailbox == nil ? adding(extras, to: client, provider: provider) : client
+    }
+
+    private func adding(_ extras: Set<APIAccess>, to client: OAuthClient, provider: OAuthProviderID) -> OAuthClient {
+        var client = client
+        guard !extras.isEmpty, let more = self.client(for: provider, access: extras) else { return client }
+        client.scopes += more.scopes.filter { !client.scopes.contains($0) }
+        client.laterScopes = more.laterScopes
+        if provider == .google { client.extraParameters["include_granted_scopes"] = "true" }
+        return client
     }
 }

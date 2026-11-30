@@ -443,16 +443,21 @@ extension MailModel {
     /// Saves a mailbox's sender name, aliases and signatures.
     public func update(_ account: MailAccount) {
         guard let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
+        var account = account
+        // What it's connected for beside mail belongs to its sign-in, not to the editor's copy,
+        // which may be older than a calendar just turned on or off.
+        account.extras = accounts[index].extras
+        account.calendarOnly = accounts[index].calendarOnly
         accounts[index] = account
         providers[account.id] = nil
-        try? environment.accounts.save(accounts)
+        saveAccounts()
     }
 
     public func setSignature(_ signature: String, for accountID: UUID) {
         guard let index = accounts.firstIndex(where: { $0.id == accountID }) else { return }
         // New words replace the formatted version too, so what's sent matches them.
         accounts[index].setSignature(NamedSignature(name: NamedSignature.defaultName, text: signature))
-        try? environment.accounts.save(accounts)
+        saveAccounts()
     }
 }
 

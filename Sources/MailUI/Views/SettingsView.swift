@@ -106,7 +106,8 @@ public struct MailSettingsView: View {
 
     @ViewBuilder
     private var detail: some View {
-        if let mailbox, model.account(mailbox) != nil {
+        // Mailboxes only: one just turned calendar-only has no mail settings left.
+        if let mailbox, model.accounts.contains(where: { $0.id == mailbox }) {
             SignatureEditor(model: model, accountID: mailbox, isEmbedded: true)
         } else {
             SettingsDetail(model: model, page: page, editingAccount: $editingAccount)

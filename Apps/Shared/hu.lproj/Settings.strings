@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "Halasztott levelek visszahozva";
 "Build %@" = "Build: %@";
 "Buttons on hover" = "Gombok rámutatáskor";
+"Calendar" = "Naptár";
+"Calendar and contacts, without mail" = "Naptár és névjegyek, levelek nélkül";
+"Calendar only" = "Csak naptár";
+"Calendars" = "Naptárak";
 "Cancel" = "Mégse";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "Laza, Hivatalos, Rövid…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "Bejelentkezési kódok másolása érkezéskor";
 "Copy to…" = "Másolás ide…";
 "Copying and typing the codes that arrive by mail." = "A levélben érkező kódok másolása és beírása.";
+"Couldn't connect the calendar" = "Nem sikerült csatlakoztatni a naptárat";
 "Couldn't reach %@. Is it running?" = "Nem érhető el: %@. Fut?";
 "Couldn't read that file." = "Nem sikerült beolvasni a fájlt.";
 "Dark" = "Sötét";
@@ -207,12 +212,18 @@
 "Instant notifications" = "Azonnali értesítések";
 "Instructions for the assistant" = "Utasítások az asszisztensnek";
 "Its default model" = "Az alapértelmezett modellje";
+"Its events stay with your provider. You can add the account again later." = "Az események a szolgáltatódnál maradnak. A fiókot később újra hozzáadhatod.";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "A levelei kikerülnek a Marginból, és a szerveren maradnak. A naptára a Margin Naptárában marad.";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "A megbeszélései a Margin Naptárában jelennek meg. Újbóli bejelentkezéskor a naptárat a levelekkel egy oldalon kéri.";
 "Its own come first. Those from %@ are in the signature menu while writing." = "A sajátjai az elsők. A(z) %@ aláírásai írás közben az aláírás menüben vannak.";
 "Its own words" = "Saját szöveg";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "A levélszemetet, a Kukát és a bejelentkezési kódokat soha nem mutatjuk meg az MI-alkalmazásoknak.";
 "Just the people you marked as VIP, plus sign-in codes." = "Csak akiket VIP-nek jelöltél, plusz bejelentkezési kódok.";
 "Just the words, in Margin's own font. Fastest and calmest." = "Csak a szöveg, a Margin betűtípusával. A leggyorsabb és legnyugodtabb.";
+"Keep Only Calendar" = "Csak a naptár megtartása";
+"Keep Only Calendar…" = "Csak a naptár megtartása…";
 "Keep on this device" = "Megtartás ezen az eszközön";
+"Keep only this account's calendar?" = "Csak a fiók naptárát tartod meg?";
 "Keep your setup the same on every device, or move it to another one." = "Tartsd egyformán a beállításaidat minden eszközön, vagy vidd át egy másikra.";
 "Keyboard" = "Billentyűzet";
 "Language" = "Nyelv";
@@ -377,6 +388,7 @@
 "Reminder sound" = "Emlékeztető hangja";
 "Remove" = "Eltávolítás";
 "Remove Rule" = "Szabály eltávolítása";
+"Remove this calendar from Margin?" = "Eltávolítod ezt a naptárat a Marginból?";
 "Remove this mailbox from Margin?" = "Eltávolítod ezt a postafiókot a Marginból?";
 "Remove this rule from the server?" = "Eltávolítod ezt a szabályt a szerverről?";
 "Removed a label" = "Címke eltávolítva";
@@ -421,7 +433,9 @@
 "Show button names" = "Gombnevek megjelenítése";
 "Show conversations as a chat" = "Beszélgetések megjelenítése csevegésként";
 "Show in All Inboxes" = "Megjelenítés az Összes beérkezőben";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "Mutasd a megbeszéléseit a Margin Naptárában. A szolgáltatód engedélyt kér a naptárhoz.";
 "Show mail as" = "Levelek megjelenítése így";
+"Show this mailbox's calendar" = "A postafiók naptárának megjelenítése";
 "Sign In Again…" = "Bejelentkezés újra…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Jelentkezz be újra, hogy továbbra is megkapd a leveleidet. A Margin egyszerre kér el mindent, amire szüksége van.";
 "Sign-in codes" = "Bejelentkezési kódok";
@@ -488,6 +502,7 @@
 "This backup has a password" = "Ez a mentés jelszóval védett";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "Ebben az aláírásban formázás vagy kép van. Módosítsd a Marginban egy Macen, vagy alakítsd egyszerű szöveggé, hogy itt írhasd át.";
 "Three lines" = "Három sor";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "Ha egy fiók leveleit is szeretnéd, add hozzá postafiókként: a naptára vele jön.";
 "Took mail out of Junk" = "Leveleket vett ki a Levélszemétből";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "A követők letiltása eltávolítja a rejtett képeket, amelyek jelzik, ha megnyitsz egy levelet, és kiveszi a követést a linkekből.";
 "True black, for dark rooms." = "Valódi fekete, sötét szobákhoz.";

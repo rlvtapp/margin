@@ -56,6 +56,7 @@ moved, changed and deleted. The same on Mac, iPad and iPhone.
 - **Sidebar:** with room (820 points or more), the month to pick a day and the list of calendars
   sit on the left, whatever the view. Narrower, Agenda stacks them above the list of meetings and
   the other views put the list behind a button.
+- **Calendar-only accounts:** a Google or Microsoft account added with Mail off shows here with its calendars, and nowhere in mail ([oauth.md](oauth.md#calendar-only-accounts)).
 - **The list of calendars:** each mailbox, the Calendar app's calendars (once shown) and Reminders
   (once shown), each with a box in its colour, ticked while it's shown. Unticking hides that
   calendar's meetings everywhere in Margin (the next-meeting bar, Home, Ask too), and it's

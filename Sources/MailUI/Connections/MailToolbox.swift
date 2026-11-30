@@ -348,6 +348,11 @@ extension MailModel {
         accounts.filter { !connectionSettings.hiddenAccounts.contains($0.id) }
     }
 
+    /// The calendars AI apps may see: the visible mailboxes' and calendar-only accounts'.
+    var visibleCalendarSources: [MailAccount] {
+        calendarSources.filter { !connectionSettings.hiddenAccounts.contains($0.id) }
+    }
+
     func isVisible(_ thread: MailThread) -> Bool {
         thread.accountID.map { !connectionSettings.hiddenAccounts.contains($0) } ?? true
     }

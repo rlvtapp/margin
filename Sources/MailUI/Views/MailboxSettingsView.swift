@@ -117,6 +117,13 @@ struct SignatureEditor: View {
                             Text("Notifications", tableName: "Settings")
                         }
 
+                        // Its calendar: shown in Margin's Calendar or not, or kept without the mail.
+                        if model.signInCanIncludeCalendar(account.wrappedValue) {
+                            MailboxCalendarSection(model: model, account: account.wrappedValue) {
+                                if !isEmbedded { dismiss() }
+                            }
+                        }
+
                         // A shared mailbox's automatic reply is its owners' to set.
                         if account.wrappedValue.sharedMailbox == nil {
                             AutoReplySection(model: model, account: account.wrappedValue)

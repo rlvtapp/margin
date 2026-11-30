@@ -214,7 +214,7 @@ extension MailModel {
             items = agenda(from: start, to: end)
         } else {
             var accountEvents: [UUID: [CalendarEvent]] = [:]
-            for account in accounts where usesAccountCalendar(account) {
+            for account in calendarSources where usesAccountCalendar(account) {
                 do {
                     guard let reader = try await calendarAdapter(for: account) as? any CalendarReading else { throw CalendarWritingError.readOnly }
                     // Every calendar of the mailbox, as the Calendar page reads them, not just its main one.
@@ -312,7 +312,7 @@ extension MailModel {
 
     private func calendarsJSON() -> [[String: Any]] {
         var result: [[String: Any]] = []
-        for account in visibleAccounts where isCalendarShown(Self.calendarKey(account: account.id)) {
+        for account in visibleCalendarSources where isCalendarShown(Self.calendarKey(account: account.id)) {
             let connected = usesAccountCalendar(account)
             result.append(["id": EventDestination.account(account.id).id, "name": account.label, "address": account.address.address, "kind": "mailbox",
                            "connected": connected, "can_add_events": connected || eventDestinations.contains(.account(account.id)),
@@ -377,7 +377,7 @@ extension MailModel {
             guard usesAccountCalendar(found) else { throw MCPToolError(Self.noFreeBusy(found.label)) }
             account = found
         } else {
-            guard let found = visibleAccounts.first(where: usesAccountCalendar) else { throw MCPToolError(Self.noFreeBusy(nil)) }
+            guard let found = visibleCalendarSources.first(where: usesAccountCalendar) else { throw MCPToolError(Self.noFreeBusy(nil)) }
             account = found
         }
         let found = try await busyTimes(for: people, from: start, to: end, account: account)

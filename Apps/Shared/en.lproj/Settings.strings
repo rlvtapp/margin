@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "Brought back snoozed mail";
 "Build %@" = "Build %@";
 "Buttons on hover" = "Buttons on hover";
+"Calendar" = "Calendar";
+"Calendar and contacts, without mail" = "Calendar and contacts, without mail";
+"Calendar only" = "Calendar only";
+"Calendars" = "Calendars";
 "Cancel" = "Cancel";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "Casual, Formal, Short…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "Copy sign-in codes when they arrive";
 "Copy to…" = "Copy to…";
 "Copying and typing the codes that arrive by mail." = "Copying and typing the codes that arrive by mail.";
+"Couldn't connect the calendar" = "Couldn't connect the calendar";
 "Couldn't reach %@. Is it running?" = "Couldn't reach %@. Is it running?";
 "Couldn't read that file." = "Couldn't read that file.";
 "Dark" = "Dark";
@@ -207,12 +212,18 @@
 "Instant notifications" = "Instant notifications";
 "Instructions for the assistant" = "Instructions for the assistant";
 "Its default model" = "Its default model";
+"Its events stay with your provider. You can add the account again later." = "Its events stay with your provider. You can add the account again later.";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar.";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail.";
 "Its own come first. Those from %@ are in the signature menu while writing." = "Its own come first. Those from %@ are in the signature menu while writing.";
 "Its own words" = "Its own words";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "Junk, Trash and sign-in codes are never shown to AI apps.";
 "Just the people you marked as VIP, plus sign-in codes." = "Just the people you marked as VIP, plus sign-in codes.";
 "Just the words, in Margin's own font. Fastest and calmest." = "Just the words, in Margin's own font. Fastest and calmest.";
+"Keep Only Calendar" = "Keep Only Calendar";
+"Keep Only Calendar…" = "Keep Only Calendar…";
 "Keep on this device" = "Keep on this device";
+"Keep only this account's calendar?" = "Keep only this account's calendar?";
 "Keep your setup the same on every device, or move it to another one." = "Keep your setup the same on every device, or move it to another one.";
 "Keyboard" = "Keyboard";
 "Language" = "Language";
@@ -377,6 +388,7 @@
 "Reminder sound" = "Reminder sound";
 "Remove" = "Remove";
 "Remove Rule" = "Remove Rule";
+"Remove this calendar from Margin?" = "Remove this calendar from Margin?";
 "Remove this mailbox from Margin?" = "Remove this mailbox from Margin?";
 "Remove this rule from the server?" = "Remove this rule from the server?";
 "Removed a label" = "Removed a label";
@@ -421,7 +433,9 @@
 "Show button names" = "Show button names";
 "Show conversations as a chat" = "Show conversations as a chat";
 "Show in All Inboxes" = "Show in All Inboxes";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar.";
 "Show mail as" = "Show mail as";
+"Show this mailbox's calendar" = "Show this mailbox's calendar";
 "Sign In Again…" = "Sign In Again…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Sign in again to keep getting mail. Margin asks for everything it needs at once.";
 "Sign-in codes" = "Sign-in codes";
@@ -488,6 +502,7 @@
 "This backup has a password" = "This backup has a password";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here.";
 "Three lines" = "Three lines";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "To get an account's mail too, add it as a mailbox: its calendar comes along.";
 "Took mail out of Junk" = "Took mail out of Junk";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links.";
 "True black, for dark rooms." = "True black, for dark rooms.";

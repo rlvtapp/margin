@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "スヌーズしたメールを戻しました";
 "Build %@" = "ビルド %@";
 "Buttons on hover" = "ポインタを重ねるとボタン";
+"Calendar" = "カレンダー";
+"Calendar and contacts, without mail" = "カレンダーと連絡先のみ（メールなし）";
+"Calendar only" = "カレンダーのみ";
+"Calendars" = "カレンダー";
 "Cancel" = "キャンセル";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "カジュアル、フォーマル、短い…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "届いたサインインコードをコピー";
 "Copy to…" = "コピー先…";
 "Copying and typing the codes that arrive by mail." = "メールで届くコードのコピーと入力。";
+"Couldn't connect the calendar" = "カレンダーを接続できませんでした";
 "Couldn't reach %@. Is it running?" = "%@ に接続できませんでした。起動していますか?";
 "Couldn't read that file." = "そのファイルを読み込めませんでした。";
 "Dark" = "ダーク";
@@ -207,12 +212,18 @@
 "Instant notifications" = "即時通知";
 "Instructions for the assistant" = "アシスタントへの指示";
 "Its default model" = "既定のモデル";
+"Its events stay with your provider. You can add the account again later." = "予定はプロバイダに残ります。アカウントはあとでまた追加できます。";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "メールは Margin から外れ、サーバに残ります。カレンダーは Margin のカレンダーに残ります。";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "会議が Margin のカレンダーに表示されます。もう一度サインインするときは、メールと同じページでカレンダーも求めます。";
 "Its own come first. Those from %@ are in the signature menu while writing." = "独自の署名が優先されます。%@の署名は作成中の署名メニューにあります。";
 "Its own words" = "独自の文面";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "迷惑メール、ゴミ箱、サインインコードが AI App に表示されることはありません。";
 "Just the people you marked as VIP, plus sign-in codes." = "VIPにした人だけと、サインインコード。";
 "Just the words, in Margin's own font. Fastest and calmest." = "文字だけをMarginのフォントで。最速で最も落ち着いた表示。";
+"Keep Only Calendar" = "カレンダーだけ残す";
+"Keep Only Calendar…" = "カレンダーだけ残す…";
 "Keep on this device" = "このデバイスに保存";
+"Keep only this account's calendar?" = "このアカウントのカレンダーだけを残しますか？";
 "Keep your setup the same on every device, or move it to another one." = "すべてのデバイスで同じ設定を保つか、別のデバイスに移します。";
 "Keyboard" = "キーボード";
 "Language" = "言語";
@@ -377,6 +388,7 @@
 "Reminder sound" = "リマインダーのサウンド";
 "Remove" = "削除";
 "Remove Rule" = "ルールを削除";
+"Remove this calendar from Margin?" = "このカレンダーを Margin から削除しますか？";
 "Remove this mailbox from Margin?" = "このメールボックスをMarginから削除しますか？";
 "Remove this rule from the server?" = "このルールをサーバから削除しますか？";
 "Removed a label" = "ラベルを外しました";
@@ -421,7 +433,9 @@
 "Show button names" = "ボタンの名前を表示";
 "Show conversations as a chat" = "会話をチャット形式で表示";
 "Show in All Inboxes" = "すべての受信に表示";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "会議を Margin のカレンダーに表示します。プロバイダがカレンダーの許可を求めます。";
 "Show mail as" = "メールの表示形式";
+"Show this mailbox's calendar" = "このメールボックスのカレンダーを表示";
 "Sign In Again…" = "もう一度サインイン…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "メールを受信し続けるには、もう一度サインインしてください。Margin は必要な許可をまとめて一度に求めます。";
 "Sign-in codes" = "サインインコード";
@@ -488,6 +502,7 @@
 "This backup has a password" = "このバックアップにはパスワードが設定されています";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "この署名には書式や画像があります。MacのMarginで変更するか、書式を外してここで文字を変更してください。";
 "Three lines" = "3 行";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "メールも使うにはメールボックスとして追加してください。カレンダーも一緒に入ります。";
 "Took mail out of Junk" = "迷惑メールから戻しました";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "トラッカーをブロックすると、メールを開いたことを知らせる隠し画像が削除され、リンクから追跡が取り除かれます。";
 "True black, for dark rooms." = "真っ黒で暗い部屋向け。";

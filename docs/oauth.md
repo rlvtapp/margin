@@ -20,7 +20,7 @@ The build copies them into Info.plist (`MarginGoogleClientID`, `MarginMicrosoftC
 
 1. In Google Cloud Console, create an OAuth client of type **iOS** (this type also works for macOS apps). Set its bundle id to your `MARGIN_BUNDLE_ID`.
 2. The redirect is the reversed client id, `com.googleusercontent.apps.1234567890-abc:/oauth2redirect`. Margin builds it from the id.
-3. Scopes: `https://mail.google.com/` and `email`.
+3. Scopes: `https://mail.google.com/`, `email` and `profile`; with **Calendar** on (see below), also `calendar.events`, `calendar.freebusy`, `calendar.calendarlist.readonly`, `contacts.readonly` and `contacts.other.readonly`, on the same page.
 4. `https://mail.google.com/` is a restricted scope. Testing with up to 100 listed test users works right away. A public release needs Google's verification and a yearly security assessment.
 
 ## Microsoft
@@ -29,6 +29,76 @@ The build copies them into Info.plist (`MarginGoogleClientID`, `MarginMicrosoftC
 2. Add a **Mobile and desktop** platform with the redirect URI `msauth.<your bundle id>://auth`.
 3. Add these delegated Microsoft Graph permissions: `Mail.ReadWrite`, `Mail.Send` and `Mail.ReadBasic` (asked at sign-in), `Mail.ReadWrite.Shared` and `Mail.Send.Shared` (asked when a shared mailbox is added; work and school accounts only), plus `offline_access`, `openid`, `email` and `profile`. The extras turned on later (contacts, calendar, rooms, automatic reply) add their own.
 4. Microsoft 365 tenants may need an administrator to allow the app.
+
+## Mail and calendar in one sign-in
+
+An account's calendar (with its contacts, which meetings use) is allowed on the same Google or
+Microsoft page as its mail, so nobody signs in twice.
+
+- **Adding an account:** the Google and Microsoft sign-in step has a **Calendar** switch, on by
+  default. The provider's page then asks for mail and calendar together
+  (`OAuthClientRegistry.client(for:alsoAskingFor:)`; Google adds `include_granted_scopes`). The
+  first-launch welcome lists each added account as "Mail and calendar" or "Mail".
+- **What was granted counts:** people can untick a permission on Google's page. The token answer's
+  `scope` is kept (`OAuthTokens.grantedScopes`), and only what it covers is used
+  (`OAuthTokens.covers`). Declining the calendar still adds the mailbox, with the calendar off.
+- **Kept on the account:** what an account uses beside mail is saved on it (`MailAccount.extras`,
+  in `accounts.json`), apart from the tokens. Accounts from before fall back on what their
+  tokens were granted (`MailModel.extrasInUse`). Connecting or disconnecting the calendar later
+  (Calendar, Contacts, rules, automatic reply) updates it.
+- **Signing in again:** asks for everything the account uses, mail and calendar on one page, for
+  Google as well as Microsoft. Before, a Google mailbox signed in again for mail only, so its
+  calendar stayed on the old, expired sign-in and went missing. The same sign-in now also renews
+  the calendar's tokens (`Credentials.useSignIn(_:forAPIs:of:)`).
+- **Choosing per account:** before the provider's page opens, Margin asks whether to sign in with
+  the calendar: an account that uses it offers **Sign In** or **Sign In Without Calendar**, one
+  that doesn't offers **Sign In with Calendar** or **Sign In**. Leaving it out stops using the
+  calendar and forgets its tokens; the account's other extras (rules, automatic reply) stay.
+- Shared mailboxes sign in for their mail only, as before.
+
+### Calendar-only accounts
+
+A Google or Microsoft account can come into Margin for its calendar alone, its mail staying
+elsewhere. Turn **Mail** off when adding it (turning one switch off keeps the other on).
+
+- **Sign-in:** asks for the calendar and contacts only (`APIAccess.calendar`, `.contacts`), never
+  for mail, so a Google one doesn't need the restricted Gmail permission. The tokens are the
+  account's `api` item; it has no `oauth` mail sign-in.
+- **Kept apart:** the account is saved with the mailboxes (`accounts.json`, `MailAccount.calendarOnly`),
+  so backups (now with the `api` item) and undoing a restore carry it. iCloud sync keeps them in
+  a file of their own (`calendarAccounts`), so an older Margin on another device never takes one
+  for a mailbox; its sign-in comes through iCloud Keychain like the others. `MailModel`
+  holds it in `calendarAccounts`, not `accounts`, so the inbox, sending, rules, signatures, the
+  account column and AI apps' mail tools never see it; asking it for mail fails.
+- **Where it shows:** everything that reads calendars uses `calendarSources` (mailboxes, then
+  calendar-only accounts): the Calendar's list of calendars, events, suggested times,
+  colleagues, new events, contacts, and AI apps' calendar tools (Settings → Connections can hide
+  one from AI apps like a mailbox). The welcome lists it as
+  "Calendar".
+- **An address that's already a mailbox** gets its calendar turned on instead of a second
+  account.
+- **Declining the calendar** on the provider's page adds nothing and says so.
+- **Adding it as a mailbox later** takes the calendar-only account over: one account, the
+  calendar's sign-in kept.
+- **Turning a mailbox into one:** **Keep Only Calendar…** in the mailbox's menu (Settings →
+  Mailboxes), or **Keep Only Calendar** in the sign-in-again prompt. Its mail leaves Margin (it
+  stays on the server) along with the mail sign-in and any shared mailboxes opened with it; the
+  account keeps its id, colour and calendar (`MailModel.keepOnlyCalendar`). When its calendar
+  isn't connected yet, Margin first signs in for the calendar alone; cancelling changes nothing.
+  Own Google and Microsoft mailboxes only.
+- **On a mailbox's own settings** (General): a **Calendar** section for Google and Microsoft
+  mailboxes of your own. **Show this mailbox's calendar** turns it on (the provider's page asks
+  for it) or off (contacts, rules and the automatic reply stay connected); it shows how many
+  calendars it has, and **Keep Only Calendar…** is there too. Saving the page never undoes a
+  calendar turned on or off while it was open (`MailModel.update` keeps `extras`).
+- **In Settings:** Settings → Mailboxes lists them under **Calendar only**, with Connect Again…
+  and Remove. Adding the account as a mailbox again brings its mail back (see above).
+- **Removing:** Disconnect in the Calendar's list removes a calendar-only account with its
+  sign-in. Connect Again… signs in to it again.
+
+Tests: `Tests/MailUITests/CalendarOnlyAccountTests.swift`.
+
+Tests: `Tests/MailCoreTests/OAuthScopeTests.swift`, `Tests/MailUITests/SignInAgainTests.swift`.
 
 ## Refreshing tokens without flooding the provider
 

@@ -615,6 +615,7 @@
 "Just mail" = "Alleen mail";
 "Kaan, who makes Margin" = "Kaan, die Margin maakt";
 "Keep" = "Behoud";
+"Keep Only Calendar" = "Alleen agenda houden";
 "Keep quiet (no alert)" = "Stil (geen melding)";
 "Keyboard Shortcuts" = "Toetscombinaties";
 "Keyboard shortcuts" = "Toetscombinaties";
@@ -665,6 +666,8 @@
 "Looking…" = "Zoeken…";
 /* A reaction to a message */
 "Love" = "Hart";
+"Mail" = "Mail";
+"Mail and calendar" = "Mail en agenda";
 "Mail from Margin on your iPhone shows up here." = "Mail uit Margin op je iPhone verschijnt hier.";
 "Mail goes straight between this device and your provider. No account to make, nothing tracked." = "Mail gaat rechtstreeks tussen dit apparaat en je provider. Geen account nodig, niets gevolgd.";
 "Mail goes straight between this device and your provider. Passwords and tokens stay in this device's Keychain." = "E-mail gaat rechtstreeks tussen dit apparaat en je provider. Wachtwoorden en tokens blijven in de sleutelhanger van dit apparaat.";
@@ -705,6 +708,7 @@
 "Margin quit unexpectedly" = "Margin is onverwacht gestopt";
 "Margin quit unexpectedly. What were you doing just before?" = "Margin is onverwacht gestopt. Wat deed je vlak daarvoor?";
 "Margin shows meetings from invitations in your mail. To see your whole calendar, turn on Calendar for an account in Settings." = "Margin toont afspraken uit uitnodigingen in je mail. Zet in Instellingen Agenda aan voor een account om je hele agenda te zien.";
+"Margin wasn't allowed to see this calendar. Try again and allow the calendar." = "Margin mocht deze agenda niet zien. Probeer het opnieuw en sta de agenda toe.";
 "Margin works well either way. You can change this later in Settings → AI." = "Margin werkt hoe dan ook goed. Je kunt dit later wijzigen in Instellingen → AI.";
 "Margin's own language, apart from the system's." = "Margins eigen taal, los van die van het systeem.";
 "Margin's relay" = "Relay van Margin";
@@ -872,6 +876,7 @@
 "Off" = "Uit";
 "Off means apps can only open a draft in Margin for you to send yourself." = "Als dit uit staat, kunnen apps alleen een concept in Margin openen dat je zelf verstuurt.";
 "Off, Margin checks for mail every so often instead: every 15 minutes to every few hours." = "Uit kijkt Margin af en toe: elke 15 minuten tot om de paar uur.";
+"Off: only this account's calendar comes into Margin." = "Uit: alleen de agenda van dit account komt in Margin.";
 "Offer to translate" = "Vertaling aanbieden";
 "Offline · showing saved mail" = "Offline · bewaarde e-mail wordt getoond";
 "Offline. Showing saved mail; it keeps trying." = "Offline. Bewaarde mail wordt getoond; het blijft proberen.";
@@ -889,6 +894,7 @@
 "Only VIPs and sign-in codes" = "Alleen VIP's en inlogcodes";
 "Only between dates" = "Alleen tussen data";
 "Only busy times are shared, never what." = "Alleen bezette tijden worden gedeeld, nooit waarmee.";
+"Only your calendar and contacts are asked for, never your mail." = "Alleen je agenda en contacten worden gevraagd, nooit je mail.";
 "Open" = "Open";
 "Open %@" = "Open %@";
 "Open AI Apps" = "Open AI-apps";
@@ -1155,6 +1161,8 @@
 "Side by side" = "Naast elkaar";
 "Sign In" = "Inloggen";
 "Sign In Again…" = "Opnieuw inloggen…";
+"Sign In Without Calendar" = "Inloggen zonder agenda";
+"Sign In with Calendar" = "Inloggen met agenda";
 "Sign in again" = "Opnieuw inloggen";
 "Sign in at account.apple.com." = "Log in op account.apple.com.";
 "Sign in in the browser" = "Inloggen in de browser";
@@ -1369,6 +1377,7 @@
 "This invitation has no organizer to answer." = "Deze uitnodiging heeft geen organisator om te antwoorden.";
 "This is a draft you haven't sent." = "Dit is een concept dat je nog niet hebt verstuurd.";
 "This mailbox is already in Margin." = "Deze mailbox staat al in Margin.";
+"This mailbox's calendar can come along on the same page. Your mail and settings stay as they are." = "De agenda van deze mailbox kan op dezelfde pagina meekomen. Je mail en instellingen blijven zoals ze zijn.";
 "This mailbox's server doesn't keep rules, so rules for it run only while Margin is open." = "De server van deze mailbox bewaart geen regels, dus regels ervoor werken alleen terwijl Margin open is.";
 "This provider doesn't let apps set automatic replies. Use its website." = "Deze provider laat apps geen automatische antwoorden instellen. Gebruik de website.";
 "This sender" = "Deze afzender";
@@ -1539,11 +1548,13 @@
 "You're not going · %@ has been told" = "Je gaat niet · %@ is op de hoogte";
 "Your @icloud.com address" = "Je @icloud.com-adres";
 "Your mail" = "Je mail";
+"Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Je mail en agenda worden op dezelfde pagina toegestaan. Je mail en instellingen blijven zoals ze zijn.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "Je mail en instellingen blijven zoals ze zijn. Gebruikt je provider app-wachtwoorden, vul er dan een in.";
 "Your mail goes straight to your provider." = "Je mail gaat rechtstreeks naar je provider.";
 "Your mail is ready. Everything here can be changed later in Settings." = "Je mail is klaar. Dit kun je later allemaal wijzigen in Instellingen.";
 "Your mailboxes" = "Je mailboxen";
 "Your mailboxes and settings on all your devices. Passwords stay encrypted end to end." = "Je mailboxen en instellingen op al je apparaten. Wachtwoorden blijven end-to-end versleuteld.";
+"Your meetings in Margin, allowed on the same page as your mail." = "Je afspraken in Margin, toegestaan op dezelfde pagina als je mail.";
 "Your meetings, bills and conversations, answered from what's on this device." = "Je vergaderingen, rekeningen en gesprekken, beantwoord vanuit wat op dit apparaat staat.";
 "Your name" = "Je naam";
 "Your organization hasn't allowed Margin to list meeting rooms." = "Je organisatie heeft Margin niet toegestaan ruimtes te tonen.";

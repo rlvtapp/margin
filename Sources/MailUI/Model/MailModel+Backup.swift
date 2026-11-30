@@ -85,8 +85,9 @@ extension MailModel {
         var secrets: [String: String]?
         if includeSecrets, let password, !password.isEmpty {
             var found: [String: String] = [:]
-            for account in accounts {
-                for kind in ["password", "oauth", "token"] {
+            for account in accounts + calendarAccounts {
+                // "api": the calendar's sign-in, the only one a calendar-only account has.
+                for kind in ["password", "oauth", "token", "api"] {
                     let key = "\(account.id.uuidString).\(kind)"
                     if let value = environment.keychain.read(key: key) { found[key] = value }
                 }
@@ -97,7 +98,7 @@ extension MailModel {
             secrets = found
         }
         let contents = BackupContents(
-            created: Date(), accounts: accounts, templates: templates, labels: labelStore.labelsByThread, snoozes: snoozes,
+            created: Date(), accounts: accounts + calendarAccounts, templates: templates, labels: labelStore.labelsByThread, snoozes: snoozes,
             outbox: outbox, trustedPictureSenders: Array(trustedPictureSenders), settings: settings, secrets: secrets,
             writingProfile: writingProfile, askChats: askChats
         )
@@ -156,11 +157,17 @@ extension MailModel {
         var added: [MailAccount] = []
         if parts.contains(.mailboxes) {
             for (key, value) in contents.secrets ?? [:] { try? environment.keychain.save(value, key: key) }
-            let known = Set(accounts.map(\.id))
-            added = contents.accounts.filter { !known.contains($0.id) && $0.connection != .sample }
+            let known = Set((accounts + calendarAccounts).map(\.id))
+            let restored = contents.accounts.filter { !known.contains($0.id) && $0.connection != .sample }
+            added = restored.filter { $0.calendarOnly != true }
             accounts.removeAll { $0.connection == .sample && !added.isEmpty }
             accounts += added
-            try? environment.accounts.save(accounts)
+            calendarAccounts += restored.filter { $0.calendarOnly == true }
+            saveAccounts()
+            Task {
+                await loadAPIAccess()
+                await refreshCalendar(force: true)
+            }
         }
         if parts.contains(.templates) {
             for template in contents.templates where !templates.contains(where: { $0.id == template.id }) { templates.append(template) }

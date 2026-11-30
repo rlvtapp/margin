@@ -177,6 +177,9 @@ public final class MailModel {
         // Each mailbox knows the shared signatures it falls back on.
         didSet { applySharedSignatures() }
     }
+    /// Accounts used for their calendar only (`MailAccount.calendarOnly`): saved and synced with
+    /// the mailboxes, but kept out of `accounts`, so nothing that reads or sends mail sees them.
+    public internal(set) var calendarAccounts: [MailAccount] = []
     public internal(set) var mailboxes: [UUID: [Mailbox]] = [:]
     /// Each mailbox's inbox (see `InboxShelf`). Not watched itself: the two numbers below are,
     /// so that a read mark doesn't make everything that depends on the order start over.
@@ -734,12 +737,15 @@ public final class MailModel {
         }
         self.environment = environment
         // The sample mailboxes only stand in until there's a real one; leftovers go.
-        var loaded = environment.accounts.load()
+        let stored = environment.accounts.load()
+        var loaded = stored.filter { $0.calendarOnly != true }
+        let calendarOnly = stored.filter { $0.calendarOnly == true }
         if loaded.contains(where: { $0.connection != .sample }) && loaded.contains(where: { $0.connection == .sample }) {
             loaded.removeAll { $0.connection == .sample }
-            try? environment.accounts.save(loaded)
+            try? environment.accounts.save(loaded + calendarOnly)
         }
         accounts = loaded
+        calendarAccounts = calendarOnly
         credentials = KeychainCredentials(keychain: environment.keychain, oauth: environment.oauth)
         labelStore = environment.labels
         prefersPlainText = environment.defaults.bool(forKey: "prefersPlainText")
@@ -803,7 +809,7 @@ public final class MailModel {
     // MARK: Reading
 
     public func account(_ id: UUID?) -> MailAccount? {
-        accounts.first { $0.id == id }
+        accounts.first { $0.id == id } ?? calendarAccounts.first { $0.id == id }
     }
 
     /// The account new mail is written from: the one in view, or the first.
@@ -1356,10 +1362,12 @@ public final class MailModel {
 
     // MARK: Accounts
 
-    /// Saves the secret, proves the connection works, then keeps the account.
-    public func add(_ account: MailAccount, secret: String?) async throws {
+    /// Saves the secret, proves the connection works, then keeps the account. `extras`: what
+    /// the same provider sign-in also asked for (the calendar…); what was granted of it is kept
+    /// beside the mail sign-in and remembered on the account. Nil leaves those alone.
+    public func add(_ account: MailAccount, secret: String?, extras: Set<APIAccess>? = nil) async throws {
         var account = account
-        let used = Set(accounts.map(\.colorIndex))
+        let used = Set((accounts + calendarAccounts).map(\.colorIndex))
         account.colorIndex = (0..<12).first { !used.contains($0) } ?? accounts.count
         if let secret {
             let kind: String = switch account.auth {
@@ -1390,9 +1398,31 @@ public final class MailModel {
             accounts.removeAll { $0.connection == .sample }
         }
         accounts.append(account)
-        try? environment.accounts.save(accounts)
+        saveAccounts()
         if clock != nil { startWatching() }
         go(to: .inbox(account: account.id, split: nil))
+        // The same account was here for its calendar only: the new mailbox takes it over.
+        let twin = calendarAccounts.first {
+            oauthProvider(of: $0) != nil && oauthProvider(of: $0) == oauthProvider(of: account)
+                && $0.address.address.lowercased() == account.address.address.lowercased()
+        }
+        if let twin, extras?.contains(.calendar) != true {
+            // Not asked again this time: the calendar's sign-in moves over as it is.
+            if let api = environment.keychain.read(account: twin.id, kind: "api") {
+                try? environment.keychain.save(api, account: account.id, kind: "api")
+                let access = apiAccess[twin.id] ?? []
+                apiAccess[account.id] = access.isEmpty ? nil : access
+                recordExtras(access, for: account.id)
+            }
+            removeCalendarAccount(twin.id)
+            Task { await refreshCalendar(force: true) }
+        } else {
+            if let twin { removeCalendarAccount(twin.id) }
+            if case .oauth = account.auth, let extras, let secret,
+               let tokens = try? JSONDecoder().decode(OAuthTokens.self, from: Data(secret.utf8)) {
+                await keepExtras(tokens, asked: extras, for: account)
+            }
+        }
         // Access is confirmed; the mail itself comes in the background, so adding is quick.
         Task {
             await forgetRemovedAccounts()
@@ -1421,7 +1451,7 @@ public final class MailModel {
             accounts = [.sample, .samplePersonal]
             Task { await reload() }
         }
-        try? environment.accounts.save(accounts)
+        saveAccounts()
         if place.accountID == id { go(to: .allInboxes) }
     }
 
@@ -1442,6 +1472,8 @@ public final class MailModel {
 
     func provider(for account: MailAccount) throws -> any MailProvider {
         if let provider = providers[account.id] { return provider }
+        // A calendar-only account has no mail to connect to.
+        if account.calendarOnly == true { throw MailError.missingCredentials }
         let provider = try ProviderFactory.make(for: account, credentials: credentials, imapSync: environment.imapSync)
         providers[account.id] = provider
         return provider

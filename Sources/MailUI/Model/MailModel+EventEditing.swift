@@ -37,7 +37,7 @@ extension MailModel {
             let calendars = environment.isPreview ? deviceCalendars.filter(\.allowsChanges) : DeviceCalendar.shared.writableCalendars()
             result += calendars.map { .device(identifier: $0.identifier ?? $0.title, title: $0.title, color: $0.color) }
         }
-        result += accounts.filter { usesAccountCalendar($0) || (environment.isPreview && $0.connection == .sample) }.map { .account($0.id) }
+        result += calendarSources.filter { usesAccountCalendar($0) || (environment.isPreview && $0.connection == .sample) }.map { .account($0.id) }
         return result
     }
 

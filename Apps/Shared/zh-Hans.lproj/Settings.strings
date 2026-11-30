@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "已恢复稍后提醒的邮件";
 "Build %@" = "版本号 %@";
 "Buttons on hover" = "悬停时显示按钮";
+"Calendar" = "日历";
+"Calendar and contacts, without mail" = "日历和通讯录，不含邮件";
+"Calendar only" = "仅日历";
+"Calendars" = "日历";
 "Cancel" = "取消";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "随意、正式、简短…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "收到登录验证码时拷贝";
 "Copy to…" = "复制到…";
 "Copying and typing the codes that arrive by mail." = "拷贝和输入通过邮件收到的验证码。";
+"Couldn't connect the calendar" = "无法连接日历";
 "Couldn't reach %@. Is it running?" = "无法连接到 %@。它正在运行吗？";
 "Couldn't read that file." = "无法读取该文件。";
 "Dark" = "深色";
@@ -207,12 +212,18 @@
 "Instant notifications" = "即时通知";
 "Instructions for the assistant" = "给助理的说明";
 "Its default model" = "默认模型";
+"Its events stay with your provider. You can add the account again later." = "其日程仍保留在你的服务提供商处。你可以稍后再次添加此账户。";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "其邮件会离开 Margin，仍保留在服务器上。其日历会留在 Margin 的日历中。";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "其会议会显示在 Margin 的日历中。再次登录时，会在与邮件相同的页面请求日历。";
 "Its own come first. Those from %@ are in the signature menu while writing." = "优先使用自己的签名。“%@”的签名在写邮件时的签名菜单中。";
 "Its own words" = "自己的文字";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "垃圾邮件、废纸篓和登录验证码绝不会显示给 AI App。";
 "Just the people you marked as VIP, plus sign-in codes." = "只有标记为 VIP 的人，以及登录验证码。";
 "Just the words, in Margin's own font. Fastest and calmest." = "只显示文字，使用 Margin 的字体。最快最安静。";
+"Keep Only Calendar" = "只保留日历";
+"Keep Only Calendar…" = "只保留日历…";
 "Keep on this device" = "保留在此设备上";
+"Keep only this account's calendar?" = "只保留此账户的日历？";
 "Keep your setup the same on every device, or move it to another one." = "让每台设备上的设置保持一致，或将其转移到另一台设备。";
 "Keyboard" = "键盘";
 "Language" = "语言";
@@ -377,6 +388,7 @@
 "Reminder sound" = "提醒声音";
 "Remove" = "移除";
 "Remove Rule" = "移除规则";
+"Remove this calendar from Margin?" = "从 Margin 移除此日历？";
 "Remove this mailbox from Margin?" = "要从 Margin 中移除此邮箱吗？";
 "Remove this rule from the server?" = "要从服务器移除此规则吗？";
 "Removed a label" = "已移除标签";
@@ -421,7 +433,9 @@
 "Show button names" = "显示按钮名称";
 "Show conversations as a chat" = "以聊天形式显示对话";
 "Show in All Inboxes" = "在“所有收件箱”中显示";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "在 Margin 的日历中显示其会议。服务提供商会请你允许日历。";
 "Show mail as" = "邮件显示方式";
+"Show this mailbox's calendar" = "显示此邮箱的日历";
 "Sign In Again…" = "重新登录…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "请重新登录以继续接收邮件。Margin 会一次性请求所需的全部权限。";
 "Sign-in codes" = "登录验证码";
@@ -488,6 +502,7 @@
 "This backup has a password" = "此备份有密码";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "此签名包含格式或图片。请在 Mac 上的 Margin 中修改，或转为纯文本以在此修改文字。";
 "Three lines" = "三行";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "若也要此账户的邮件，请将其添加为邮箱：日历会一并加入。";
 "Took mail out of Junk" = "已将邮件移出垃圾邮件";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "阻止跟踪器会移除在你打开邮件时发出通知的隐藏图片，并去除链接中的跟踪。";
 "True black, for dark rooms." = "纯黑，适合昏暗环境。";

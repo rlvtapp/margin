@@ -16,7 +16,7 @@ public struct ComparedPerson: Codable, Hashable, Identifiable, Sendable {
 extension MailModel {
     /// Whether any mailbox's calendar is connected, which is what can ask.
     public var canCompareCalendars: Bool {
-        accounts.contains { usesAccountCalendar($0) } || (environment.isPreview && !comparedPeople.isEmpty)
+        calendarSources.contains { usesAccountCalendar($0) } || (environment.isPreview && !comparedPeople.isEmpty)
     }
 
     public func addColleague(_ address: EmailAddress) {
@@ -99,7 +99,7 @@ extension MailModel {
     /// (anyone can have an address there, and their calendars aren't shared with you).
     var workDomains: Set<String> {
         let public_ = Set(ProviderCatalog.all.flatMap(\.domains).map { $0.lowercased() })
-        return Set(accounts.filter { usesAccountCalendar($0) || (environment.isPreview && $0.connection == .sample) }
+        return Set(calendarSources.filter { usesAccountCalendar($0) || (environment.isPreview && $0.connection == .sample) }
             .map { Self.domain(of: $0.address) }).subtracting(public_)
     }
 
@@ -111,7 +111,7 @@ extension MailModel {
     func refreshCalendarSharers() async {
         guard !environment.isPreview else { return }
         var found: [EmailAddress] = []
-        for account in accounts where usesAccountCalendar(account) {
+        for account in calendarSources where usesAccountCalendar(account) {
             guard let sharing = try? await calendarAdapter(for: account) as? any CalendarSharing,
                   let owners = try? await sharing.sharedCalendarOwners() else { continue }
             found += owners
@@ -202,7 +202,7 @@ extension MailModel {
         let start = calendar.date(byAdding: .day, value: -7, to: month.start) ?? month.start
         let end = calendar.date(byAdding: .day, value: 14, to: month.end) ?? month.end
         if !force, let range = colleagueRange, range.contains(start), range.contains(end) { return }
-        let connected = accounts.filter { usesAccountCalendar($0) }
+        let connected = calendarSources.filter { usesAccountCalendar($0) }
         guard let fallback = connected.first else { return }
         var groups: [UUID: [String]] = [:]
         for person in comparedPeople {

@@ -62,6 +62,7 @@ Each needs a short written reason. Draft wording:
 | `contacts.other.readonly` | Sensitive | The same, for people the person has emailed but not saved as contacts. |
 | `calendar.events` | Sensitive | Creates the event when the person sends a new meeting invitation from Margin. |
 | `calendar.freebusy` | Sensitive | Shows when invited people and rooms are free while planning a meeting. |
+| `calendar.calendarlist.readonly` | Sensitive | Lists the person's calendars so they can pick which ones Margin shows. |
 | `admin.directory.resource.calendar.readonly` | Sensitive | Lists the company's meeting rooms so one can be booked. |
 | `email` | Basic | Shows which Google account is signed in. |
 
@@ -73,7 +74,8 @@ Each needs a short written reason. Draft wording:
 
 - [ ] An unlisted YouTube video, a few minutes long, in English:
   1. Starting Google sign-in in Margin, with the browser's address bar showing the client ID.
-  2. The consent screen showing "Margin" and every permission.
+  2. The consent screen showing "Margin" and every permission. Adding an account with **Calendar** on asks
+     for mail and calendar on this one screen (see [oauth.md](oauth.md)).
   3. Each permission in use: the inbox loading, sending a message, deleting one, turning the
      out-of-office on, a contact suggestion, creating a meeting with a room.
 - [ ] Same app name and logo as on the consent screen.

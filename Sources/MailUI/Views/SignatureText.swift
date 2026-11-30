@@ -163,7 +163,7 @@ extension MailModel {
             let upgraded = SignatureText.signature(named: NamedSignature.defaultName, from: read)
             guard upgraded.plainText == signature.plainText.trimmingCharacters(in: .whitespacesAndNewlines) else { continue }
             accounts[index].setSignature(upgraded)
-            try? environment.accounts.save(accounts)
+            saveAccounts()
         }
         #endif
     }

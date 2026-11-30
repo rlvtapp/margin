@@ -36,22 +36,20 @@ extension MailModel {
     }
 
     /// Google and Microsoft: opens the provider's sign-in (`authenticate` is the view's web
-    /// authentication session and returns the callback URL) and keeps the new sign-in.
-    public func signInAgain(_ account: MailAccount, authenticate: (URL, String) async throws -> URL) async throws {
-        guard case .oauth(let provider, let username) = account.auth,
-              var client = environment.oauth.client(for: account) else { throw MailError.missingCredentials }
+    /// authentication session and returns the callback URL) and keeps the new sign-in. The same
+    /// page asks for what the account uses beside mail (`extras`, by default what it used
+    /// before), so its calendar and contacts come back with the mail and never need a second
+    /// sign-in. Leaving one out stops using it.
+    public func signInAgain(_ account: MailAccount, extras: Set<APIAccess>? = nil,
+                            authenticate: (URL, String) async throws -> URL) async throws {
+        guard case .oauth(let provider, let username) = account.auth else { throw MailError.missingCredentials }
         var account = account
-        let extras = apiAccess[account.id] ?? []
-        if provider == .microsoft {
-            // Mail goes through Graph now: a mailbox set up over IMAP moves with this sign-in.
-            if movesOnSignIn(account) { account.connection = .graph() }
-            // Everything that was turned on is asked for on the same page, so new permissions
-            // (added since it was connected) are granted in one go.
-            if account.sharedMailbox == nil, let more = environment.oauth.client(for: .microsoft, access: extras), !extras.isEmpty {
-                client.scopes += more.scopes.filter { !client.scopes.contains($0) }
-                client.laterScopes = more.laterScopes
-            }
+        let wanted = account.sharedMailbox == nil ? (extras ?? extrasInUse(account)) : []
+        guard let client = environment.oauth.client(for: account, alsoAskingFor: wanted) else {
+            throw MailError.missingCredentials
         }
+        // Mail goes through Graph now: a mailbox set up over IMAP moves with this sign-in.
+        if provider == .microsoft, movesOnSignIn(account) { account.connection = .graph() }
         // A shared mailbox opens with its owner's sign-in, so the owner signs in.
         let request = client.authorizationRequest(loginHint: account.sharedMailbox == nil ? account.address.address : username)
         let callback = try await authenticate(request.url, client.callbackScheme)
@@ -61,11 +59,49 @@ extension MailModel {
         // under is often not the mailbox's address (an alias, a work sign-in name on another
         // domain), and turning those away made signing in again fail for good mailboxes.
         try await useSignIn(String(decoding: try JSONEncoder().encode(tokens), as: UTF8.self), for: account, signedInAs: tokens.signedInAs)
-        // Microsoft: one sign-in covers contacts, the calendar and the rest that was turned on.
-        if provider == .microsoft, account.sharedMailbox == nil, !extras.isEmpty {
-            try? await credentials.renewAPITokens(from: tokens, for: account)
-            await refreshContacts()
+        if account.sharedMailbox == nil { await keepExtras(tokens, asked: wanted, for: account) }
+    }
+
+    /// What signing in to the account asks for beside mail: what it was set to use, else (for
+    /// accounts from before that was kept) what it has been granted.
+    public func extrasInUse(_ account: MailAccount) -> Set<APIAccess> {
+        account.extras ?? apiAccess[account.id] ?? []
+    }
+
+    /// Whether the account's own sign-in can bring its calendar too: Google and Microsoft
+    /// mailboxes of the person's own (not a shared one) in a build with a client id.
+    public func signInCanIncludeCalendar(_ account: MailAccount) -> Bool {
+        account.sharedMailbox == nil && canAskForAccess(account)
+    }
+
+    /// After a sign-in that also asked for `asked`: keeps what the provider granted (people can
+    /// untick a permission on its page) for the extras, and remembers it on the account so the
+    /// next sign-in asks for the same.
+    func keepExtras(_ tokens: OAuthTokens, asked: Set<APIAccess>, for account: MailAccount) async {
+        guard let provider = oauthProvider(of: account), account.sharedMailbox == nil else { return }
+        let had = apiAccess[account.id] ?? []
+        let granted = tokens.covers(asked, on: provider)
+        try? await credentials.useSignIn(tokens, forAPIs: granted, of: account)
+        apiAccess[account.id] = granted.isEmpty ? nil : granted
+        recordExtras(granted, for: account.id)
+        if had.contains(.calendar), !granted.contains(.calendar) { forgetCalendar(of: account.id) }
+        // Read in the background, so the sign-in finishes at once.
+        Task {
+            if had.contains(.contacts) || granted.contains(.contacts) { await refreshContacts() }
+            if granted.contains(.calendar) { await refreshCalendar(force: true) }
         }
+    }
+
+    /// Remembers on the account what it uses beside mail.
+    func recordExtras(_ extras: Set<APIAccess>, for id: UUID) {
+        if let index = accounts.firstIndex(where: { $0.id == id }) {
+            guard accounts[index].extras != extras else { return }
+            accounts[index].extras = extras
+        } else if let index = calendarAccounts.firstIndex(where: { $0.id == id }) {
+            guard calendarAccounts[index].extras != extras else { return }
+            calendarAccounts[index].extras = extras
+        } else { return }
+        saveAccounts()
     }
 
     /// Password and token mailboxes: tries the new password, and keeps it only if it works.
@@ -127,7 +163,7 @@ extension MailModel {
         guard let index = accounts.firstIndex(where: { $0.id == account.id }),
               accounts[index].connection != account.connection else { return }
         accounts[index].connection = account.connection
-        try? environment.accounts.save(accounts)
+        saveAccounts()
         mailboxes[account.id] = nil
         shelves[account.id] = nil
         if place.accountID == account.id { go(to: .allInboxes) }

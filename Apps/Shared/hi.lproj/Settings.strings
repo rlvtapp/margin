@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "स्नूज़ किया गया मेल वापस लाया गया";
 "Build %@" = "बिल्ड %@";
 "Buttons on hover" = "होवर पर बटन";
+"Calendar" = "कैलेंडर";
+"Calendar and contacts, without mail" = "कैलेंडर और संपर्क, मेल के बिना";
+"Calendar only" = "केवल कैलेंडर";
+"Calendars" = "कैलेंडर";
 "Cancel" = "रद्द करें";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "अनौपचारिक, औपचारिक, छोटा…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "साइन-इन कोड आने पर कॉपी करें";
 "Copy to…" = "इसमें कॉपी करें…";
 "Copying and typing the codes that arrive by mail." = "मेल से आने वाले कोड कॉपी और टाइप करना।";
+"Couldn't connect the calendar" = "कैलेंडर कनेक्ट नहीं हो सका";
 "Couldn't reach %@. Is it running?" = "%@ तक नहीं पहुँच सका। क्या यह चल रहा है?";
 "Couldn't read that file." = "वह फ़ाइल पढ़ी नहीं जा सकी।";
 "Dark" = "डार्क";
@@ -207,12 +212,18 @@
 "Instant notifications" = "तुरंत सूचनाएँ";
 "Instructions for the assistant" = "असिस्टेंट के लिए निर्देश";
 "Its default model" = "इसका डिफ़ॉल्ट मॉडल";
+"Its events stay with your provider. You can add the account again later." = "इसके इवेंट आपके प्रदाता के पास रहते हैं। आप खाता बाद में फिर से जोड़ सकते हैं।";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "इसकी मेल Margin से हट जाती है और सर्वर पर रहती है। इसका कैलेंडर Margin के कैलेंडर में रहता है।";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "इसकी मीटिंग्स Margin के कैलेंडर में दिखती हैं। फिर से साइन इन करने पर कैलेंडर मेल वाले पेज पर ही मांगा जाता है।";
 "Its own come first. Those from %@ are in the signature menu while writing." = "इसके अपने हस्ताक्षर पहले आते हैं। %@ वाले लिखते समय हस्ताक्षर मेनू में होते हैं।";
 "Its own words" = "अपने शब्द";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "जंक, ट्रैश और साइन-इन कोड AI ऐप को कभी नहीं दिखाए जाते।";
 "Just the people you marked as VIP, plus sign-in codes." = "सिर्फ़ जिन्हें आपने VIP चिह्नित किया, साथ में साइन-इन कोड।";
 "Just the words, in Margin's own font. Fastest and calmest." = "सिर्फ़ शब्द, Margin के अपने फ़ॉन्ट में। सबसे तेज़ और शांत।";
+"Keep Only Calendar" = "केवल कैलेंडर रखें";
+"Keep Only Calendar…" = "केवल कैलेंडर रखें…";
 "Keep on this device" = "इस डिवाइस पर रखें";
+"Keep only this account's calendar?" = "इस खाते का केवल कैलेंडर रखें?";
 "Keep your setup the same on every device, or move it to another one." = "हर डिवाइस पर अपना सेटअप एक जैसा रखें, या उसे किसी और पर ले जाएँ।";
 "Keyboard" = "कीबोर्ड";
 "Language" = "भाषा";
@@ -377,6 +388,7 @@
 "Reminder sound" = "रिमाइंडर की आवाज़";
 "Remove" = "हटाएँ";
 "Remove Rule" = "नियम हटाएँ";
+"Remove this calendar from Margin?" = "इस कैलेंडर को Margin से हटाएं?";
 "Remove this mailbox from Margin?" = "इस मेलबॉक्स को Margin से हटाएँ?";
 "Remove this rule from the server?" = "यह नियम सर्वर से हटाएँ?";
 "Removed a label" = "एक लेबल हटाया गया";
@@ -421,7 +433,9 @@
 "Show button names" = "बटन के नाम दिखाएँ";
 "Show conversations as a chat" = "बातचीत को चैट की तरह दिखाएँ";
 "Show in All Inboxes" = "सभी इनबॉक्स में दिखाएँ";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "इसकी मीटिंग्स Margin के कैलेंडर में दिखाएं। आपका प्रदाता कैलेंडर की अनुमति मांगेगा।";
 "Show mail as" = "मेल इस रूप में दिखाएँ";
+"Show this mailbox's calendar" = "इस मेलबॉक्स का कैलेंडर दिखाएं";
 "Sign In Again…" = "फिर से साइन इन करें…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "मेल मिलते रहने के लिए फिर से साइन इन करें। Margin अपनी ज़रूरत की हर चीज़ एक ही बार में माँगता है।";
 "Sign-in codes" = "साइन-इन कोड";
@@ -488,6 +502,7 @@
 "This backup has a password" = "इस बैकअप में पासवर्ड है";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "इस हस्ताक्षर में फ़ॉर्मैटिंग या तस्वीरें हैं। इसे Mac पर Margin में बदलें, या यहाँ शब्द बदलने के लिए इसे सादा बनाएँ।";
 "Three lines" = "तीन पंक्तियाँ";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "किसी खाते की मेल भी पाने के लिए उसे मेलबॉक्स के रूप में जोड़ें: उसका कैलेंडर साथ आ जाता है।";
 "Took mail out of Junk" = "जंक से मेल निकाला";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "ट्रैकर ब्लॉक करने से वे छिपी तस्वीरें हट जाती हैं जो मेल खोलने पर सूचना भेजती हैं, और लिंक से ट्रैकिंग निकल जाती है।";
 "True black, for dark rooms." = "असली काला, अँधेरे कमरों के लिए।";

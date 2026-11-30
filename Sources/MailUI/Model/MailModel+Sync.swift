@@ -33,7 +33,7 @@ extension MailModel {
 
     /// Every secret Margin keeps, so they can move into or out of iCloud Keychain.
     var secretKeys: [String] {
-        accounts.flatMap { account in ["password", "oauth", "token", "api"].map { "\(account.id.uuidString).\($0)" } }
+        (accounts + calendarAccounts).flatMap { account in ["password", "oauth", "token", "api"].map { "\(account.id.uuidString).\($0)" } }
             + AssistantProvider.allCases.map(\.keychainKey)
             + cardDAVBooks.map(\.keychainKey)
     }
@@ -51,6 +51,10 @@ extension MailModel {
 
         let real = accounts.filter { $0.connection != .sample }
         let syncedAccounts = sync("mailboxes", in: folder, current: keyed(real, by: \.id.uuidString))
+        // Calendar-only accounts in a file of their own: an older Margin on another device
+        // doesn't know them and would take them for mailboxes.
+        let syncedCalendars = sync("calendarAccounts", in: folder, current: keyed(calendarAccounts, by: \.id.uuidString))
+        applySynced(calendarAccounts: syncedCalendars.values.compactMap { CloudSync.decode(MailAccount.self, from: $0) })
         applySynced(accounts: syncedAccounts.values.compactMap { CloudSync.decode(MailAccount.self, from: $0) })
 
         let syncedTemplates = sync("templates", in: folder, current: keyed(templates, by: \.id.uuidString))
@@ -113,7 +117,25 @@ extension MailModel {
 
     /// Mailboxes added, changed or removed on another device. Their passwords arrive through
     /// iCloud Keychain.
-    private func applySynced(accounts synced: [MailAccount]) {
+    /// Calendar-only accounts added, changed or removed on another device. Their sign-ins
+    /// arrive through iCloud Keychain.
+    private func applySynced(calendarAccounts synced: [MailAccount]) {
+        let incoming = synced.filter { $0.calendarOnly == true }.sorted { $0.label < $1.label }
+        guard Set(incoming) != Set(calendarAccounts) else { return }
+        for gone in calendarAccounts where !incoming.contains(where: { $0.id == gone.id }) {
+            apiAccess[gone.id] = nil
+            forgetCalendar(of: gone.id)
+        }
+        calendarAccounts = incoming
+        saveAccounts()
+        Task {
+            await loadAPIAccess()
+            await refreshCalendar(force: true)
+        }
+    }
+
+    private func applySynced(accounts all: [MailAccount]) {
+        let synced = all.filter { $0.calendarOnly != true }
         let real = accounts.filter { $0.connection != .sample }
         guard synced != real else { return }
         let incoming = Dictionary(uniqueKeysWithValues: synced.map { ($0.id, $0) })
@@ -134,7 +156,7 @@ extension MailModel {
         }
         if accounts.contains(where: { $0.connection != .sample }) { accounts.removeAll { $0.connection == .sample } }
         if accounts.isEmpty { accounts = [.sample, .samplePersonal] }
-        try? environment.accounts.save(accounts)
+        saveAccounts()
         Task {
             await forgetRemovedAccounts()
             await reload()

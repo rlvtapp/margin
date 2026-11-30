@@ -94,6 +94,35 @@ import Testing
         #expect(!model.needsSignIn(account.id))
     }
 
+    /// What a sign-in granted beside mail is kept with the extras' tokens and remembered on the
+    /// account, so the next sign-in asks for the same, Gmail included.
+    @Test func aSignInKeepsWhatItGrantedAndRemembersIt() async throws {
+        let (model, environment, account) = try setUp(auth: .oauth(provider: .google, username: "me@example.com"))
+        #expect(model.extrasInUse(account).isEmpty)
+        var tokens = OAuthTokens(accessToken: "a", refreshToken: "r", expiresAt: Date())
+        tokens.grantedScopes = ["https://mail.google.com/", "https://www.googleapis.com/auth/calendar.events",
+                                "https://www.googleapis.com/auth/calendar.freebusy",
+                                "https://www.googleapis.com/auth/calendar.calendarlist.readonly"]
+        await model.keepExtras(tokens, asked: [.calendar, .contacts], for: account)
+        #expect(model.apiAccess[account.id] == [.calendar])
+        #expect(model.account(account.id)?.extras == [.calendar])
+        #expect(environment.accounts.load().first?.extras == [.calendar])
+        #expect(environment.keychain.read(account: account.id, kind: "api") != nil)
+        #expect(model.extrasInUse(try #require(model.account(account.id))) == [.calendar])
+    }
+
+    /// Leaving the calendar out when signing in again stops using it and forgets its tokens.
+    @Test func signingInWithoutTheCalendarStopsUsingIt() async throws {
+        let (model, environment, account) = try setUp(auth: .oauth(provider: .google, username: "me@example.com"))
+        let tokens = OAuthTokens(accessToken: "a", refreshToken: "r", expiresAt: Date())
+        await model.keepExtras(tokens, asked: [.calendar], for: account)
+        #expect(model.apiAccess[account.id] == [.calendar])
+        await model.keepExtras(tokens, asked: [], for: account)
+        #expect(model.apiAccess[account.id] == nil)
+        #expect(model.account(account.id)?.extras == [])
+        #expect(environment.keychain.read(account: account.id, kind: "api") == nil)
+    }
+
     @Test func sampleMailboxesHaveNothingToSignInTo() {
         let model = MailModel(environment: .preview())
         #expect(model.accounts.allSatisfy { !model.canSignInAgain($0) })

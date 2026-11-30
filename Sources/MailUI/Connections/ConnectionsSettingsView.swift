@@ -48,7 +48,8 @@ struct ConnectionsSettingsView: View {
                     Text("What AI apps may do", tableName: "Settings")
                 }
                 Section {
-                    ForEach(model.accounts) { account in
+                    // Calendar-only accounts too: their calendars can be hidden from AI apps.
+                    ForEach(model.calendarSources) { account in
                         Toggle(isOn: Binding(
                             get: { !model.connectionSettings.hiddenAccounts.contains(account.id) },
                             set: { visible in

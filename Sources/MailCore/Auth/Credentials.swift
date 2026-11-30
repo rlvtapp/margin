@@ -198,14 +198,15 @@ public actor KeychainCredentials: CredentialSource {
         pushTokens[account] = nil
     }
 
-    /// After signing in to Microsoft again: the new sign-in also stands for the extras that were
-    /// turned on before (contacts, calendar…), so they don't each need connecting again. Its
-    /// access token is for mail, so it's marked used up and the first call redeems one for them.
-    public func renewAPITokens(from tokens: OAuthTokens, for account: MailAccount) throws {
-        guard let stored = storedAPITokens(account) else { return }
+    /// After a sign-in that also asked for the account's extras (contacts, the calendar…): the
+    /// same sign-in stands for them, so they don't need connecting on their own. Its access token
+    /// was handed out for mail, so it's marked used up and the first call redeems one for them.
+    /// Nothing granted beside mail: the extras' tokens are forgotten.
+    public func useSignIn(_ tokens: OAuthTokens, forAPIs access: Set<APIAccess>, of account: MailAccount) throws {
+        guard !access.isEmpty else { removeAPITokens(for: account); return }
         var seed = tokens
         seed.expiresAt = .distantPast
-        try saveAPITokens(APITokens(tokens: seed, access: stored.access), for: account)
+        try saveAPITokens(APITokens(tokens: seed, access: access), for: account)
     }
 
     /// A token for asking the provider to report new mail: the mail sign-in itself for Google,
@@ -292,6 +293,9 @@ public actor KeychainCredentials: CredentialSource {
         if storedAPITokens(account)?.tokens.accessToken != fresh.tokens.accessToken {
             try keychain.save(String(decoding: try JSONEncoder().encode(fresh), as: UTF8.self), account: account.id, kind: "api")
         }
+        // Microsoft hands out a new refresh token with each token; the mail sign-in keeps the
+        // newest, as it does for notifications and the profile.
+        if provider == .microsoft { keepNewestRefreshToken(from: fresh.tokens, for: account) }
         return fresh.tokens.accessToken
     }
 
@@ -319,6 +323,13 @@ public actor KeychainCredentials: CredentialSource {
             let saved = keychain.read(account: account.id, kind: "oauth").flatMap { try? JSONDecoder().decode(OAuthTokens.self, from: Data($0.utf8)) }
             if saved?.accessToken != fresh.accessToken {
                 try keychain.save(String(decoding: try JSONEncoder().encode(fresh), as: UTF8.self), account: account.id, kind: "oauth")
+            }
+            // The calendar may run on the same sign-in (`useSignIn(_:forAPIs:of:)`): it gets the
+            // newest refresh token too.
+            if let old = tokens.refreshToken, let newest = fresh.refreshToken, newest != old,
+               var api = storedAPITokens(account), api.tokens.refreshToken == old {
+                api.tokens.refreshToken = newest
+                try? saveAPITokens(api, for: account)
             }
             return fresh.accessToken
         }

@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "Ertelenen postalar geri getirildi";
 "Build %@" = "Derleme %@";
 "Buttons on hover" = "Üzerine gelince düğmeler";
+"Calendar" = "Takvim";
+"Calendar and contacts, without mail" = "Takvim ve kişiler, posta olmadan";
+"Calendar only" = "Yalnızca takvim";
+"Calendars" = "Takvimler";
 "Cancel" = "Vazgeç";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "Gündelik, Resmî, Kısa…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "Giriş kodlarını gelir gelmez kopyala";
 "Copy to…" = "Şuraya Kopyala…";
 "Copying and typing the codes that arrive by mail." = "E-postayla gelen kodları kopyalama ve yazma.";
+"Couldn't connect the calendar" = "Takvim bağlanamadı";
 "Couldn't reach %@. Is it running?" = "%@ adresine ulaşılamadı. Çalışıyor mu?";
 "Couldn't read that file." = "Bu dosya okunamadı.";
 "Dark" = "Koyu";
@@ -207,12 +212,18 @@
 "Instant notifications" = "Anında bildirimler";
 "Instructions for the assistant" = "Asistan için talimatlar";
 "Its default model" = "Varsayılan modeli";
+"Its events stay with your provider. You can add the account again later." = "Etkinlikler sağlayıcında kalır. Hesabı daha sonra yeniden ekleyebilirsin.";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "Postaları Margin'den çıkar ve sunucuda kalır. Takvimi Margin Takvimi'nde kalır.";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "Toplantıları Margin Takvimi'nde görünür. Yeniden giriş yaparken takvim, postayla aynı sayfada istenir.";
 "Its own come first. Those from %@ are in the signature menu while writing." = "Önce kendi imzaları gelir. %@ imzaları yazarken imza menüsündedir.";
 "Its own words" = "Kendi metni";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "Gereksiz, Çöp Kutusu ve giriş kodları yapay zekâ uygulamalarına asla gösterilmez.";
 "Just the people you marked as VIP, plus sign-in codes." = "Yalnızca VIP olarak işaretlediğiniz kişiler ile giriş kodları.";
 "Just the words, in Margin's own font. Fastest and calmest." = "Yalnızca metin, Margin’in kendi yazı tipiyle. En hızlı ve en sakin seçenek.";
+"Keep Only Calendar" = "Yalnızca takvimi tut";
+"Keep Only Calendar…" = "Yalnızca takvimi tut…";
 "Keep on this device" = "Bu cihazda tut";
+"Keep only this account's calendar?" = "Bu hesabın yalnızca takvimi tutulsun mu?";
 "Keep your setup the same on every device, or move it to another one." = "Kurulumunuzu her aygıtta aynı tutun veya başka birine taşıyın.";
 "Keyboard" = "Klavye";
 "Language" = "Dil";
@@ -377,6 +388,7 @@
 "Reminder sound" = "Anımsatıcı sesi";
 "Remove" = "Kaldır";
 "Remove Rule" = "Kuralı Kaldır";
+"Remove this calendar from Margin?" = "Bu takvim Margin'den kaldırılsın mı?";
 "Remove this mailbox from Margin?" = "Bu posta kutusu Margin’den kaldırılsın mı?";
 "Remove this rule from the server?" = "Bu kural sunucudan kaldırılsın mı?";
 "Removed a label" = "Bir etiket kaldırıldı";
@@ -421,7 +433,9 @@
 "Show button names" = "Düğme adlarını göster";
 "Show conversations as a chat" = "Yazışmaları sohbet olarak göster";
 "Show in All Inboxes" = "Tüm Gelen Kutuları’nda göster";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "Toplantılarını Margin Takvimi'nde göster. Sağlayıcın takvime izin vermeni ister.";
 "Show mail as" = "Postaları şöyle göster:";
+"Show this mailbox's calendar" = "Bu posta kutusunun takvimini göster";
 "Sign In Again…" = "Yeniden giriş yap…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Posta almaya devam etmek için yeniden giriş yapın. Margin ihtiyaç duyduğu her şeyi tek seferde ister.";
 "Sign-in codes" = "Giriş kodları";
@@ -488,6 +502,7 @@
 "This backup has a password" = "Bu yedeğin bir parolası var";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "Bu imzada biçimlendirme ya da resim var. Bir Mac'te Margin'de değiştir ya da burada metni değiştirmek için düz yap.";
 "Three lines" = "Üç satır";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "Bir hesabın postasını da almak için onu posta kutusu olarak ekle: takvimi de gelir.";
 "Took mail out of Junk" = "Posta Gereksiz’den çıkarıldı";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "İzleyici engelleme, postayı açtığınızda bunu bildiren gizli resimleri kaldırır ve bağlantılardaki izlemeyi çıkarır.";
 "True black, for dark rooms." = "Gerçek siyah, karanlık odalar için.";

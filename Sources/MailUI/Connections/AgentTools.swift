@@ -256,7 +256,7 @@ extension MailModel {
         case .signature(let accountID, let previous):
             if let index = accounts.firstIndex(where: { $0.id == accountID }) {
                 accounts[index].setSignature(previous ?? NamedSignature(name: NamedSignature.defaultName, text: ""))
-                try? environment.accounts.save(accounts)
+                saveAccounts()
             }
             return "The signature is back as it was."
         case .rules(let snapshot):

@@ -71,7 +71,7 @@ extension MailModel {
         }
         guard let best = counts.max(by: { $0.value < $1.value })?.key else { return }
         accounts[index].address.name = best
-        try? environment.accounts.save(accounts)
+        saveAccounts()
     }
 
     /// Mailboxes still without a real name (none from sign-in or Sent mail) take your full name
@@ -88,7 +88,7 @@ extension MailModel {
             accounts[index].address.name = best
             changed = true
         }
-        if changed { try? environment.accounts.save(accounts) }
+        if changed { saveAccounts() }
     }
 
     /// Mail always goes out with a name: an alias or a reply without one gets the mailbox's
@@ -141,7 +141,7 @@ extension MailModel {
             }
             environment.defaults.removeObject(forKey: key)
         }
-        try? environment.accounts.save(accounts)
+        saveAccounts()
         environment.defaults.set(true, forKey: "aliasesFromProvidersOnly")
     }
 
@@ -195,7 +195,7 @@ extension MailModel {
         guard aliases.count != (accounts[index].aliases ?? []).count else { return }
         accounts[index].aliases = aliases
         environment.defaults.set(Array(offered), forKey: key)
-        try? environment.accounts.save(accounts)
+        saveAccounts()
     }
 
     /// Each mailbox's aliases as its provider lists them: Microsoft 365's addresses for the

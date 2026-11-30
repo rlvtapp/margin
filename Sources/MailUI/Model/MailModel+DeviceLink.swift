@@ -82,7 +82,7 @@ extension MailModel {
     func snapshotForRestore() -> RestoreUndo {
         var settings: [String: Any] = [:]
         for key in Self.backedUpSettings { settings[key] = environment.defaults.object(forKey: key) }
-        return RestoreUndo(accounts: accounts, templates: templates, labels: labelStore.labelsByThread, snoozes: snoozes,
+        return RestoreUndo(accounts: accounts + calendarAccounts, templates: templates, labels: labelStore.labelsByThread, snoozes: snoozes,
                            outbox: outbox, trustedPictureSenders: trustedPictureSenders, settings: settings,
                            writingProfile: writingProfile, askChats: askChats)
     }
@@ -95,12 +95,14 @@ extension MailModel {
         guard let before = restoreUndo else { return }
         restoreUndo = nil
         let kept = Set(before.accounts.map(\.id))
-        for account in accounts where !kept.contains(account.id) {
-            for kind in ["password", "oauth", "token"] { environment.keychain.delete(key: "\(account.id.uuidString).\(kind)") }
+        for account in accounts + calendarAccounts where !kept.contains(account.id) {
+            for kind in ["password", "oauth", "token", "api"] { environment.keychain.delete(key: "\(account.id.uuidString).\(kind)") }
             providers[account.id] = nil
+            apiAccess[account.id] = nil
         }
-        accounts = before.accounts
-        try? environment.accounts.save(accounts)
+        accounts = before.accounts.filter { $0.calendarOnly != true }
+        calendarAccounts = before.accounts.filter { $0.calendarOnly == true }
+        saveAccounts()
         templates = before.templates
         saveTemplates()
         labelStore.restore(before.labels)

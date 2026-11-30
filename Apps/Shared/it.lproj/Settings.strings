@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "Ha riportato la posta posticipata";
 "Build %@" = "Build %@";
 "Buttons on hover" = "Pulsanti al passaggio del puntatore";
+"Calendar" = "Calendario";
+"Calendar and contacts, without mail" = "Calendario e contatti, senza posta";
+"Calendar only" = "Solo calendario";
+"Calendars" = "Calendari";
 "Cancel" = "Annulla";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "Informale, Formale, Breve…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "Copia i codici di accesso quando arrivano";
 "Copy to…" = "Copia in…";
 "Copying and typing the codes that arrive by mail." = "Copiare e digitare i codici che arrivano per posta.";
+"Couldn't connect the calendar" = "Impossibile collegare il calendario";
 "Couldn't reach %@. Is it running?" = "Impossibile raggiungere %@. È in esecuzione?";
 "Couldn't read that file." = "Impossibile leggere il file.";
 "Dark" = "Scuro";
@@ -207,12 +212,18 @@
 "Instant notifications" = "Notifiche istantanee";
 "Instructions for the assistant" = "Istruzioni per l’assistente";
 "Its default model" = "Il suo modello predefinito";
+"Its events stay with your provider. You can add the account again later." = "I suoi eventi restano presso il tuo provider. Puoi aggiungere di nuovo l’account più tardi.";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "La posta esce da Margin e resta sul server. Il calendario resta nel Calendario di Margin.";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "Le sue riunioni compaiono nel Calendario di Margin. Quando accedi di nuovo, il calendario viene chiesto nella stessa pagina della posta.";
 "Its own come first. Those from %@ are in the signature menu while writing." = "Le sue vengono prima. Quelle di %@ sono nel menu delle firme mentre scrivi.";
 "Its own words" = "Testo proprio";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "La posta indesiderata, il Cestino e i codici di accesso non vengono mai mostrati alle app di IA.";
 "Just the people you marked as VIP, plus sign-in codes." = "Solo le persone segnate come VIP, più i codici di accesso.";
 "Just the words, in Margin's own font. Fastest and calmest." = "Solo le parole, nel carattere di Margin. Il modo più veloce e tranquillo.";
+"Keep Only Calendar" = "Tieni solo il calendario";
+"Keep Only Calendar…" = "Tieni solo il calendario…";
 "Keep on this device" = "Conserva su questo dispositivo";
+"Keep only this account's calendar?" = "Tenere solo il calendario di questo account?";
 "Keep your setup the same on every device, or move it to another one." = "Mantieni la stessa configurazione su tutti i dispositivi o spostala su un altro.";
 "Keyboard" = "Tastiera";
 "Language" = "Lingua";
@@ -377,6 +388,7 @@
 "Reminder sound" = "Suono dei promemoria";
 "Remove" = "Rimuovi";
 "Remove Rule" = "Rimuovi regola";
+"Remove this calendar from Margin?" = "Rimuovere questo calendario da Margin?";
 "Remove this mailbox from Margin?" = "Rimuovere questa casella da Margin?";
 "Remove this rule from the server?" = "Rimuovere questa regola dal server?";
 "Removed a label" = "Ha rimosso un'etichetta";
@@ -421,7 +433,9 @@
 "Show button names" = "Mostra i nomi dei pulsanti";
 "Show conversations as a chat" = "Mostra le conversazioni come chat";
 "Show in All Inboxes" = "Mostra in Tutte le caselle in arrivo";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "Mostra le sue riunioni nel Calendario di Margin. Il provider ti chiederà di consentire il calendario.";
 "Show mail as" = "Mostra la posta come";
+"Show this mailbox's calendar" = "Mostra il calendario di questa casella";
 "Sign In Again…" = "Accedi di nuovo…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Accedi di nuovo per continuare a ricevere posta. Margin chiede tutto ciò che gli serve in una volta sola.";
 "Sign-in codes" = "Codici di accesso";
@@ -488,6 +502,7 @@
 "This backup has a password" = "Questo backup ha una password";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "Questa firma ha formattazione o immagini. Modificala in Margin su un Mac, oppure rendila semplice per cambiare il testo qui.";
 "Three lines" = "Tre righe";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "Per avere anche la posta di un account, aggiungilo come casella: il calendario arriva con lei.";
 "Took mail out of Junk" = "Ha tolto posta da Posta indesiderata";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "Il blocco dei tracker rimuove le immagini nascoste che segnalano quando apri un’email e toglie il tracciamento dai link.";
 "True black, for dark rooms." = "Nero vero, per stanze buie.";

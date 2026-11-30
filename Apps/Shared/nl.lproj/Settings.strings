@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "Gesluimerde mail teruggehaald";
 "Build %@" = "Build %@";
 "Buttons on hover" = "Knoppen bij aanwijzen";
+"Calendar" = "Agenda";
+"Calendar and contacts, without mail" = "Agenda en contacten, zonder mail";
+"Calendar only" = "Alleen agenda";
+"Calendars" = "Agenda's";
 "Cancel" = "Annuleer";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "Informeel, Formeel, Kort…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "Kopieer inlogcodes zodra ze binnenkomen";
 "Copy to…" = "Kopiëren naar…";
 "Copying and typing the codes that arrive by mail." = "Codes die per mail binnenkomen kopiëren en intypen.";
+"Couldn't connect the calendar" = "Agenda kon niet worden gekoppeld";
 "Couldn't reach %@. Is it running?" = "Kan %@ niet bereiken. Is het actief?";
 "Couldn't read that file." = "Kan dat bestand niet lezen.";
 "Dark" = "Donker";
@@ -207,12 +212,18 @@
 "Instant notifications" = "Directe meldingen";
 "Instructions for the assistant" = "Instructies voor de assistent";
 "Its default model" = "Het standaardmodel";
+"Its events stay with your provider. You can add the account again later." = "De afspraken blijven bij je provider. Je kunt het account later weer toevoegen.";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "De mail verdwijnt uit Margin en blijft op de server. De agenda blijft in de Agenda van Margin.";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "De afspraken staan in de Agenda van Margin. Bij opnieuw inloggen wordt de agenda op dezelfde pagina als de mail gevraagd.";
 "Its own come first. Those from %@ are in the signature menu while writing." = "De eigen gaan voor. Die van %@ staan tijdens het schrijven in het handtekeningmenu.";
 "Its own words" = "Eigen tekst";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "Ongewenst, Prullenmand en inlogcodes worden nooit aan AI-apps getoond.";
 "Just the people you marked as VIP, plus sign-in codes." = "Alleen mensen die je als VIP markeerde, plus inlogcodes.";
 "Just the words, in Margin's own font. Fastest and calmest." = "Alleen de woorden, in Margins eigen lettertype. Het snelst en rustigst.";
+"Keep Only Calendar" = "Alleen agenda houden";
+"Keep Only Calendar…" = "Alleen agenda houden…";
 "Keep on this device" = "Bewaren op dit apparaat";
+"Keep only this account's calendar?" = "Alleen de agenda van dit account houden?";
 "Keep your setup the same on every device, or move it to another one." = "Houd je instellingen op elk apparaat gelijk, of zet ze over naar een ander.";
 "Keyboard" = "Toetsenbord";
 "Language" = "Taal";
@@ -377,6 +388,7 @@
 "Reminder sound" = "Geluid van herinneringen";
 "Remove" = "Verwijder";
 "Remove Rule" = "Regel verwijderen";
+"Remove this calendar from Margin?" = "Deze agenda uit Margin verwijderen?";
 "Remove this mailbox from Margin?" = "Deze mailbox uit Margin verwijderen?";
 "Remove this rule from the server?" = "Deze regel van de server verwijderen?";
 "Removed a label" = "Label verwijderd";
@@ -421,7 +433,9 @@
 "Show button names" = "Knopnamen tonen";
 "Show conversations as a chat" = "Toon gesprekken als chat";
 "Show in All Inboxes" = "Toon in Alle inkomende";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "Toon de afspraken in de Agenda van Margin. Je provider vraagt of je de agenda toestaat.";
 "Show mail as" = "Toon e-mail als";
+"Show this mailbox's calendar" = "Agenda van deze mailbox tonen";
 "Sign In Again…" = "Opnieuw inloggen…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Log opnieuw in om mail te blijven ontvangen. Margin vraagt alles wat het nodig heeft in één keer.";
 "Sign-in codes" = "Inlogcodes";
@@ -488,6 +502,7 @@
 "This backup has a password" = "Deze reservekopie heeft een wachtwoord";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "Deze handtekening heeft opmaak of afbeeldingen. Wijzig hem in Margin op een Mac, of maak er platte tekst van om hier de woorden te wijzigen.";
 "Three lines" = "Drie regels";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "Wil je ook de mail van een account, voeg het dan toe als mailbox: de agenda komt mee.";
 "Took mail out of Junk" = "E-mail uit Ongewenst gehaald";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "Trackers blokkeren verwijdert de verborgen afbeeldingen die melden wanneer je mail opent, en haalt de tracking uit links.";
 "True black, for dark rooms." = "Echt zwart, voor donkere kamers.";

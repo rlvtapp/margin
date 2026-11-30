@@ -138,7 +138,7 @@ extension MailModel {
     /// The connected mailbox to ask about these people: one in their domain when they share
     /// one, else the event's own mailbox, else the first connected one.
     private func askingAccount(for people: [EmailAddress], in destination: EventDestination?, forAIApps: Bool = false) -> MailAccount? {
-        let connected = accounts.filter {
+        let connected = calendarSources.filter {
             usesAccountCalendar($0) && !(forAIApps && connectionSettings.hiddenAccounts.contains($0.id))
         }
         let domains = Set(people.compactMap { $0.address.split(separator: "@").last.map { $0.lowercased() } })

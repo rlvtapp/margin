@@ -599,6 +599,7 @@
 "Just mail" = "Bara e-post";
 "Kaan, who makes Margin" = "Kaan, som gör Margin";
 "Keep" = "Behåll";
+"Keep Only Calendar" = "Behåll bara kalendern";
 "Keep quiet (no alert)" = "Håll tyst (ingen avisering)";
 "Keyboard shortcuts" = "Kortkommandon";
 "Keychain error %d." = "Nyckelringsfel %d.";
@@ -647,6 +648,8 @@
 "Looking…" = "Letar…";
 /* A reaction to a message */
 "Love" = "Hjärta";
+"Mail" = "Mejl";
+"Mail and calendar" = "Mejl och kalender";
 "Mail from Margin on your iPhone shows up here." = "E-post från Margin på din iPhone visas här.";
 "Mail goes straight between this device and your provider. No account to make, nothing tracked." = "E-posten går direkt mellan den här enheten och din leverantör. Inget konto att skapa, ingenting spåras.";
 "Mail goes straight between this device and your provider. Passwords and tokens stay in this device's Keychain." = "E-posten går direkt mellan den här enheten och din leverantör. Lösenord och tokens stannar i den här enhetens nyckelring.";
@@ -683,6 +686,7 @@
 "Margin quit unexpectedly" = "Margin avslutades oväntat";
 "Margin quit unexpectedly. What were you doing just before?" = "Margin avslutades oväntat. Vad gjorde du precis innan?";
 "Margin shows meetings from invitations in your mail. To see your whole calendar, turn on Calendar for an account in Settings." = "Margin visar möten från inbjudningar i din e-post. Slå på Kalender för ett konto i Inställningar för att se hela kalendern.";
+"Margin wasn't allowed to see this calendar. Try again and allow the calendar." = "Margin fick inte se den här kalendern. Försök igen och tillåt kalendern.";
 "Margin works well either way. You can change this later in Settings → AI." = "Margin fungerar bra oavsett. Du kan ändra det senare i Inställningar → AI.";
 "Margin's own language, apart from the system's." = "Margins eget språk, oberoende av systemets.";
 "Margin's relay" = "Margins relä";
@@ -847,6 +851,7 @@
 "Off" = "Av";
 "Off means apps can only open a draft in Margin for you to send yourself." = "Av betyder att appar bara kan öppna ett utkast i Margin som du skickar själv.";
 "Off, Margin checks for mail every so often instead: every 15 minutes to every few hours." = "Om det är av hämtar Margin i stället e-post då och då: från var 15:e minut till med några timmars mellanrum.";
+"Off: only this account's calendar comes into Margin." = "Av: bara kontots kalender kommer in i Margin.";
 "Offer to translate" = "Erbjud översättning";
 "Offline · showing saved mail" = "Offline · visar sparad e-post";
 "Offline. Showing saved mail; it keeps trying." = "Offline. Visar sparade mejl; försöker igen.";
@@ -864,6 +869,7 @@
 "Only VIPs and sign-in codes" = "Bara VIP och inloggningskoder";
 "Only between dates" = "Bara mellan datum";
 "Only busy times are shared, never what." = "Bara upptagna tider delas, aldrig vad.";
+"Only your calendar and contacts are asked for, never your mail." = "Bara din kalender och dina kontakter efterfrågas, aldrig din mejl.";
 "Open" = "Öppna";
 "Open %@" = "Öppna %@";
 "Open AI Apps" = "Öppna AI-appar";
@@ -1126,6 +1132,8 @@
 "Side by side" = "Sida vid sida";
 "Sign In" = "Logga in";
 "Sign In Again…" = "Logga in igen…";
+"Sign In Without Calendar" = "Logga in utan kalender";
+"Sign In with Calendar" = "Logga in med kalender";
 "Sign in again" = "Logga in igen";
 "Sign in at account.apple.com." = "Logga in på account.apple.com.";
 "Sign in in the browser" = "Logga in i webbläsaren";
@@ -1336,6 +1344,7 @@
 "This invitation has no organizer to answer." = "Den här inbjudan har ingen arrangör att svara.";
 "This is a draft you haven't sent." = "Det här är ett utkast som du inte har skickat.";
 "This mailbox is already in Margin." = "Den här brevlådan finns redan i Margin.";
+"This mailbox's calendar can come along on the same page. Your mail and settings stay as they are." = "Den här brevlådans kalender kan följa med på samma sida. Din mejl och dina inställningar förblir som de är.";
 "This mailbox's server doesn't keep rules, so rules for it run only while Margin is open." = "Den här brevlådans server sparar inga regler, så regler för den körs bara medan Margin är öppet.";
 "This provider doesn't let apps set automatic replies. Use its website." = "Den här leverantören låter inte appar ställa in automatiska svar. Använd leverantörens webbplats.";
 "This sender" = "Den här avsändaren";
@@ -1501,11 +1510,13 @@
 "You're not going · %@ has been told" = "Du kommer inte · %@ har meddelats";
 "Your @icloud.com address" = "Din @icloud.com-adress";
 "Your mail" = "Din e-post";
+"Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Din mejl och kalender tillåts på samma sida. Din mejl och dina inställningar förblir som de är.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "Din e-post och dina inställningar ligger kvar som de är. Om din leverantör använder applösenord anger du ett sådant.";
 "Your mail goes straight to your provider." = "Din e-post går direkt till din leverantör.";
 "Your mail is ready. Everything here can be changed later in Settings." = "Din e-post är redo. Allt här kan ändras senare i Inställningar.";
 "Your mailboxes" = "Dina brevlådor";
 "Your mailboxes and settings on all your devices. Passwords stay encrypted end to end." = "Dina brevlådor och inställningar på alla dina enheter. Lösenord förblir totalsträckskrypterade.";
+"Your meetings in Margin, allowed on the same page as your mail." = "Dina möten i Margin, tillåtna på samma sida som din mejl.";
 "Your meetings, bills and conversations, answered from what's on this device." = "Dina möten, räkningar och konversationer, besvarade utifrån det som finns på enheten.";
 "Your name" = "Ditt namn";
 "Your organization hasn't allowed Margin to list meeting rooms." = "Din organisation har inte tillåtit Margin att lista mötesrum.";

@@ -183,14 +183,22 @@ public struct OnboardingView: View {
     }
 
     /// Real mailboxes added so far (not the sample one).
-    private var mailboxes: [MailAccount] { shownMailboxes + model.accounts.filter { $0.connection != .sample } }
+    private var mailboxes: [MailAccount] {
+        shownMailboxes + model.accounts.filter { $0.connection != .sample } + model.calendarAccounts
+    }
 
     private func mailboxRow(_ account: MailAccount) -> some View {
         HStack(spacing: Space.m) {
             AccountMark(account, size: 22)
-            Text(verbatim: account.address.address)
-                .font(TypeScale.row).foregroundStyle(Ink.primary)
-                .lineLimit(1).truncationMode(.middle)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: account.address.address)
+                    .font(TypeScale.row).foregroundStyle(Ink.primary)
+                    .lineLimit(1).truncationMode(.middle)
+                // What this account brings, so it's clear the calendar came with one sign-in.
+                Text(account.calendarOnly == true ? "Calendar"
+                     : model.extrasInUse(account).contains(.calendar) ? "Mail and calendar" : "Mail")
+                    .font(TypeScale.caption).foregroundStyle(Ink.tertiary)
+            }
             Spacer(minLength: Space.s)
             Image(systemName: "checkmark.circle.fill").foregroundStyle(Status.done)
         }

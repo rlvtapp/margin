@@ -103,7 +103,7 @@ extension MailModel {
             change(&set)
             guard let changed = set as? MailAccount else { return }
             accounts[index] = changed
-            try? environment.accounts.save(accounts)
+            saveAccounts()
         case .all, .workspace:
             guard let key = owner.sharedKey else { return }
             var sets = sharedSignatureSets

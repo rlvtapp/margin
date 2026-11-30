@@ -21,6 +21,11 @@ public struct AccountSetupView: View {
     @State private var asksICloudAddress = false
     @State private var secret = ""
     @State private var usePassword = false
+    /// Whether the provider's sign-in also brings the account's calendar (and contacts, which
+    /// meetings use), on the same page as mail, so it needs no second sign-in.
+    @State private var withCalendar = true
+    /// Off adds the account for its calendar alone: no mail in Margin, and no mail permission asked.
+    @State private var withMail = true
     @State private var showsServers = false
     @State private var isWorking = false
     @State private var error: String?
@@ -224,6 +229,34 @@ public struct AccountSetupView: View {
                     .font(TypeScale.label)
                     .foregroundStyle(Ink.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
+                // What this account brings: mail, its calendar, or both. At least one stays on.
+                Toggle(isOn: Binding(get: { withMail }, set: { on in
+                    withMail = on
+                    if !on { withCalendar = true }
+                })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Mail").font(TypeScale.row).foregroundStyle(Ink.primary)
+                        Text("Off: only this account's calendar comes into Margin.")
+                            .font(TypeScale.label).foregroundStyle(Ink.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .toggleStyle(.switch)
+                Toggle(isOn: Binding(get: { withCalendar }, set: { on in
+                    withCalendar = on
+                    if !on { withMail = true }
+                })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Calendar").font(TypeScale.row).foregroundStyle(Ink.primary)
+                        Text(withMail ? "Your meetings in Margin, allowed on the same page as your mail."
+                                      : "Only your calendar and contacts are asked for, never your mail.")
+                            .font(TypeScale.label).foregroundStyle(Ink.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .toggleStyle(.switch)
                 if preset?.acceptsPasswords == true {
                     Button("Use an app password instead") { usePassword = true }
                         .buttonStyle(.plain).font(TypeScale.label).foregroundStyle(Ink.tertiary)
@@ -277,8 +310,12 @@ public struct AccountSetupView: View {
 
     private var oauthClient: OAuthClient? {
         guard case .oauth(let provider) = preset?.signIn else { return nil }
-        return model.environment.oauth.client(for: provider)
+        return model.environment.oauth.client(for: provider, alsoAskingFor: extras)
     }
+
+    /// What the sign-in asks for beside mail. Contacts come with the calendar, as everywhere
+    /// else the calendar is connected: meetings need them.
+    private var extras: Set<APIAccess> { withCalendar ? [.calendar, .contacts] : [] }
 
     private var usesOAuth: Bool { oauthClient != nil && !usePassword }
 
@@ -362,6 +399,14 @@ public struct AccountSetupView: View {
             let user = username.trimmingCharacters(in: .whitespaces).isEmpty ? address : username
             var auth: AuthMethod = isToken ? .token : .password(username: user)
             var stored = secret
+            // Calendar only: signs in for the calendar alone and keeps no mailbox.
+            if usesOAuth, !withMail, case .oauth(let provider) = preset?.signIn {
+                try await model.addCalendarOnly(provider: provider, address: address, name: email.name, providerID: preset?.id) { url, scheme in
+                    try await webAuthentication.authenticate(using: url, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
+                }
+                dismiss()
+                return
+            }
             if usesOAuth, let client = oauthClient {
                 let request = client.authorizationRequest(loginHint: address)
                 let callback = try await webAuthentication.authenticate(
@@ -374,7 +419,7 @@ public struct AccountSetupView: View {
                 if email.name == nil { email.name = tokens.signedInName }
             }
             let account = MailAccount(label: address, address: email, connection: connection, auth: auth, providerID: preset?.id)
-            try await model.add(account, secret: stored)
+            try await model.add(account, secret: stored, extras: usesOAuth ? extras : nil)
             dismiss()
         } catch let failure as ASWebAuthenticationSessionError where failure.code == .canceledLogin {
             return

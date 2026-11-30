@@ -9,6 +9,8 @@ struct SignInAgain: ViewModifier {
     @Binding var account: MailAccount?
     @Environment(\.webAuthenticationSession) private var webAuthentication
     @State private var asking: MailAccount?
+    /// A Google or Microsoft mailbox about to sign in: first, with or without its calendar.
+    @State private var choosingCalendar: MailAccount?
     @State private var secret = ""
     @State private var isWorking = false
     /// What went wrong, shown in the window the button was pressed in (the app's own notices
@@ -25,7 +27,11 @@ struct SignInAgain: ViewModifier {
                 account = nil
                 guard !isWorking else { return }
                 if model.signsInOnTheWeb(wanted) {
-                    Task { await signInOnTheWeb(wanted) }
+                    if model.signInCanIncludeCalendar(wanted) {
+                        choosingCalendar = wanted
+                    } else {
+                        Task { await signInOnTheWeb(wanted, extras: nil) }
+                    }
                 } else {
                     secret = ""
                     asking = wanted
@@ -43,6 +49,35 @@ struct SignInAgain: ViewModifier {
             } message: { _ in
                 Text("Your mail and settings stay as they are. If your provider uses app passwords, enter one of those.")
             }
+            // Mail and calendar on one page: the account's calendar comes along unless it's left
+            // out here, and one that doesn't use it can bring it in.
+            .alert(Text("Sign in to \(choosingCalendar?.address.address ?? "") again"),
+                   isPresented: Binding(get: { choosingCalendar != nil }, set: { if !$0 { choosingCalendar = nil } }),
+                   presenting: choosingCalendar) { account in
+                let current = model.extrasInUse(account)
+                if current.contains(.calendar) {
+                    Button("Sign In") { Task { await signInOnTheWeb(account, extras: current) } }
+                    Button("Sign In Without Calendar") {
+                        Task { await signInOnTheWeb(account, extras: current.subtracting([.calendar])) }
+                    }
+                } else {
+                    Button("Sign In with Calendar") {
+                        Task { await signInOnTheWeb(account, extras: current.union([.calendar, .contacts])) }
+                    }
+                    Button("Sign In") { Task { await signInOnTheWeb(account, extras: current) } }
+                }
+                // The other way round: no more mail from this account, only its calendar.
+                if model.canKeepOnlyCalendar(account) {
+                    Button("Keep Only Calendar") { Task { await keepOnlyCalendar(account) } }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { account in
+                if model.extrasInUse(account).contains(.calendar) {
+                    Text("Your mail and calendar are allowed on the same page. Your mail and settings stay as they are.")
+                } else {
+                    Text("This mailbox's calendar can come along on the same page. Your mail and settings stay as they are.")
+                }
+            }
             .alert(Text("Couldn't sign in"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -54,16 +89,30 @@ struct SignInAgain: ViewModifier {
             }
     }
 
-    private func signInOnTheWeb(_ account: MailAccount) async {
+    private func signInOnTheWeb(_ account: MailAccount, extras: Set<APIAccess>?) async {
         isWorking = true
         defer { isWorking = false }
         do {
-            try await model.signInAgain(account) { url, scheme in
+            try await model.signInAgain(account, extras: extras) { url, scheme in
                 // A private sign-in with the mailbox's address filled in, so an account already
                 // signed in to the browser can't be picked by mistake.
                 try await webAuthentication.authenticate(using: url, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
             }
             if confirms { confirmed = account }
+        } catch let failure as ASWebAuthenticationSessionError where failure.code == .canceledLogin {
+            return
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
+    private func keepOnlyCalendar(_ account: MailAccount) async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await model.keepOnlyCalendar(account) { url, scheme in
+                try await webAuthentication.authenticate(using: url, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
+            }
         } catch let failure as ASWebAuthenticationSessionError where failure.code == .canceledLogin {
             return
         } catch {

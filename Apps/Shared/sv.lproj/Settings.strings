@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "Hämtade tillbaka uppskjutna mejl";
 "Build %@" = "Build %@";
 "Buttons on hover" = "Knappar när du för pekaren över";
+"Calendar" = "Kalender";
+"Calendar and contacts, without mail" = "Kalender och kontakter, utan mejl";
+"Calendar only" = "Bara kalender";
+"Calendars" = "Kalendrar";
 "Cancel" = "Avbryt";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "Ledig, Formell, Kort …";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "Kopiera inloggningskoder när de kommer";
 "Copy to…" = "Kopiera till …";
 "Copying and typing the codes that arrive by mail." = "Kopiera och skriva in koder som kommer via mejl.";
+"Couldn't connect the calendar" = "Kunde inte ansluta kalendern";
 "Couldn't reach %@. Is it running?" = "Kunde inte nå %@. Är det igång?";
 "Couldn't read that file." = "Kunde inte läsa filen.";
 "Dark" = "Mörkt";
@@ -207,12 +212,18 @@
 "Instant notifications" = "Direkta notiser";
 "Instructions for the assistant" = "Instruktioner till assistenten";
 "Its default model" = "Dess standardmodell";
+"Its events stay with your provider. You can add the account again later." = "Händelserna finns kvar hos din leverantör. Du kan lägga till kontot igen senare.";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "Mejlen lämnar Margin och ligger kvar på servern. Kalendern stannar i Margins kalender.";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "Mötena visas i Margins kalender. När du loggar in igen efterfrågas kalendern på samma sida som mejlen.";
 "Its own come first. Those from %@ are in the signature menu while writing." = "Dess egna kommer först. De från %@ finns i signaturmenyn när du skriver.";
 "Its own words" = "Egen text";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "Skräppost, papperskorgen och inloggningskoder visas aldrig för AI-appar.";
 "Just the people you marked as VIP, plus sign-in codes." = "Bara personer du har markerat som VIP, plus inloggningskoder.";
 "Just the words, in Margin's own font. Fastest and calmest." = "Bara orden, i Margins eget typsnitt. Snabbast och lugnast.";
+"Keep Only Calendar" = "Behåll bara kalendern";
+"Keep Only Calendar…" = "Behåll bara kalendern …";
 "Keep on this device" = "Behåll på den här enheten";
+"Keep only this account's calendar?" = "Behålla bara kontots kalender?";
 "Keep your setup the same on every device, or move it to another one." = "Ha samma konfiguration på alla enheter, eller flytta den till en annan.";
 "Keyboard" = "Tangentbord";
 "Language" = "Språk";
@@ -377,6 +388,7 @@
 "Reminder sound" = "Påminnelseljud";
 "Remove" = "Ta bort";
 "Remove Rule" = "Ta bort regel";
+"Remove this calendar from Margin?" = "Ta bort den här kalendern från Margin?";
 "Remove this mailbox from Margin?" = "Vill du ta bort den här brevlådan från Margin?";
 "Remove this rule from the server?" = "Ta bort den här regeln från servern?";
 "Removed a label" = "Tog bort en etikett";
@@ -421,7 +433,9 @@
 "Show button names" = "Visa knappnamn";
 "Show conversations as a chat" = "Visa konversationer som en chatt";
 "Show in All Inboxes" = "Visa i Alla inkorgar";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "Visa mötena i Margins kalender. Din leverantör ber dig tillåta kalendern.";
 "Show mail as" = "Visa e-post som";
+"Show this mailbox's calendar" = "Visa brevlådans kalender";
 "Sign In Again…" = "Logga in igen…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Logga in igen för att fortsätta få mejl. Margin ber om allt det behöver på en gång.";
 "Sign-in codes" = "Inloggningskoder";
@@ -488,6 +502,7 @@
 "This backup has a password" = "Den här säkerhetskopian har ett lösenord";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "Den här signaturen har formatering eller bilder. Ändra den i Margin på en Mac, eller gör den till ren text för att ändra orden här.";
 "Three lines" = "Tre rader";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "Vill du ha kontots mejl också, lägg till det som brevlåda: kalendern följer med.";
 "Took mail out of Junk" = "Flyttade e-post ur skräpposten";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "Spårningsblockering tar bort de dolda bilderna som rapporterar när du öppnar e-post, och tar bort spårningen från länkar.";
 "True black, for dark rooms." = "Äkta svart, för mörka rum.";

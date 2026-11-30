@@ -1,3 +1,4 @@
+import AuthenticationServices
 import MailCore
 import SwiftUI
 #if canImport(AppKit)
@@ -13,6 +14,12 @@ struct MailboxesSettings: View {
     @Binding var editing: UUID?
     @State private var removing: MailAccount?
     @State private var signingIn: MailAccount?
+    /// A mailbox about to drop its mail and keep only its calendar.
+    @State private var keepingCalendar: MailAccount?
+    /// A calendar-only account about to be removed.
+    @State private var removingCalendar: MailAccount?
+    @State private var problem: String?
+    @Environment(\.webAuthenticationSession) private var webAuthentication
 
     var body: some View {
         Form {
@@ -51,6 +58,9 @@ struct MailboxesSettings: View {
                                 Button(String(localized: "Sign In Again…", table: "Settings")) { signingIn = account }
                             }
                             Divider()
+                            if model.canKeepOnlyCalendar(account) {
+                                Button(String(localized: "Keep Only Calendar…", table: "Settings")) { keepingCalendar = account }
+                            }
                             Button(String(localized: "Remove", table: "Settings"), role: .destructive) { removing = account }
                         } label: {
                             Image(systemName: "ellipsis.circle")
@@ -70,6 +80,35 @@ struct MailboxesSettings: View {
                     }
                 }
             }
+            // Accounts here for their calendar alone: no mail, so they're not in the list above.
+            if !model.calendarAccounts.isEmpty {
+                Section {
+                    ForEach(model.calendarAccounts) { account in
+                        HStack(spacing: Space.m) {
+                            AccountMark(account, size: 28)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: account.address.address)
+                                Text("Calendar and contacts, without mail", tableName: "Settings")
+                                    .font(TypeScale.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Menu {
+                                Button(String(localized: "Connect Again…", table: "Calendar")) { Task { await connectAgain(account) } }
+                                Divider()
+                                Button(String(localized: "Remove", table: "Settings"), role: .destructive) { removingCalendar = account }
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
+                            }
+                            .menuIndicatorHidden()
+                            .fixedSize()
+                        }
+                    }
+                } header: {
+                    Text("Calendar only", tableName: "Settings")
+                } footer: {
+                    Text("To get an account's mail too, add it as a mailbox: its calendar comes along.", tableName: "Settings")
+                }
+            }
             Section {
                 Button(String(localized: "Add Mailbox…", table: "Settings")) { model.isAddingAccount = true }
             }
@@ -81,6 +120,53 @@ struct MailboxesSettings: View {
             Button(String(localized: "Remove", table: "Settings"), role: .destructive) { model.remove(account.id) }
         } message: { _ in
             Text("Mail stays on the server. You can add the mailbox again later.", tableName: "Settings")
+        }
+        .confirmationDialog(Text("Keep only this account's calendar?", tableName: "Settings"),
+                            isPresented: Binding(get: { keepingCalendar != nil }, set: { if !$0 { keepingCalendar = nil } }),
+                            presenting: keepingCalendar) { account in
+            Button(String(localized: "Keep Only Calendar", table: "Settings")) { Task { await keepOnlyCalendar(account) } }
+        } message: { _ in
+            Text("Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar.", tableName: "Settings")
+        }
+        .confirmationDialog(Text("Remove this calendar from Margin?", tableName: "Settings"),
+                            isPresented: Binding(get: { removingCalendar != nil }, set: { if !$0 { removingCalendar = nil } }),
+                            presenting: removingCalendar) { account in
+            Button(String(localized: "Remove", table: "Settings"), role: .destructive) { model.removeCalendarAccount(account.id) }
+        } message: { _ in
+            Text("Its events stay with your provider. You can add the account again later.", tableName: "Settings")
+        }
+        .alert(Text("Couldn't connect the calendar", tableName: "Settings"),
+               isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: problem ?? "")
+        }
+    }
+
+    /// Signs a calendar-only account in again, for its calendar and contacts.
+    private func connectAgain(_ account: MailAccount) async {
+        do {
+            try await model.requestAccess(MailModel.calendarOnlyAccess, for: account) { url, scheme in
+                try await webAuthentication.authenticate(using: url, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
+            }
+            await model.refreshCalendar(force: true)
+        } catch let failure as ASWebAuthenticationSessionError where failure.code == .canceledLogin {
+            return
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
+    /// Signs in for the calendar first when it isn't connected yet.
+    private func keepOnlyCalendar(_ account: MailAccount) async {
+        do {
+            try await model.keepOnlyCalendar(account) { url, scheme in
+                try await webAuthentication.authenticate(using: url, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
+            }
+        } catch let failure as ASWebAuthenticationSessionError where failure.code == .canceledLogin {
+            return
+        } catch {
+            problem = error.localizedDescription
         }
     }
 }

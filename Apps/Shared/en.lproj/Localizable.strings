@@ -615,6 +615,7 @@
 "Just mail" = "Just mail";
 "Kaan, who makes Margin" = "Kaan, who makes Margin";
 "Keep" = "Keep";
+"Keep Only Calendar" = "Keep Only Calendar";
 "Keep quiet (no alert)" = "Keep quiet (no alert)";
 "Keyboard Shortcuts" = "Keyboard Shortcuts";
 "Keyboard shortcuts" = "Keyboard shortcuts";
@@ -665,6 +666,8 @@
 "Looking…" = "Looking…";
 /* A reaction to a message */
 "Love" = "Love";
+"Mail" = "Mail";
+"Mail and calendar" = "Mail and calendar";
 "Mail from Margin on your iPhone shows up here." = "Mail from Margin on your iPhone shows up here.";
 "Mail goes straight between this device and your provider. No account to make, nothing tracked." = "Mail goes straight between this device and your provider. No account to make, nothing tracked.";
 "Mail goes straight between this device and your provider. Passwords and tokens stay in this device's Keychain." = "Mail goes straight between this device and your provider. Passwords and tokens stay in this device's Keychain.";
@@ -705,6 +708,7 @@
 "Margin quit unexpectedly" = "Margin quit unexpectedly";
 "Margin quit unexpectedly. What were you doing just before?" = "Margin quit unexpectedly. What were you doing just before?";
 "Margin shows meetings from invitations in your mail. To see your whole calendar, turn on Calendar for an account in Settings." = "Margin shows meetings from invitations in your mail. To see your whole calendar, turn on Calendar for an account in Settings.";
+"Margin wasn't allowed to see this calendar. Try again and allow the calendar." = "Margin wasn't allowed to see this calendar. Try again and allow the calendar.";
 "Margin works well either way. You can change this later in Settings → AI." = "Margin works well either way. You can change this later in Settings → AI.";
 "Margin's own language, apart from the system's." = "Margin's own language, apart from the system's.";
 "Margin's relay" = "Margin's relay";
@@ -872,6 +876,7 @@
 "Off" = "Off";
 "Off means apps can only open a draft in Margin for you to send yourself." = "Off means apps can only open a draft in Margin for you to send yourself.";
 "Off, Margin checks for mail every so often instead: every 15 minutes to every few hours." = "Off, Margin checks for mail every so often instead: every 15 minutes to every few hours.";
+"Off: only this account's calendar comes into Margin." = "Off: only this account's calendar comes into Margin.";
 "Offer to translate" = "Offer to translate";
 "Offline · showing saved mail" = "Offline · showing saved mail";
 "Offline. Showing saved mail; it keeps trying." = "Offline. Showing saved mail; it keeps trying.";
@@ -889,6 +894,7 @@
 "Only VIPs and sign-in codes" = "Only VIPs and sign-in codes";
 "Only between dates" = "Only between dates";
 "Only busy times are shared, never what." = "Only busy times are shared, never what.";
+"Only your calendar and contacts are asked for, never your mail." = "Only your calendar and contacts are asked for, never your mail.";
 "Open" = "Open";
 "Open %@" = "Open %@";
 "Open AI Apps" = "Open AI Apps";
@@ -1155,6 +1161,8 @@
 "Side by side" = "Side by side";
 "Sign In" = "Sign In";
 "Sign In Again…" = "Sign In Again…";
+"Sign In Without Calendar" = "Sign In Without Calendar";
+"Sign In with Calendar" = "Sign In with Calendar";
 "Sign in again" = "Sign in again";
 "Sign in at account.apple.com." = "Sign in at account.apple.com.";
 "Sign in in the browser" = "Sign in in the browser";
@@ -1369,6 +1377,7 @@
 "This invitation has no organizer to answer." = "This invitation has no organizer to answer.";
 "This is a draft you haven't sent." = "This is a draft you haven't sent.";
 "This mailbox is already in Margin." = "This mailbox is already in Margin.";
+"This mailbox's calendar can come along on the same page. Your mail and settings stay as they are." = "This mailbox's calendar can come along on the same page. Your mail and settings stay as they are.";
 "This mailbox's server doesn't keep rules, so rules for it run only while Margin is open." = "This mailbox's server doesn't keep rules, so rules for it run only while Margin is open.";
 "This provider doesn't let apps set automatic replies. Use its website." = "This provider doesn't let apps set automatic replies. Use its website.";
 "This sender" = "This sender";
@@ -1539,11 +1548,13 @@
 "You're not going · %@ has been told" = "You're not going · %@ has been told";
 "Your @icloud.com address" = "Your @icloud.com address";
 "Your mail" = "Your mail";
+"Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Your mail and calendar are allowed on the same page. Your mail and settings stay as they are.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those.";
 "Your mail goes straight to your provider." = "Your mail goes straight to your provider.";
 "Your mail is ready. Everything here can be changed later in Settings." = "Your mail is ready. Everything here can be changed later in Settings.";
 "Your mailboxes" = "Your mailboxes";
 "Your mailboxes and settings on all your devices. Passwords stay encrypted end to end." = "Your mailboxes and settings on all your devices. Passwords stay encrypted end to end.";
+"Your meetings in Margin, allowed on the same page as your mail." = "Your meetings in Margin, allowed on the same page as your mail.";
 "Your meetings, bills and conversations, answered from what's on this device." = "Your meetings, bills and conversations, answered from what's on this device.";
 "Your name" = "Your name";
 "Your organization hasn't allowed Margin to list meeting rooms." = "Your organization hasn't allowed Margin to list meeting rooms.";

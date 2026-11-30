@@ -92,7 +92,7 @@ extension MailModel {
     public func setPicture(_ data: Data?, for accountID: UUID) {
         guard let index = accounts.firstIndex(where: { $0.id == accountID }) else { return }
         accounts[index].picture = data.flatMap { ImageResizer.resized($0, maxPixels: 256) }
-        try? environment.accounts.save(accounts)
+        saveAccounts()
     }
 
     /// Changes a mailbox's servers or sign-in without removing it. The new settings are
@@ -120,7 +120,7 @@ extension MailModel {
             throw error
         }
         accounts[index] = changed
-        try? environment.accounts.save(accounts)
+        saveAccounts()
         notice = Notice(text: String(localized: "\(changed.label) is connected"))
         await reload()
     }

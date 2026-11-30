@@ -615,6 +615,7 @@
 "Just mail" = "Solo posta";
 "Kaan, who makes Margin" = "Kaan, che crea Margin";
 "Keep" = "Mantieni";
+"Keep Only Calendar" = "Tieni solo il calendario";
 "Keep quiet (no alert)" = "Silenzioso (nessun avviso)";
 "Keyboard Shortcuts" = "Abbreviazioni da tastiera";
 "Keyboard shortcuts" = "Scorciatoie da tastiera";
@@ -665,6 +666,8 @@
 "Looking…" = "Ricerca in corso…";
 /* A reaction to a message */
 "Love" = "Adoro";
+"Mail" = "Posta";
+"Mail and calendar" = "Posta e calendario";
 "Mail from Margin on your iPhone shows up here." = "La posta di Margin sul tuo iPhone compare qui.";
 "Mail goes straight between this device and your provider. No account to make, nothing tracked." = "La posta va direttamente tra questo dispositivo e il tuo provider. Nessun account da creare, nessun tracciamento.";
 "Mail goes straight between this device and your provider. Passwords and tokens stay in this device's Keychain." = "La posta passa direttamente tra questo dispositivo e il tuo provider. Password e token restano nel portachiavi di questo dispositivo.";
@@ -705,6 +708,7 @@
 "Margin quit unexpectedly" = "Margin si è chiuso inaspettatamente";
 "Margin quit unexpectedly. What were you doing just before?" = "Margin si è chiuso inaspettatamente. Cosa stavi facendo poco prima?";
 "Margin shows meetings from invitations in your mail. To see your whole calendar, turn on Calendar for an account in Settings." = "Margin mostra le riunioni dagli inviti nella tua posta. Per vedere tutto il calendario, attiva Calendario per un account nelle Impostazioni.";
+"Margin wasn't allowed to see this calendar. Try again and allow the calendar." = "Margin non è stato autorizzato a vedere questo calendario. Riprova e consenti il calendario.";
 "Margin works well either way. You can change this later in Settings → AI." = "Margin funziona bene in entrambi i casi. Puoi cambiarlo più tardi in Impostazioni → IA.";
 "Margin's own language, apart from the system's." = "La lingua di Margin, separata da quella del sistema.";
 "Margin's relay" = "Relay di Margin";
@@ -872,6 +876,7 @@
 "Off" = "Disattivato";
 "Off means apps can only open a draft in Margin for you to send yourself." = "Se è disattivato, le app possono solo aprire una bozza in Margin che invii tu.";
 "Off, Margin checks for mail every so often instead: every 15 minutes to every few hours." = "Se disattivato, Margin controlla la posta ogni tanto: da ogni 15 minuti a ogni poche ore.";
+"Off: only this account's calendar comes into Margin." = "Disattivato: in Margin arriva solo il calendario di questo account.";
 "Offer to translate" = "Offri traduzione";
 "Offline · showing saved mail" = "Offline · posta salvata";
 "Offline. Showing saved mail; it keeps trying." = "Offline. Mostra la posta salvata e continua a riprovare.";
@@ -889,6 +894,7 @@
 "Only VIPs and sign-in codes" = "Solo VIP e codici di accesso";
 "Only between dates" = "Solo tra due date";
 "Only busy times are shared, never what." = "Si condividono solo gli orari occupati, mai cosa.";
+"Only your calendar and contacts are asked for, never your mail." = "Si chiedono solo calendario e contatti, mai la posta.";
 "Open" = "Apri";
 "Open %@" = "Apri %@";
 "Open AI Apps" = "Apri le app di IA";
@@ -1155,6 +1161,8 @@
 "Side by side" = "Affiancati";
 "Sign In" = "Accedi";
 "Sign In Again…" = "Accedi di nuovo…";
+"Sign In Without Calendar" = "Accedi senza calendario";
+"Sign In with Calendar" = "Accedi con il calendario";
 "Sign in again" = "Accedi di nuovo";
 "Sign in at account.apple.com." = "Accedi su account.apple.com.";
 "Sign in in the browser" = "Accedi nel browser";
@@ -1369,6 +1377,7 @@
 "This invitation has no organizer to answer." = "Questo invito non ha un organizzatore a cui rispondere.";
 "This is a draft you haven't sent." = "Questa è una bozza che non hai inviato.";
 "This mailbox is already in Margin." = "Questa casella è già in Margin.";
+"This mailbox's calendar can come along on the same page. Your mail and settings stay as they are." = "Il calendario di questa casella può arrivare nella stessa pagina. La posta e le impostazioni restano come sono.";
 "This mailbox's server doesn't keep rules, so rules for it run only while Margin is open." = "Il server di questa casella non conserva regole, quindi le sue regole funzionano solo mentre Margin è aperto.";
 "This provider doesn't let apps set automatic replies. Use its website." = "Questo provider non consente alle app di impostare risposte automatiche. Usa il suo sito.";
 "This sender" = "Questo mittente";
@@ -1539,11 +1548,13 @@
 "You're not going · %@ has been told" = "Non parteciperai · %@ è stato avvisato";
 "Your @icloud.com address" = "Il tuo indirizzo @icloud.com";
 "Your mail" = "La tua posta";
+"Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Posta e calendario si consentono nella stessa pagina. La posta e le impostazioni restano come sono.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "La posta e le impostazioni restano come sono. Se il tuo provider usa password per le app, inseriscine una.";
 "Your mail goes straight to your provider." = "La tua posta va dritta al tuo provider.";
 "Your mail is ready. Everything here can be changed later in Settings." = "La tua posta è pronta. Puoi cambiare tutto questo più tardi in Impostazioni.";
 "Your mailboxes" = "Le tue caselle";
 "Your mailboxes and settings on all your devices. Passwords stay encrypted end to end." = "Le tue caselle e impostazioni su tutti i dispositivi. Le password restano crittografate end-to-end.";
+"Your meetings in Margin, allowed on the same page as your mail." = "Le tue riunioni in Margin, consentite nella stessa pagina della posta.";
 "Your meetings, bills and conversations, answered from what's on this device." = "Riunioni, bollette e conversazioni, con le risposte da ciò che è su questo dispositivo.";
 "Your name" = "Il tuo nome";
 "Your organization hasn't allowed Margin to list meeting rooms." = "La tua organizzazione non ha consentito a Margin di elencare le sale.";

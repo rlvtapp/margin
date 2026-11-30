@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "다시 알림 메일을 되돌렸어요";
 "Build %@" = "빌드 %@";
 "Buttons on hover" = "마우스를 올리면 버튼 표시";
+"Calendar" = "캘린더";
+"Calendar and contacts, without mail" = "메일 없이 캘린더와 연락처만";
+"Calendar only" = "캘린더만";
+"Calendars" = "캘린더";
 "Cancel" = "취소";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "캐주얼, 격식, 짧게…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "로그인 코드가 도착하면 복사";
 "Copy to…" = "복사할 위치…";
 "Copying and typing the codes that arrive by mail." = "메일로 오는 코드를 복사하고 입력하기.";
+"Couldn't connect the calendar" = "캘린더를 연결할 수 없음";
 "Couldn't reach %@. Is it running?" = "%@에 연결할 수 없어요. 실행 중인가요?";
 "Couldn't read that file." = "파일을 읽을 수 없어요.";
 "Dark" = "다크";
@@ -207,12 +212,18 @@
 "Instant notifications" = "즉시 알림";
 "Instructions for the assistant" = "어시스턴트 지침";
 "Its default model" = "기본 모델";
+"Its events stay with your provider. You can add the account again later." = "일정은 제공업체에 그대로 남습니다. 나중에 계정을 다시 추가할 수 있습니다.";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "메일은 Margin에서 빠지고 서버에 남습니다. 캘린더는 Margin 캘린더에 남습니다.";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "회의가 Margin 캘린더에 표시됩니다. 다시 로그인할 때 메일과 같은 페이지에서 캘린더도 요청합니다.";
 "Its own come first. Those from %@ are in the signature menu while writing." = "자체 서명이 우선입니다. %@의 서명은 작성 중 서명 메뉴에 있습니다.";
 "Its own words" = "자체 문구";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "정크 메일, 휴지통, 로그인 코드는 AI 앱에 절대 표시되지 않아요.";
 "Just the people you marked as VIP, plus sign-in codes." = "VIP로 표시한 사람만, 그리고 로그인 코드.";
 "Just the words, in Margin's own font. Fastest and calmest." = "Margin 글꼴로 글자만. 가장 빠르고 차분해요.";
+"Keep Only Calendar" = "캘린더만 유지";
+"Keep Only Calendar…" = "캘린더만 유지…";
 "Keep on this device" = "이 기기에 보관";
+"Keep only this account's calendar?" = "이 계정의 캘린더만 유지할까요?";
 "Keep your setup the same on every device, or move it to another one." = "모든 기기에서 설정을 같게 유지하거나 다른 기기로 옮깁니다.";
 "Keyboard" = "키보드";
 "Language" = "언어";
@@ -377,6 +388,7 @@
 "Reminder sound" = "리마인더 소리";
 "Remove" = "제거";
 "Remove Rule" = "규칙 제거";
+"Remove this calendar from Margin?" = "이 캘린더를 Margin에서 제거할까요?";
 "Remove this mailbox from Margin?" = "이 메일함을 Margin에서 제거하시겠습니까?";
 "Remove this rule from the server?" = "서버에서 이 규칙을 제거할까요?";
 "Removed a label" = "레이블을 제거했어요";
@@ -421,7 +433,9 @@
 "Show button names" = "버튼 이름 표시";
 "Show conversations as a chat" = "대화를 채팅으로 보기";
 "Show in All Inboxes" = "모든 받은 편지함에 표시";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "회의를 Margin 캘린더에 표시합니다. 제공업체가 캘린더 허용을 요청합니다.";
 "Show mail as" = "메일 표시 방식";
+"Show this mailbox's calendar" = "이 메일함의 캘린더 표시";
 "Sign In Again…" = "다시 로그인…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "메일을 계속 받으려면 다시 로그인하세요. Margin은 필요한 권한을 한 번에 모두 요청해요.";
 "Sign-in codes" = "로그인 코드";
@@ -488,6 +502,7 @@
 "This backup has a password" = "이 백업에는 암호가 있어요";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "이 서명에는 서식이나 사진이 있습니다. Mac의 Margin에서 바꾸거나, 일반 텍스트로 바꿔 여기서 내용을 수정하세요.";
 "Three lines" = "세 줄";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "계정의 메일도 받으려면 메일함으로 추가하세요. 캘린더도 함께 들어옵니다.";
 "Took mail out of Junk" = "정크 메일에서 메일을 꺼냄";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "추적기 차단은 메일을 열었는지 알리는 숨겨진 이미지를 제거하고 링크에서 추적을 없앱니다.";
 "True black, for dark rooms." = "진짜 검정, 어두운 방에서.";

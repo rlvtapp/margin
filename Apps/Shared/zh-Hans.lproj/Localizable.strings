@@ -615,6 +615,7 @@
 "Just mail" = "只用邮件";
 "Kaan, who makes Margin" = "Margin 的开发者 Kaan";
 "Keep" = "保留";
+"Keep Only Calendar" = "只保留日历";
 "Keep quiet (no alert)" = "静默(不提醒)";
 "Keyboard Shortcuts" = "键盘快捷键";
 "Keyboard shortcuts" = "键盘快捷键";
@@ -665,6 +666,8 @@
 "Looking…" = "正在查找…";
 /* A reaction to a message */
 "Love" = "爱心";
+"Mail" = "邮件";
+"Mail and calendar" = "邮件和日历";
 "Mail from Margin on your iPhone shows up here." = "你在 iPhone 上用 Margin 发送的邮件会显示在这里。";
 "Mail goes straight between this device and your provider. No account to make, nothing tracked." = "邮件直接在此设备和服务商之间传输。无需注册，不做追踪。";
 "Mail goes straight between this device and your provider. Passwords and tokens stay in this device's Keychain." = "邮件直接在这台设备和你的服务商之间传输。密码和令牌保存在这台设备的钥匙串中。";
@@ -705,6 +708,7 @@
 "Margin quit unexpectedly" = "“Margin”意外退出";
 "Margin quit unexpectedly. What were you doing just before?" = "“Margin”意外退出。在此之前你正在做什么？";
 "Margin shows meetings from invitations in your mail. To see your whole calendar, turn on Calendar for an account in Settings." = "Margin 显示邮件邀请中的会议。要查看完整日历，请在设置中为账户打开“日历”。";
+"Margin wasn't allowed to see this calendar. Try again and allow the calendar." = "Margin 未获准查看此日历。请重试并允许日历。";
 "Margin works well either way. You can change this later in Settings → AI." = "两种方式下 Margin 都很好用。你之后可以在“设置 → AI”中更改。";
 "Margin's own language, apart from the system's." = "Margin 自己的语言，独立于系统。";
 "Margin's relay" = "Margin 的中继";
@@ -872,6 +876,7 @@
 "Off" = "关闭";
 "Off means apps can only open a draft in Margin for you to send yourself." = "关闭后，App 只能在 Margin 中打开草稿，由你自己发送。";
 "Off, Margin checks for mail every so often instead: every 15 minutes to every few hours." = "关闭后，Margin 会不时检查邮件：每 15 分钟到每几小时一次。";
+"Off: only this account's calendar comes into Margin." = "关闭：只将此账户的日历加入 Margin。";
 "Offer to translate" = "提供翻译";
 "Offline · showing saved mail" = "离线 · 显示已存储的邮件";
 "Offline. Showing saved mail; it keeps trying." = "离线。正在显示已保存的邮件,会持续重试。";
@@ -889,6 +894,7 @@
 "Only VIPs and sign-in codes" = "仅限VIP和登录码";
 "Only between dates" = "仅在指定日期之间";
 "Only busy times are shared, never what." = "只共享忙碌时间，绝不共享内容。";
+"Only your calendar and contacts are asked for, never your mail." = "只请求你的日历和通讯录，从不请求你的邮件。";
 "Open" = "打开";
 "Open %@" = "打开 %@";
 "Open AI Apps" = "打开 AI App";
@@ -1155,6 +1161,8 @@
 "Side by side" = "并排";
 "Sign In" = "登录";
 "Sign In Again…" = "重新登录…";
+"Sign In Without Calendar" = "不含日历登录";
+"Sign In with Calendar" = "连同日历登录";
 "Sign in again" = "重新登录";
 "Sign in at account.apple.com." = "登录 account.apple.com。";
 "Sign in in the browser" = "在浏览器中登录";
@@ -1369,6 +1377,7 @@
 "This invitation has no organizer to answer." = "此邀请没有可回复的组织者。";
 "This is a draft you haven't sent." = "这是一份你尚未发送的草稿。";
 "This mailbox is already in Margin." = "此邮箱已在 Margin 中。";
+"This mailbox's calendar can come along on the same page. Your mail and settings stay as they are." = "此邮箱的日历可在同一页面一并连接。你的邮件和设置保持不变。";
 "This mailbox's server doesn't keep rules, so rules for it run only while Margin is open." = "此邮箱的服务器不保存规则，因此它的规则只在 Margin 打开时运行。";
 "This provider doesn't let apps set automatic replies. Use its website." = "该服务商不允许 App 设置自动回复，请使用其网站。";
 "This sender" = "此发件人";
@@ -1539,11 +1548,13 @@
 "You're not going · %@ has been told" = "你不参加 · 已通知 %@";
 "Your @icloud.com address" = "你的 @icloud.com 地址";
 "Your mail" = "你的邮件";
+"Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "在同一页面允许邮件和日历。你的邮件和设置保持不变。";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "你的邮件和设置保持不变。如果你的服务商使用应用专用密码，请输入其中一个。";
 "Your mail goes straight to your provider." = "你的邮件直接与服务商往来。";
 "Your mail is ready. Everything here can be changed later in Settings." = "你的邮件已准备就绪。这些设置之后都可以在“设置”中更改。";
 "Your mailboxes" = "你的邮箱";
 "Your mailboxes and settings on all your devices. Passwords stay encrypted end to end." = "在你所有设备上同步邮箱和设置。密码始终端到端加密。";
+"Your meetings in Margin, allowed on the same page as your mail." = "在 Margin 中查看会议，与邮件在同一页面允许。";
 "Your meetings, bills and conversations, answered from what's on this device." = "你的会议、账单和对话，依据此设备上的内容回答。";
 "Your name" = "你的姓名";
 "Your organization hasn't allowed Margin to list meeting rooms." = "你的组织未允许 Margin 列出会议室。";

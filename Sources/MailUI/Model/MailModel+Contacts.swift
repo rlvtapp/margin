@@ -79,7 +79,7 @@ extension MailModel {
     /// Reads what each OAuth account's extra tokens allow.
     func loadAPIAccess() async {
         var found: [UUID: Set<APIAccess>] = [:]
-        for account in accounts {
+        for account in accounts + calendarAccounts {
             let access = await credentials.apiAccess(for: account)
             if !access.isEmpty { found[account.id] = access }
         }
@@ -115,6 +115,7 @@ extension MailModel {
         }
         try await credentials.saveAPITokens(APITokens(tokens: tokens, access: access), for: account)
         apiAccess[account.id] = access
+        recordExtras(access, for: account.id)
         if wanted.contains(.contacts) { await refreshContacts() }
     }
 
@@ -123,6 +124,7 @@ extension MailModel {
         Task {
             await credentials.removeAPITokens(for: account)
             apiAccess[account.id] = nil
+            recordExtras([], for: account.id)
             contactProblems["account.\(account.id.uuidString)"] = nil
             await refreshContacts()
         }
@@ -191,7 +193,7 @@ extension MailModel {
     func contactAdapters() -> [(key: String, source: ContactSource, adapter: () async throws -> any ContactsAdapter)] {
         var list: [(key: String, source: ContactSource, adapter: () async throws -> any ContactsAdapter)] = []
         if usesSystemContacts { list.append(("system", .system, { SystemContacts() })) }
-        for account in accounts where apiAccess[account.id]?.contains(.contacts) == true {
+        for account in calendarSources where apiAccess[account.id]?.contains(.contacts) == true {
             guard let provider = oauthProvider(of: account) else { continue }
             list.append(("account.\(account.id.uuidString)", provider == .google ? .google : .microsoft, { [credentials] in
                 let token = try await credentials.apiToken(for: account)

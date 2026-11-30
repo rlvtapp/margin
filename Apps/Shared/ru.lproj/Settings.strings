@@ -85,6 +85,10 @@
 "Brought back snoozed mail" = "Отложенные письма возвращены";
 "Build %@" = "Сборка %@";
 "Buttons on hover" = "Кнопки при наведении";
+"Calendar" = "Календарь";
+"Calendar and contacts, without mail" = "Календарь и контакты, без почты";
+"Calendar only" = "Только календарь";
+"Calendars" = "Календари";
 "Cancel" = "Отменить";
 "CardDAV" = "CardDAV";
 "Casual, Formal, Short…" = "Неформальная, Официальная, Короткая…";
@@ -134,6 +138,7 @@
 "Copy sign-in codes when they arrive" = "Копировать коды входа при получении";
 "Copy to…" = "Копировать в…";
 "Copying and typing the codes that arrive by mail." = "Копирование и ввод кодов, которые приходят по почте.";
+"Couldn't connect the calendar" = "Не удалось подключить календарь";
 "Couldn't reach %@. Is it running?" = "Не удалось связаться с %@. Он запущен?";
 "Couldn't read that file." = "Не удалось прочитать этот файл.";
 "Dark" = "Тёмная";
@@ -207,12 +212,18 @@
 "Instant notifications" = "Мгновенные уведомления";
 "Instructions for the assistant" = "Инструкции для ассистента";
 "Its default model" = "Модель по умолчанию";
+"Its events stay with your provider. You can add the account again later." = "События останутся у вашего провайдера. Аккаунт можно добавить снова позже.";
+"Its mail leaves Margin and stays on the server. Its calendar stays in Margin's Calendar." = "Почта уйдёт из Margin и останется на сервере. Календарь останется в Календаре Margin.";
+"Its meetings show in Margin's Calendar. Signing in again asks for the calendar on the same page as mail." = "Встречи видны в Календаре Margin. При повторном входе календарь запрашивается на той же странице, что и почта.";
 "Its own come first. Those from %@ are in the signature menu while writing." = "Сначала свои. Подписи из «%@» есть в меню подписи при написании.";
 "Its own words" = "Свой текст";
 "Junk, Trash and sign-in codes are never shown to AI apps." = "Спам, Корзина и коды входа никогда не показываются ИИ-приложениям.";
 "Just the people you marked as VIP, plus sign-in codes." = "Только отмеченные как VIP, плюс коды входа.";
 "Just the words, in Margin's own font. Fastest and calmest." = "Только слова, шрифтом Margin. Быстрее и спокойнее всего.";
+"Keep Only Calendar" = "Оставить только календарь";
+"Keep Only Calendar…" = "Оставить только календарь…";
 "Keep on this device" = "Хранить на этом устройстве";
+"Keep only this account's calendar?" = "Оставить только календарь этого аккаунта?";
 "Keep your setup the same on every device, or move it to another one." = "Держите одинаковые настройки на всех устройствах или перенесите их на другое.";
 "Keyboard" = "Клавиатура";
 "Language" = "Язык";
@@ -377,6 +388,7 @@
 "Reminder sound" = "Звук напоминаний";
 "Remove" = "Удалить";
 "Remove Rule" = "Удалить правило";
+"Remove this calendar from Margin?" = "Удалить этот календарь из Margin?";
 "Remove this mailbox from Margin?" = "Удалить этот почтовый ящик из Margin?";
 "Remove this rule from the server?" = "Удалить это правило с сервера?";
 "Removed a label" = "Ярлык убран";
@@ -421,7 +433,9 @@
 "Show button names" = "Показывать названия кнопок";
 "Show conversations as a chat" = "Показывать разговоры как чат";
 "Show in All Inboxes" = "Показывать во «Всех входящих»";
+"Show its meetings in Margin's Calendar. Its provider asks you to allow the calendar." = "Показывайте встречи в Календаре Margin. Провайдер попросит разрешить доступ к календарю.";
 "Show mail as" = "Показывать почту как";
+"Show this mailbox's calendar" = "Показывать календарь этого ящика";
 "Sign In Again…" = "Войти снова…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Войдите снова, чтобы продолжать получать почту. Margin запросит всё нужное за один раз.";
 "Sign-in codes" = "Коды входа";
@@ -488,6 +502,7 @@
 "This backup has a password" = "Эта копия защищена паролем";
 "This signature has formatting or pictures. Change it in Margin on a Mac, or make it plain to change the words here." = "В этой подписи есть форматирование или изображения. Измените её в Margin на Mac или уберите форматирование, чтобы изменить текст здесь.";
 "Three lines" = "Три строки";
+"To get an account's mail too, add it as a mailbox: its calendar comes along." = "Чтобы получать и почту аккаунта, добавьте его как почтовый ящик: календарь подключится вместе с ним.";
 "Took mail out of Junk" = "Вернул письма из «Спама»";
 "Tracker blocking removes the hidden pictures that report when you open mail, and takes the tracking out of links." = "Блокировка трекеров удаляет скрытые изображения, которые сообщают об открытии письма, и убирает отслеживание из ссылок.";
 "True black, for dark rooms." = "Настоящий чёрный, для тёмной комнаты.";

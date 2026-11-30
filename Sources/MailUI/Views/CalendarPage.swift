@@ -756,7 +756,7 @@ struct CalendarSources: View {
         nonmutating set { foldedList = newValue.map(\.uuidString).sorted().joined(separator: ",") }
     }
 
-    private var mailboxes: [MailAccount] { model.accounts }
+    private var mailboxes: [MailAccount] { model.calendarSources }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -922,7 +922,9 @@ struct CalendarSources: View {
         }
     }
 
+    /// A calendar-only account goes altogether: it has nothing else in Margin.
     private func disconnect(_ account: MailAccount) {
+        if account.calendarOnly == true { return model.removeCalendarAccount(account.id) }
         model.removeAccess(for: account)
         model.forgetCalendar(of: account.id)
     }

@@ -599,6 +599,7 @@
 "Just mail" = "Sadece e-posta";
 "Kaan, who makes Margin" = "Margin'i yapan Kaan";
 "Keep" = "Sakla";
+"Keep Only Calendar" = "Yalnızca takvimi tut";
 "Keep quiet (no alert)" = "Sessiz tut (uyarı yok)";
 "Keyboard shortcuts" = "Klavye kestirmeleri";
 "Keychain error %d." = "Anahtar Zinciri hatası %d.";
@@ -647,6 +648,8 @@
 "Looking…" = "Aranıyor…";
 /* A reaction to a message */
 "Love" = "Sev";
+"Mail" = "Posta";
+"Mail and calendar" = "Posta ve takvim";
 "Mail from Margin on your iPhone shows up here." = "iPhone’unuzdaki Margin’den gelen postalar burada görünür.";
 "Mail goes straight between this device and your provider. No account to make, nothing tracked." = "Postalar doğrudan bu aygıt ile sağlayıcınız arasında gider. Hesap oluşturmanız gerekmez, hiçbir şey izlenmez.";
 "Mail goes straight between this device and your provider. Passwords and tokens stay in this device's Keychain." = "Postalar doğrudan bu aygıt ile sağlayıcınız arasında gider. Parolalar ve belirteçler bu aygıtın Anahtar Zinciri’nde kalır.";
@@ -683,6 +686,7 @@
 "Margin quit unexpectedly" = "Margin beklenmedik bir şekilde sonlandı";
 "Margin quit unexpectedly. What were you doing just before?" = "Margin beklenmedik bir şekilde sonlandı. Hemen öncesinde ne yapıyordunuz?";
 "Margin shows meetings from invitations in your mail. To see your whole calendar, turn on Calendar for an account in Settings." = "Margin, e-postalarındaki davetlerden toplantıları gösterir. Tüm takvimini görmek için Ayarlar'da bir hesap için Takvim'i aç.";
+"Margin wasn't allowed to see this calendar. Try again and allow the calendar." = "Margin'in bu takvimi görmesine izin verilmedi. Tekrar dene ve takvime izin ver.";
 "Margin works well either way. You can change this later in Settings → AI." = "Margin her iki şekilde de iyi çalışır. Bunu daha sonra Ayarlar → Yapay Zekâ'dan değiştirebilirsiniz.";
 "Margin's own language, apart from the system's." = "Sistemden bağımsız olarak Margin’in kendi dili.";
 "Margin's relay" = "Margin’in aktarma sunucusu";
@@ -847,6 +851,7 @@
 "Off" = "Kapalı";
 "Off means apps can only open a draft in Margin for you to send yourself." = "Kapalıyken uygulamalar yalnızca Margin’de bir taslak açabilir; göndermeyi siz yaparsınız.";
 "Off, Margin checks for mail every so often instead: every 15 minutes to every few hours." = "Kapalıyken Margin postaları ara sıra denetler: 15 dakikada bir ile birkaç saatte bir arasında.";
+"Off: only this account's calendar comes into Margin." = "Kapalı: Margin'e yalnızca bu hesabın takvimi gelir.";
 "Offer to translate" = "Çeviri öner";
 "Offline · showing saved mail" = "Çevrimdışı · kaydedilmiş postalar gösteriliyor";
 "Offline. Showing saved mail; it keeps trying." = "Çevrim dışı. Kaydedilmiş postalar gösteriliyor; denemeye devam ediyor.";
@@ -864,6 +869,7 @@
 "Only VIPs and sign-in codes" = "Yalnızca VIP’ler ve giriş kodları";
 "Only between dates" = "Yalnızca belirli tarihler arasında";
 "Only busy times are shared, never what." = "Yalnızca meşgul saatler paylaşılır, ne yapıldığı asla.";
+"Only your calendar and contacts are asked for, never your mail." = "Yalnızca takvimin ve kişilerin istenir, postan asla.";
 "Open" = "Aç";
 "Open %@" = "%@ uygulamasını aç";
 "Open AI Apps" = "Yapay Zekâ Uygulamaları’nı aç";
@@ -1126,6 +1132,8 @@
 "Side by side" = "Yan yana";
 "Sign In" = "Giriş Yap";
 "Sign In Again…" = "Yeniden giriş yap…";
+"Sign In Without Calendar" = "Takvim olmadan giriş yap";
+"Sign In with Calendar" = "Takvimle giriş yap";
 "Sign in again" = "Yeniden giriş yap";
 "Sign in at account.apple.com." = "account.apple.com adresinde giriş yapın.";
 "Sign in in the browser" = "Tarayıcıda giriş yapın";
@@ -1336,6 +1344,7 @@
 "This invitation has no organizer to answer." = "Bu davetin yanıtlanacak bir düzenleyicisi yok.";
 "This is a draft you haven't sent." = "Bu, göndermediğiniz bir taslak.";
 "This mailbox is already in Margin." = "Bu posta kutusu zaten Margin’de.";
+"This mailbox's calendar can come along on the same page. Your mail and settings stay as they are." = "Bu posta kutusunun takvimi aynı sayfada gelebilir. Postaların ve ayarların olduğu gibi kalır.";
 "This mailbox's server doesn't keep rules, so rules for it run only while Margin is open." = "Bu posta kutusunun sunucusu kural saklamıyor; bu yüzden kuralları yalnızca Margin açıkken çalışır.";
 "This provider doesn't let apps set automatic replies. Use its website." = "Bu sağlayıcı, uygulamaların otomatik yanıt ayarlamasına izin vermiyor. Sağlayıcının web sitesini kullanın.";
 "This sender" = "Bu gönderen";
@@ -1501,11 +1510,13 @@
 "You're not going · %@ has been told" = "Katılmıyorsun · %@ bilgilendirildi";
 "Your @icloud.com address" = "@icloud.com adresin";
 "Your mail" = "Postanız";
+"Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Postana ve takvimine aynı sayfada izin verilir. Postaların ve ayarların olduğu gibi kalır.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "Postaların ve ayarların olduğu gibi kalır. Sağlayıcın uygulama parolaları kullanıyorsa onlardan birini gir.";
 "Your mail goes straight to your provider." = "Postanız doğrudan sağlayıcınıza gider.";
 "Your mail is ready. Everything here can be changed later in Settings." = "Postanız hazır. Buradaki her şeyi daha sonra Ayarlar’dan değiştirebilirsiniz.";
 "Your mailboxes" = "Posta kutularınız";
 "Your mailboxes and settings on all your devices. Passwords stay encrypted end to end." = "Posta kutularınız ve ayarlarınız tüm aygıtlarınızda. Parolalar uçtan uca şifreli kalır.";
+"Your meetings in Margin, allowed on the same page as your mail." = "Margin'deki toplantıların, postanla aynı sayfada izin verilir.";
 "Your meetings, bills and conversations, answered from what's on this device." = "Toplantılarınız, faturalarınız ve yazışmalarınız; bu aygıttakilerden yanıtlanır.";
 "Your name" = "Adınız";
 "Your organization hasn't allowed Margin to list meeting rooms." = "Kuruluşunuz, Margin’in toplantı odalarını listelemesine izin vermedi.";

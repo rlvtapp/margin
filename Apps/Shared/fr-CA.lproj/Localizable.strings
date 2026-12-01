@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "« %@ » se répète. Modifier seulement celui-ci, ou tous ?";
 "… shortened here. Save .eml for the whole message." = "… raccourci ici. Enregistrez le .eml pour le message complet.";
 "Find deliveries and bookings" = "Trouver livraisons et réservations";
+"Your assistant" = "Votre assistant";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Ajoutez-en un déjà présent sur cet appareil. D’autres, avec une clé d’API, peuvent être ajoutés en tout temps dans Réglages → IA.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Votre assistant range les nouveaux courriels dans les groupes de l’Accueil, comme Commandes et Voyages; c’est aussi ainsi que les livraisons et réservations arrivent dans votre calendrier.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Rien trouvé sur cet appareil. Ajoutez un assistant avec une clé d’API dans Réglages → IA quand vous voulez.";
+"Add %@" = "Ajouter %@";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Votre abonnement Claude, connecté sur ce Mac. Peut aussi placer livraisons et réservations dans votre calendrier.";
+"Your ChatGPT subscription, signed in on this Mac." = "Votre abonnement ChatGPT, connecté sur ce Mac.";
+"Apple's model, on this device. Mail never leaves it." = "Le modèle d’Apple, sur cet appareil. Les courriels ne le quittent jamais.";
+"Sort new mail" = "Trier les nouveaux courriels";
+"My whole inbox" = "Toute ma boîte de réception";
+"From yesterday on" = "À partir d’hier";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Passe une fois par tout ce qui s’y trouve déjà. Avec beaucoup de courriels, cela utilise beaucoup votre assistant.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "Les courriels de la veille, puis tout ce qui arrive, même pendant votre absence.";

@@ -23,19 +23,27 @@ public struct OnboardingView: View {
     @State private var adding = false
     /// The relay step's fine print, folded away until asked for.
     @State private var showsRelayDetails = false
+    /// Claude Code and Codex, when this Mac has them: looked for once, as onboarding opens,
+    /// so the assistant step doesn't fill in while it's shown.
+    @State private var foundAssistants: [AssistantProvider] = []
     /// Whether the step runs on below the bottom edge, so a hint can say there's more.
     @State private var moreBelow = false
     @State private var scroll = ScrollPosition(edge: .top)
 
-    enum Step: Int, CaseIterable { case welcome, look, alerts, ai, relay, done }
+    enum Step: Int, CaseIterable { case welcome, look, alerts, ai, assistant, relay, done }
 
     /// The steps this device shows: the relay is explained only on iPhone and iPad, and only
     /// when the build has one (a Mac keeps its own connections open).
+    /// Which assistant comes only with AI on.
     static func steps(for model: MailModel) -> [Step] {
+        var steps = Step.allCases
         #if os(iOS)
-        if model.hasPushRelay { return Step.allCases }
+        if !model.hasPushRelay { steps.removeAll { $0 == .relay } }
+        #else
+        steps.removeAll { $0 == .relay }
         #endif
-        return Step.allCases.filter { $0 != .relay }
+        if !model.usesAI { steps.removeAll { $0 == .assistant } }
+        return steps
     }
 
     private var steps: [Step] { Self.steps(for: model) }
@@ -100,6 +108,14 @@ public struct OnboardingView: View {
         .sheet(isPresented: $adding) {
             AccountSetupView(model: model)
         }
+        .task {
+            #if os(macOS)
+            // Finding a tool runs a shell: off the main thread.
+            foundAssistants = await Task.detached {
+                [AssistantProvider.claudeCode, .codex].filter(\.isAvailableHere)
+            }.value
+            #endif
+        }
     }
 
     private func goOn() { if let index = steps.firstIndex(of: step), index + 1 < steps.count { go(steps[index + 1]) } }
@@ -121,6 +137,7 @@ public struct OnboardingView: View {
         case .look: look
         case .alerts: alerts
         case .ai: aiChoice
+        case .assistant: assistantChoice
         case .relay: relay
         case .done: allSet
         }
@@ -306,6 +323,31 @@ public struct OnboardingView: View {
         }
     }
 
+    /// The assistants found on this device, each a + away; sorting new mail, on once there's one.
+    private var assistantChoice: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            heading("Your assistant", "Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI.")
+                .rise(0, still: still)
+            OnboardingAssistants(model: model, found: foundAssistants)
+                .rise(1, still: still)
+            if model.isAssistantOn {
+                toggle("Sort new mail as it arrives", "Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar.",
+                       isOn: Binding(get: { model.sortsNewMail }, set: { value in pick { model.sortsNewMail = value } }))
+                    .rise(2, still: still)
+                if model.sortsNewMail {
+                    ChoiceList(options: [false, true],
+                               selection: Binding(get: { model.sortsWholeInbox }, set: { value in pick { model.sortWholeInbox(value) } }),
+                               symbol: { $0 ? "tray.full" : "calendar" },
+                               title: { $0 ? String(localized: "My whole inbox") : String(localized: "From yesterday on") },
+                               detail: { $0 ? String(localized: "Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use.")
+                                            : String(localized: "Mail from the last day, then everything new, even what arrives while you're away.") })
+                        .rise(3, still: still)
+                }
+            }
+        }
+        .onAppear { model.turnOnSortingUnlessChosen() }
+    }
+
     /// What Use AI brings on this device: Apple's model when it has one, otherwise an assistant to add.
     static var aiDetail: String {
         OnDeviceModel.isAvailable
@@ -387,7 +429,12 @@ public struct OnboardingView: View {
                 Rectangle().fill(Line.hairline).frame(height: 1).padding(.leading, 44)
                 summary("bell", "New mail alerts", model.newMailAlerts.title)
                 Rectangle().fill(Line.hairline).frame(height: 1).padding(.leading, 44)
-                summary(model.usesAI ? "sparkles" : "envelope", "AI", model.usesAI ? String(localized: "On") : String(localized: "Off"))
+                summary(model.usesAI ? "sparkles" : "envelope", "AI",
+                        model.usesAI ? (model.isAssistantOn ? model.assistantSettings.provider.shortName : String(localized: "On")) : String(localized: "Off"))
+                if model.isAssistantOn {
+                    Rectangle().fill(Line.hairline).frame(height: 1).padding(.leading, 44)
+                    summary("tray.2", "Sort new mail", model.sortsNewMail ? String(localized: "On") : String(localized: "Off"))
+                }
             }
             .background(Fill.one, in: RoundedRectangle(cornerRadius: Radius.surface, style: .continuous))
             .frame(maxWidth: 480)
@@ -506,7 +553,7 @@ public struct OnboardingView: View {
         case .look:
             Button("Back") { go(.welcome) }.buttonStyle(QuietButtonStyle()).fixedSize()
             Button("Continue") { go(.alerts) }.buttonStyle(InkButtonStyle()).keyboardShortcut(.defaultAction).fixedSize()
-        case .alerts, .ai, .relay:
+        case .alerts, .ai, .assistant, .relay:
             Button("Back") { goBack() }.buttonStyle(QuietButtonStyle()).fixedSize()
             Button("Continue") { goOn() }.buttonStyle(InkButtonStyle()).keyboardShortcut(.defaultAction).fixedSize()
         case .done:
@@ -598,6 +645,8 @@ public struct OnboardingView: View {
 
     private func finish() {
         model.hasOnboarded = true
+        // "My whole inbox" was chosen: through it now, with its progress in Settings → Sorting.
+        if model.sortsNewMail, model.sortsWholeInbox, model.isAssistantOn { model.sortNow() }
         dismiss()
     }
 

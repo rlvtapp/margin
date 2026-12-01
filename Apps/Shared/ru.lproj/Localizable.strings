@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "«%@» повторяется. Изменить только это или все?";
 "… shortened here. Save .eml for the whole message." = "… дальше обрезано. Сохраните .eml, чтобы получить письмо целиком.";
 "Find deliveries and bookings" = "Найти доставки и бронирования";
+"Your assistant" = "Ваш ассистент";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Добавьте тот, что уже есть на этом устройстве. Другие, с ключом API, можно добавить в любой момент в Настройках → ИИ.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Ассистент раскладывает новую почту по группам «Главной», например «Заказы» и «Поездки»; так же доставки и бронирования попадают в календарь.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "На этом устройстве ничего не найдено. Добавьте ассистента с ключом API в Настройках → ИИ, когда захотите.";
+"Add %@" = "Добавить %@";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Ваша подписка Claude, вход выполнен на этом Mac. Может также добавлять доставки и бронирования в календарь.";
+"Your ChatGPT subscription, signed in on this Mac." = "Ваша подписка ChatGPT, вход выполнен на этом Mac.";
+"Apple's model, on this device. Mail never leaves it." = "Модель Apple на этом устройстве. Почта никогда его не покидает.";
+"Sort new mail" = "Сортировать новую почту";
+"My whole inbox" = "Вся папка «Входящие»";
+"From yesterday on" = "Со вчерашнего дня";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Один раз просматривает всё, что уже есть. При большом объёме почты это немало использования ассистента.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "Почта за последние сутки, а затем всё новое, даже то, что придёт, пока вас нет.";

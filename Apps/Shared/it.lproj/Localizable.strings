@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "“%@” si ripete. Modificare solo questo o tutti?";
 "… shortened here. Save .eml for the whole message." = "… accorciato qui. Salva il file .eml per il messaggio completo.";
 "Find deliveries and bookings" = "Trova consegne e prenotazioni";
+"Your assistant" = "Il tuo assistente";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Aggiungine uno già presente su questo dispositivo. Altri, con una chiave API, puoi aggiungerli quando vuoi in Impostazioni → IA.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Il tuo assistente mette la nuova posta nei gruppi della Home, come Ordini e Viaggi; è anche così che consegne e prenotazioni arrivano nel tuo calendario.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Nulla trovato su questo dispositivo. Aggiungi quando vuoi un assistente con una chiave API in Impostazioni → IA.";
+"Add %@" = "Aggiungi %@";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Il tuo abbonamento Claude, con accesso su questo Mac. Può anche mettere consegne e prenotazioni nel tuo calendario.";
+"Your ChatGPT subscription, signed in on this Mac." = "Il tuo abbonamento ChatGPT, con accesso su questo Mac.";
+"Apple's model, on this device. Mail never leaves it." = "Il modello di Apple, su questo dispositivo. La posta non lo lascia mai.";
+"Sort new mail" = "Ordina la nuova posta";
+"My whole inbox" = "Tutta la mia posta in arrivo";
+"From yesterday on" = "Da ieri in poi";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Passa una volta tutto quello che c’è già. Con molta posta, usa molto del tuo assistente.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "La posta dell’ultimo giorno, poi tutto il nuovo, anche quello che arriva mentre sei via.";

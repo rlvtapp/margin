@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "「%@」は繰り返します。これだけ変更しますか？それともすべて変更しますか？";
 "… shortened here. Save .eml for the whole message." = "… ここで省略しています。全体は.emlで保存してください。";
 "Find deliveries and bookings" = "配達と予約を探す";
+"Your assistant" = "アシスタント";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "このデバイスにすでにあるものを追加できます。APIキーを使うほかのアシスタントは、いつでも「設定」→「AI」で追加できます。";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "アシスタントが新着メールを「注文」や「旅行」などホームのグループに振り分けます。配達や予約もそこからカレンダーに入ります。";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "このデバイスでは見つかりませんでした。APIキーを使うアシスタントはいつでも「設定」→「AI」で追加できます。";
+"Add %@" = "%@を追加";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "このMacでサインイン済みのClaudeサブスクリプション。配達や予約をカレンダーに入れることもできます。";
+"Your ChatGPT subscription, signed in on this Mac." = "このMacでサインイン済みのChatGPTサブスクリプション。";
+"Apple's model, on this device. Mail never leaves it." = "このデバイス上のAppleのモデル。メールが外に出ることはありません。";
+"Sort new mail" = "新着メールを振り分け";
+"My whole inbox" = "受信トレイ全体";
+"From yesterday on" = "昨日から";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "すでにあるものを一度すべて確認します。メールが多いと、アシスタントの利用量も多くなります。";
+"Mail from the last day, then everything new, even what arrives while you're away." = "過去1日のメールと、それ以降の新着すべて。留守中に届いたものも含みます。";

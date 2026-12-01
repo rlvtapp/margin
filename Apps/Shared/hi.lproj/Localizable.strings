@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "“%@” दोहराया जाता है। सिर्फ़ इसे बदलें या सभी को?";
 "… shortened here. Save .eml for the whole message." = "… यहाँ छोटा किया गया। पूरे संदेश के लिए .eml सहेजें।";
 "Find deliveries and bookings" = "डिलीवरी और बुकिंग ढूँढें";
+"Your assistant" = "आपका सहायक";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "जो इस डिवाइस पर पहले से है, उसे जोड़ें। API कुंजी वाले दूसरे सहायक कभी भी सेटिंग्स → AI में जोड़े जा सकते हैं।";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "आपका सहायक नए मेल को होम के समूहों में रखता है, जैसे ऑर्डर और यात्रा; इसी तरह डिलीवरी और बुकिंग आपके कैलेंडर में आती हैं।";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "इस डिवाइस पर कुछ नहीं मिला। जब चाहें सेटिंग्स → AI में API कुंजी वाला सहायक जोड़ें।";
+"Add %@" = "%@ जोड़ें";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "आपकी Claude सदस्यता, इस Mac पर साइन इन। डिलीवरी और बुकिंग को आपके कैलेंडर में भी डाल सकता है।";
+"Your ChatGPT subscription, signed in on this Mac." = "आपकी ChatGPT सदस्यता, इस Mac पर साइन इन।";
+"Apple's model, on this device. Mail never leaves it." = "Apple का मॉडल, इसी डिवाइस पर। मेल कभी बाहर नहीं जाता।";
+"Sort new mail" = "नया मेल छाँटें";
+"My whole inbox" = "मेरा पूरा इनबॉक्स";
+"From yesterday on" = "कल से";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "जो पहले से है, उस सब को एक बार देखता है। बहुत मेल हो तो यह आपके सहायक का काफ़ी उपयोग करता है।";
+"Mail from the last day, then everything new, even what arrives while you're away." = "पिछले दिन का मेल, फिर सब कुछ नया, वह भी जो आपके दूर रहते आए।";

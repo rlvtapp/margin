@@ -1570,3 +1570,16 @@
 "“%@” repeats. Change only this one, or every one?" = "”%@” upprepas. Ändra bara den här, eller alla?";
 "… shortened here. Save .eml for the whole message." = "… förkortat här. Spara .eml för att få hela meddelandet.";
 "Find deliveries and bookings" = "Hitta leveranser och bokningar";
+"Your assistant" = "Din assistent";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Lägg till en som redan finns på den här enheten. Andra, med en API-nyckel, kan läggas till när som helst i Inställningar → AI.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Din assistent lägger ny e-post i Hems grupper, som Beställningar och Resor; det är också så leveranser och bokningar hamnar i kalendern.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Inget hittades på den här enheten. Lägg till en assistent med en API-nyckel i Inställningar → AI när du vill.";
+"Add %@" = "Lägg till %@";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Ditt Claude-abonnemang, inloggat på den här Macen. Kan också lägga in leveranser och bokningar i kalendern.";
+"Your ChatGPT subscription, signed in on this Mac." = "Ditt ChatGPT-abonnemang, inloggat på den här Macen.";
+"Apple's model, on this device. Mail never leaves it." = "Apples modell, på den här enheten. E-posten lämnar den aldrig.";
+"Sort new mail" = "Sortera ny e-post";
+"My whole inbox" = "Hela min inkorg";
+"From yesterday on" = "Från och med igår";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Går igenom allt som redan finns där, en gång. Med mycket e-post blir det mycket av din assistents användning.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "E-post från det senaste dygnet, sedan allt nytt, även det som kommer medan du är borta.";

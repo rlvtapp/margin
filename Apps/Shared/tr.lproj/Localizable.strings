@@ -1570,3 +1570,16 @@
 "“%@” repeats. Change only this one, or every one?" = "“%@” tekrarlanıyor. Yalnızca bunu mu, yoksa hepsini mi değiştirmek istiyorsunuz?";
 "… shortened here. Save .eml for the whole message." = "… burada kısaltıldı. İletinin tamamı için .eml olarak kaydedin.";
 "Find deliveries and bookings" = "Teslimatları ve rezervasyonları bul";
+"Your assistant" = "Asistanın";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Bu cihazda zaten bulunan birini ekle. API anahtarı kullanan diğerlerini istediğin zaman Ayarlar → Yapay Zekâ'dan ekleyebilirsin.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Asistanın yeni postaları Siparişler ve Seyahat gibi Ana Sayfa gruplarına koyar; teslimatlar ve rezervasyonlar da takvimine böyle gelir.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Bu cihazda bir şey bulunamadı. İstediğin zaman Ayarlar → Yapay Zekâ'dan API anahtarıyla bir asistan ekle.";
+"Add %@" = "%@ ekle";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Bu Mac'te oturum açılmış Claude aboneliğin. Teslimatları ve rezervasyonları takvimine de ekleyebilir.";
+"Your ChatGPT subscription, signed in on this Mac." = "Bu Mac'te oturum açılmış ChatGPT aboneliğin.";
+"Apple's model, on this device. Mail never leaves it." = "Apple'ın modeli, bu cihazda. Posta asla dışarı çıkmaz.";
+"Sort new mail" = "Yeni postaları sırala";
+"My whole inbox" = "Gelen kutumun tamamı";
+"From yesterday on" = "Dünden itibaren";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Zaten orada olan her şeyi bir kez gözden geçirir. Çok posta varsa, asistanının epey kullanımı demektir.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "Son bir günün postaları, sonra yeni gelen her şey, sen yokken gelenler de dahil.";

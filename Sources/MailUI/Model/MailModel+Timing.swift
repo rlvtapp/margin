@@ -424,7 +424,7 @@ extension MailModel {
         checkReplyReminders(now: now)
         // Now and then, look for invitations in new mail so the calendar knows about them.
         if clockTick % 9 == 1 { await findInvites() }
-        if clockTick % 3 == 0 { await sortNewMail(inboxThreads(since: now.addingTimeInterval(-3 * 3600))) }
+        if clockTick % 3 == 0 { await sortNewMail(inboxThreads(nil)) }
         if clockTick % 3 == 1 { judgeInbox() }
         // Replies sent from other apps and devices: read each account's Sent now and then, so
         // "reply owed" clears and conversations show both sides without opening them first.

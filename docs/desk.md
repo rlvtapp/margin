@@ -49,9 +49,18 @@ mail); layout, appearance, the color-blind-safe palette and app icon, each one s
 the Settings picture tiles so the step fits without scrolling (the window style stays in
 Settings); alerts, Contacts suggestions, iCloud sync and copying
 sign-in codes; **AI, or just mail**, the same switch as Settings → AI → Use AI (`usesAI`),
-which says what AI brings on this device; on iPhone and iPad (when the build has a push relay) **Instant notifications**,
+which says what AI brings on this device; with AI on, **Your assistant**: what this device
+already has, each with a + (Apple's model when there is one; on a Mac, Claude Code and Codex
+when installed, found once as onboarding opens, using the person's own sign-in so no key is
+needed). A tool added this way becomes the main assistant over none or Apple's model
+(`addFoundAssistant`); others, with an API key, are in Settings → AI. With an assistant, **Sort
+new mail as it arrives** shows on, as it is from then on unless the person ever chose otherwise
+(`turnOnSortingUnlessChosen`, also when the first assistant is added in Settings), since
+sorting is how deliveries and bookings reach the calendar. Under it, **From yesterday on**
+(the default: the last day, then everything new, `sortsFrom`) or **My whole inbox** (Sort Now
+runs as onboarding closes); on iPhone and iPad (when the build has a push relay) **Instant notifications**,
 which says why the relay exists, what it learns and never sees, and has the same switch as
-Settings → Notifications (`usesPushRelay`, docs/push.md); then **You're all set** with a summary (AI on or off among it).
+Settings → Notifications (`usesPushRelay`, docs/push.md); then **You're all set** with a summary (the assistant, or AI off, and sorting among it).
 
 Each step has a small moving picture: rows of people, drawn like Margin's avatars (initials on
 their colour) with the odd VIP star and assistant sparkle, sliding past the app icon on the

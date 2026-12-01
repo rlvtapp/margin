@@ -29,6 +29,27 @@ extension MailModel {
         rememberAssistantProfile(settings)
     }
 
+    /// Onboarding's +: adds an assistant found on this device, signed in with the person's own
+    /// account. It becomes the main one over none or Apple's small model (so Ask, actions and
+    /// calendar cards use it), and new mail is sorted as it arrives unless that was chosen before.
+    public func addFoundAssistant(_ provider: AssistantProvider) {
+        let settings = assistantProfiles[provider] ?? AssistantSettings(provider: provider)
+        usesAI = true
+        if [.off, .onDevice].contains(assistantSettings.provider) {
+            applyAssistant(settings, apiKey: nil)
+        } else {
+            saveAssistantProfile(settings, apiKey: nil)
+        }
+        turnOnSortingUnlessChosen()
+    }
+
+    /// Sorting new mail is on once there's an assistant, unless the person turned it off (or on)
+    /// themselves: a choice they made is never overridden.
+    public func turnOnSortingUnlessChosen() {
+        guard isAssistantOn, environment.defaults.object(forKey: "sortsNewMail") == nil else { return }
+        sortsNewMail = true
+    }
+
     public func savedAPIKey(for provider: AssistantProvider) -> String? {
         environment.keychain.read(key: provider.keychainKey)
     }

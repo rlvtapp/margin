@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "„%@“ wiederholt sich. Nur diesen ändern oder alle?";
 "… shortened here. Save .eml for the whole message." = "… hier gekürzt. Sichere als .eml für die ganze Nachricht.";
 "Find deliveries and bookings" = "Lieferungen und Buchungen finden";
+"Your assistant" = "Dein Assistent";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Füge einen hinzu, der schon auf diesem Gerät ist. Andere, mit einem API-Schlüssel, kannst du jederzeit unter Einstellungen → KI hinzufügen.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Dein Assistent legt neue E-Mails in die Gruppen von Home, etwa Bestellungen und Reisen. So kommen auch Lieferungen und Buchungen in deinen Kalender.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Auf diesem Gerät nichts gefunden. Füge jederzeit unter Einstellungen → KI einen Assistenten mit API-Schlüssel hinzu.";
+"Add %@" = "%@ hinzufügen";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Dein Claude-Abo, auf diesem Mac angemeldet. Kann auch Lieferungen und Buchungen in deinen Kalender eintragen.";
+"Your ChatGPT subscription, signed in on this Mac." = "Dein ChatGPT-Abo, auf diesem Mac angemeldet.";
+"Apple's model, on this device. Mail never leaves it." = "Apples Modell, auf diesem Gerät. E-Mails verlassen es nie.";
+"Sort new mail" = "Neue E-Mails sortieren";
+"My whole inbox" = "Mein ganzer Posteingang";
+"From yesterday on" = "Ab gestern";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Geht einmal alles durch, was schon da ist. Bei viel E-Mail braucht das viel von deinem Assistenten.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "E-Mails vom letzten Tag, danach alles Neue, auch was ankommt, während du weg bist.";

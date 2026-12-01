@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "„%@” ismétlődik. Csak ezt módosítod, vagy mindet?";
 "… shortened here. Save .eml for the whole message." = "… itt rövidítve. A teljes üzenethez mentsd .eml-ként.";
 "Find deliveries and bookings" = "Szállítások és foglalások keresése";
+"Your assistant" = "Az asszisztensed";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Adj hozzá egyet, ami már ezen az eszközön van. Másokat, API-kulccsal, bármikor hozzáadhatsz a Beállítások → MI alatt.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Az asszisztensed az új leveleket a Kezdőlap csoportjaiba teszi, például Rendelések és Utazás; így kerülnek a kiszállítások és foglalások is a naptáradba.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Ezen az eszközön nem található semmi. API-kulccsal bármikor hozzáadhatsz asszisztenst a Beállítások → MI alatt.";
+"Add %@" = "%@ hozzáadása";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "A Claude-előfizetésed, ezen a Macen bejelentkezve. A kiszállításokat és foglalásokat is a naptáradba teheti.";
+"Your ChatGPT subscription, signed in on this Mac." = "A ChatGPT-előfizetésed, ezen a Macen bejelentkezve.";
+"Apple's model, on this device. Mail never leaves it." = "Az Apple modellje, ezen az eszközön. A levelek sosem hagyják el.";
+"Sort new mail" = "Új levelek rendezése";
+"My whole inbox" = "A teljes beérkező mappám";
+"From yesterday on" = "Tegnaptól";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Egyszer átnéz mindent, ami már ott van. Sok levélnél ez sokat használ az asszisztensedből.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "Az elmúlt nap levelei, aztán minden új, az is, ami távollétedben érkezik.";

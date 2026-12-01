@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "“%@” repeats. Change only this one, or every one?";
 "… shortened here. Save .eml for the whole message." = "… shortened here. Save .eml for the whole message.";
 "Find deliveries and bookings" = "Find deliveries and bookings";
+"Your assistant" = "Your assistant";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like.";
+"Add %@" = "Add %@";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar.";
+"Your ChatGPT subscription, signed in on this Mac." = "Your ChatGPT subscription, signed in on this Mac.";
+"Apple's model, on this device. Mail never leaves it." = "Apple's model, on this device. Mail never leaves it.";
+"Sort new mail" = "Sort new mail";
+"My whole inbox" = "My whole inbox";
+"From yesterday on" = "From yesterday on";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "Mail from the last day, then everything new, even what arrives while you're away.";

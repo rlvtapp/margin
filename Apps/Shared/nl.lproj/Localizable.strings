@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "‘%@’ herhaalt zich. Alleen deze wijzigen, of allemaal?";
 "… shortened here. Save .eml for the whole message." = "… hier ingekort. Sla de .eml op voor het hele bericht.";
 "Find deliveries and bookings" = "Bezorgingen en boekingen zoeken";
+"Your assistant" = "Je assistent";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Voeg er een toe die al op dit apparaat staat. Andere, met een API-sleutel, kun je altijd toevoegen in Instellingen → AI.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Je assistent zet nieuwe mail in de groepen van Home, zoals Bestellingen en Reizen. Zo komen bezorgingen en boekingen ook in je agenda.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Niets gevonden op dit apparaat. Voeg wanneer je wilt een assistent met een API-sleutel toe in Instellingen → AI.";
+"Add %@" = "%@ toevoegen";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Je Claude-abonnement, ingelogd op deze Mac. Kan ook bezorgingen en boekingen in je agenda zetten.";
+"Your ChatGPT subscription, signed in on this Mac." = "Je ChatGPT-abonnement, ingelogd op deze Mac.";
+"Apple's model, on this device. Mail never leaves it." = "Het model van Apple, op dit apparaat. Mail verlaat het nooit.";
+"Sort new mail" = "Nieuwe mail sorteren";
+"My whole inbox" = "Mijn hele inbox";
+"From yesterday on" = "Vanaf gisteren";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Gaat één keer door alles wat er al staat. Met veel mail kost dat veel van je assistent.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "Mail van de afgelopen dag, daarna alles wat nieuw is, ook wat binnenkomt terwijl je weg bent.";

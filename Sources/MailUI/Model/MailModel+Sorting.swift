@@ -24,10 +24,32 @@ extension MailModel {
         }
     }
 
-    /// Sorts new mail into groups as it arrives.
+    /// Sorts new mail into groups as it arrives. Switched on, it starts from the day before:
+    /// what came in since then is sorted, and from then on everything, even mail that arrived
+    /// while the Mac was asleep. The whole inbox only when the person asks (`sortWholeInbox`).
     public var sortsNewMail: Bool {
         get { _ = sortingRevision; return environment.defaults.bool(forKey: "sortsNewMail") }
-        set { environment.defaults.set(newValue, forKey: "sortsNewMail"); sortingRevision += 1 }
+        set {
+            environment.defaults.set(newValue, forKey: "sortsNewMail")
+            if newValue, sortsFrom == nil { sortsFrom = Date().addingTimeInterval(-86_400) }
+            sortingRevision += 1
+        }
+    }
+
+    /// Mail older than this is left for Sort Now, so switching sorting on doesn't send years of
+    /// mail to the assistant unasked. Nil until sorting is first switched on.
+    public var sortsFrom: Date? {
+        get { _ = sortingRevision; return environment.defaults.object(forKey: "sortsNewMailFrom") as? Date }
+        set { environment.defaults.set(newValue, forKey: "sortsNewMailFrom"); sortingRevision += 1 }
+    }
+
+    /// Whether the whole inbox is sorted, not just from the day sorting came on.
+    public var sortsWholeInbox: Bool { sortsFrom == .distantPast }
+
+    /// Whether to sort everything already there too; new-mail sorting then covers mail however
+    /// old. Onboarding starts Sort Now for it as it closes, so it goes through at once.
+    public func sortWholeInbox(_ whole: Bool) {
+        sortsFrom = whole ? .distantPast : Date().addingTimeInterval(-86_400)
     }
 
     /// The group a conversation is in, if any.
@@ -200,10 +222,16 @@ extension MailModel {
         return picked
     }
 
-    /// New mail goes into its group as it arrives, when that's on.
+    /// New mail goes into its group as it arrives, when that's on, and so does everything in the
+    /// inbox not sorted yet since `sortsFrom`: a batch a pass, newest first, so mail that came
+    /// while the Mac was asleep or Margin was closed gets there too. What was looked at is remembered (`sortingChecked`) and never sent again.
     func sortNewMail(_ threads: [MailThread]) async {
         guard sortsNewMail, sortingTask == nil, agentTask == nil else { return }
-        let todo = Array(threads.prefix(20).filter(needsSorting))
+        let size = sortIntelligence?.sortingBatchSize ?? 20
+        // On from before there was a start: from the day before, never the whole inbox unasked.
+        if sortsFrom == nil { sortsFrom = Date().addingTimeInterval(-86_400) }
+        let from = sortsFrom ?? Date()
+        let todo = Array(threads.lazy.filter { $0.date >= from && self.needsSorting($0) }.prefix(size))
         guard !todo.isEmpty else { return }
         let picked = await Self.pickGroups(for: todo, among: emailGroups, using: sortIntelligence)
         // Sort Now may have started, or the person sorted some by hand, in the meantime.

@@ -258,6 +258,7 @@ struct AssistantSettingsView: View {
         // The first one added becomes the main one, so the assistant turns on.
         if model.assistantSettings.provider == .off {
             model.applyAssistant(settings, apiKey: apiKey.isEmpty ? nil : apiKey)
+            model.turnOnSortingUnlessChosen()
         } else {
             model.saveAssistantProfile(settings, apiKey: apiKey.isEmpty ? nil : apiKey)
         }

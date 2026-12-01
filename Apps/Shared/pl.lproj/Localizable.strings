@@ -1570,3 +1570,16 @@
 "“%@” repeats. Change only this one, or every one?" = "„%@” się powtarza. Zmienić tylko to, czy wszystkie?";
 "… shortened here. Save .eml for the whole message." = "… skrócono w tym miejscu. Zachowaj jako .eml, aby zobaczyć całą wiadomość.";
 "Find deliveries and bookings" = "Znajdź dostawy i rezerwacje";
+"Your assistant" = "Twój asystent";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Dodaj takiego, który już jest na tym urządzeniu. Innych, z kluczem API, możesz dodać w każdej chwili w Ustawieniach → AI.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Asystent umieszcza nową pocztę w grupach Strony głównej, takich jak Zamówienia i Podróże; tak też dostawy i rezerwacje trafiają do kalendarza.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Nic nie znaleziono na tym urządzeniu. Dodaj asystenta z kluczem API w Ustawieniach → AI, kiedy zechcesz.";
+"Add %@" = "Dodaj %@";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Twoja subskrypcja Claude, zalogowana na tym Macu. Może też dodawać dostawy i rezerwacje do kalendarza.";
+"Your ChatGPT subscription, signed in on this Mac." = "Twoja subskrypcja ChatGPT, zalogowana na tym Macu.";
+"Apple's model, on this device. Mail never leaves it." = "Model Apple na tym urządzeniu. Poczta nigdy go nie opuszcza.";
+"Sort new mail" = "Sortuj nową pocztę";
+"My whole inbox" = "Cała moja skrzynka odbiorcza";
+"From yesterday on" = "Od wczoraj";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Raz przejrzy wszystko, co już tam jest. Przy dużej ilości poczty to sporo użycia asystenta.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "Poczta z ostatniego dnia, a potem wszystko nowe, także to, co przyjdzie pod Twoją nieobecność.";

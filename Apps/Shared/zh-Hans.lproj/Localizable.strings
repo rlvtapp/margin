@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "“%@”会重复。仅更改这一个，还是全部更改？";
 "… shortened here. Save .eml for the whole message." = "… 此处已截断。存储为 .eml 以获取完整邮件。";
 "Find deliveries and bookings" = "查找配送和预订";
+"Your assistant" = "你的助理";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "添加此设备上已有的助理。使用 API 密钥的其他助理可随时在“设置”→“AI”中添加。";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "助理会把新邮件放进主页的分组，例如订单和旅行；快递和预订也是这样进入你的日历的。";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "此设备上未找到。随时可在“设置”→“AI”中用 API 密钥添加助理。";
+"Add %@" = "添加 %@";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "你的 Claude 订阅，已在这台 Mac 上登录。也能把快递和预订放进你的日历。";
+"Your ChatGPT subscription, signed in on this Mac." = "你的 ChatGPT 订阅，已在这台 Mac 上登录。";
+"Apple's model, on this device. Mail never leaves it." = "Apple 的模型，在此设备上运行。邮件绝不会离开设备。";
+"Sort new mail" = "整理新邮件";
+"My whole inbox" = "整个收件箱";
+"From yesterday on" = "从昨天开始";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "把已有的邮件全部整理一遍。邮件很多时，会用掉不少助理额度。";
+"Mail from the last day, then everything new, even what arrives while you're away." = "最近一天的邮件，之后所有新邮件，包括你不在时收到的。";

@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "“%@” se repete. Alterar só este ou todos?";
 "… shortened here. Save .eml for the whole message." = "… encurtado aqui. Salve o .eml para a mensagem completa.";
 "Find deliveries and bookings" = "Encontrar entregas e reservas";
+"Your assistant" = "Seu assistente";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Adicione um que já esteja neste dispositivo. Outros, com uma chave de API, podem ser adicionados quando quiser em Ajustes → IA.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Seu assistente coloca os e-mails novos nos grupos do Início, como Pedidos e Viagens; é também assim que entregas e reservas chegam ao seu calendário.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "Nada encontrado neste dispositivo. Adicione um assistente com uma chave de API em Ajustes → IA quando quiser.";
+"Add %@" = "Adicionar %@";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Sua assinatura do Claude, com sessão iniciada neste Mac. Também pode colocar entregas e reservas no seu calendário.";
+"Your ChatGPT subscription, signed in on this Mac." = "Sua assinatura do ChatGPT, com sessão iniciada neste Mac.";
+"Apple's model, on this device. Mail never leaves it." = "O modelo da Apple, neste dispositivo. O e-mail nunca sai dele.";
+"Sort new mail" = "Organizar e-mails novos";
+"My whole inbox" = "Toda a minha caixa de entrada";
+"From yesterday on" = "A partir de ontem";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Passa uma vez por tudo o que já está lá. Com muitos e-mails, isso usa bastante do seu assistente.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "E-mails do último dia e, depois, tudo o que chegar, mesmo enquanto você estiver fora.";

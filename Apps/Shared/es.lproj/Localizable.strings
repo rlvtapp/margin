@@ -1609,3 +1609,16 @@
 "“%@” repeats. Change only this one, or every one?" = "«%@» se repite. ¿Cambiar solo este o todos?";
 "… shortened here. Save .eml for the whole message." = "… recortado aquí. Guarda el .eml para el mensaje completo.";
 "Find deliveries and bookings" = "Buscar entregas y reservas";
+"Your assistant" = "Tu asistente";
+"Add one that's already on this device. Others, with an API key, can be added any time in Settings → AI." = "Añade uno que ya esté en este dispositivo. Otros, con una clave de API, puedes añadirlos cuando quieras en Ajustes → IA.";
+"Your assistant puts new mail in Home's groups, like Orders and Travel, which is also how deliveries and bookings reach your calendar." = "Tu asistente pone el correo nuevo en los grupos de Inicio, como Pedidos y Viajes; así es también como las entregas y reservas llegan a tu calendario.";
+"Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like." = "No se encontró nada en este dispositivo. Añade un asistente con una clave de API en Ajustes → IA cuando quieras.";
+"Add %@" = "Añadir %@";
+"Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Tu suscripción de Claude, con la sesión iniciada en este Mac. También puede poner entregas y reservas en tu calendario.";
+"Your ChatGPT subscription, signed in on this Mac." = "Tu suscripción de ChatGPT, con la sesión iniciada en este Mac.";
+"Apple's model, on this device. Mail never leaves it." = "El modelo de Apple, en este dispositivo. El correo nunca sale de él.";
+"Sort new mail" = "Ordenar el correo nuevo";
+"My whole inbox" = "Toda mi bandeja de entrada";
+"From yesterday on" = "Desde ayer";
+"Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Revisa una vez todo lo que ya hay. Con mucho correo, eso usa mucho de tu asistente.";
+"Mail from the last day, then everything new, even what arrives while you're away." = "El correo del último día y, desde entonces, todo lo nuevo, incluso lo que llegue mientras no estás.";

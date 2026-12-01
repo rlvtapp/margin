@@ -54,7 +54,10 @@ search, AI apps, backups.
 - **Without it**, only what standard headers say is sorted (`EmailSorter.ruleGroup`): mailing
   lists go to Newsletters. There are no keyword rules; everything else waits for an assistant.
 - **Sort now** works through the inbox, shows how far it is, and can be stopped. It looks at conversations it hasn't seen, or that got a new message since. Taking one out of its group with the label's ✕ lets it look again; **Not in a group** (Move to group) keeps it out for good (`MailModel.keptOut`). With nothing new, it looks once more at the conversations nothing fitted (`MailModel.lookedAgain` marks them, so a further click doesn't go round again until new mail arrives in them), and says "Nothing new to sort" when there are none, or "None of them fit a group" when a run sorts nothing.
-- **Sort new mail as it arrives** sorts the last few hours' mail every minute or so.
+- **Sort new mail as it arrives** sorts a batch of inbox mail not sorted yet every minute or so,
+  newest first, from the day before it was switched on (`sortsFrom`): mail that came while the
+  Mac was asleep or Margin was closed is sorted too, and mail already looked at is never sent
+  again. Older mail only with Sort Now, or "My whole inbox" in onboarding.
 
 **Code:** `MailCore/Triage/EmailGroups.swift`, `MailUI/Model/MailModel+Sorting.swift`,
 `MailUI/Views/HomeHeader.swift`, `MailUI/Views/SortingSettings.swift`.

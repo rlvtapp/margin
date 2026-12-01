@@ -580,3 +580,8 @@
 "Looked at your calendar cards" = "캘린더 카드를 확인함";
 "Put a card on your calendar" = "캘린더에 카드를 추가함";
 "Took a card off your calendar" = "캘린더에서 카드를 제거함";
+"Card titles" = "카드 제목";
+"What's coming" = "오는 것";
+"Shop and kind" = "쇼핑몰과 종류";
+"Calendar cards" = "캘린더 카드";
+"Deliveries, trips and appointments the assistant finds in your mail. “What's coming” names the things themselves, like Photo albums; “Shop and kind” says Amazon delivery." = "어시스턴트가 메일에서 찾은 배송, 여행, 예약입니다. ‘오는 것’은 사진 앨범처럼 물건 자체를, ‘쇼핑몰과 종류’는 Amazon 배송처럼 표시합니다.";

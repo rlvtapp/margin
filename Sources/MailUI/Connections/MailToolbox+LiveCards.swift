@@ -22,7 +22,7 @@ enum LiveCardTools {
                     something arranged ahead for a later time, not a receipt for a meal or purchase handed over on the spot. \
                     A card with the same key replaces the old one (newer mail moves it on: packed, shipped, delivered). \
                     Build what it shows from blocks, in the mail's language: a header saying who and what has happened \
-                    ("Albert Heijn packed your order" / "Delivery 18:00–20:00"), a progress block when it moves through stages \
+                    (title "Albert Heijn", status "has packed your order", subtitle "Order 4821"; no date in it, the card shows when), a progress block when it moves through stages \
                     (always for a delivery or order: the mail's own tracker, like Ordered · Dispatched · Out for delivery · Delivered, \
                     in its words, with current at the stage it shows reached; without one, Ordered · Shipped · Out for delivery · Delivered), \
                     facts for a few short values side by side (gate, seat, boarding time), rows or a list for the details (each item with its price and quantity, so the person sees what's coming), a total, and \
@@ -38,7 +38,8 @@ enum LiveCardTools {
                     inputSchema: #"""
                     {"type":"object","properties":{
                       "key":{"type":"string","description":"What it's about, stable across mails: sender plus order or booking number, like 'albert heijn order 4821'."},
-                      "title":{"type":"string","description":"A few words for the calendar grid, like 'AH delivery' or 'KL1234 to Lisbon'."},
+                      "title":{"type":"string","description":"What it is, in two to four words, for the calendar grid: what's coming or happening, not who sends it (the company's logo shows that), like 'Photo albums & stickers', 'Groceries', 'Flight to Lisbon', 'Dentist check-up'. When the items share a kind, name it ('Photo albums & stickers', 'Stamp supplies'); when they're too mixed to sum up, just 'Delivery' (in the mail's language). No day or date: the card already sits on its day."},
+                      "general_title":{"type":"string","description":"The same card named by who and what kind instead, in the mail's language, like 'Amazon delivery', 'KLM flight', 'Dentist appointment' (some people choose to see this). No day or date."},
                       "symbol":{"type":"string","enum":["shippingbox","box.truck","airplane","tram","car","bed.double","fork.knife","ticket","bag","cross.case","wrench.and.screwdriver","doc.text","creditcard","calendar","star"]},
                       "start":{"type":"string","description":"ISO 8601 with offset; a date alone (2026-12-01) for a whole day. The date or time the mail gives for the thing itself (delivery window, departure, booking), never when the mail was sent. When the mail gives none, don't put a card on."},
                       "end":{"type":"string","description":"ISO 8601; the end of the window. Defaults to an hour after start."},
@@ -49,8 +50,9 @@ enum LiveCardTools {
                       "finished":{"type":"boolean"},
                       "blocks":{"type":"array","minItems":1,"maxItems":30,"items":{"type":"object","properties":{
                         "type":{"type":"string","enum":["header","progress","row","facts","list","total","text","divider","link"]},
-                        "title":{"type":"string","description":"header: the main line; list: an optional heading."},
-                        "subtitle":{"type":"string","description":"header: the second line."},
+                        "title":{"type":"string","description":"header: just who, as people call them ('Amazon', not 'Amazon.nl'; 'KLM', 'Dentist Smit'), drawn bold; list: an optional heading."},
+                        "status":{"type":"string","description":"header: what has happened, read on after the name: 'has dispatched your order', 'confirmed your booking'. No day or date: the card shows when."},
+                        "subtitle":{"type":"string","description":"header: a second line, like the order or booking number."},
                         "steps":{"type":"array","items":{"type":"string"},"description":"progress: 2 to 6 stages in order, like Ordered, Packed, Shipped, Delivered."},
                         "current":{"type":"integer","description":"progress: index of the last stage reached, from 0."},
                         "label":{"type":"string","description":"row, total, link: the text."},
@@ -135,7 +137,7 @@ extension MailModel {
 
     static func cardJSON(_ card: LiveCard) -> [String: Any] {
         let blocks = (try? JSONEncoder().encode(card.blocks)).flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? []
-        return ["key": card.key, "title": card.title, "start": ISO8601DateFormatter().string(from: card.start),
+        return ["key": card.key, "title": card.title, "general_title": card.generalTitle ?? "", "start": ISO8601DateFormatter().string(from: card.start),
                 "end": ISO8601DateFormatter().string(from: card.end), "all_day": card.isAllDay, "finished": card.isFinished,
                 "conversation_ids": card.conversations, "watch_senders": card.watchSenders, "watch_words": card.watchWords,
                 "blocks": blocks]

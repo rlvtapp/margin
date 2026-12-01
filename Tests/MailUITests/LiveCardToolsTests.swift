@@ -91,7 +91,7 @@ import Testing
         #expect(model.connectionSettings.allowChanges == false)
     }
 
-    /// New cards come only from mail the sorting put in Orders or Travel, each looked at once.
+    /// New cards come only from mail the sorting put in Orders, Travel or Meetings, each looked at once.
     @Test func newCardsComeFromOrdersAndTravel() async throws {
         let model = await model(changes: true)
         #expect(model.cardCandidates().isEmpty)

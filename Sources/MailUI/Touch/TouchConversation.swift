@@ -103,6 +103,7 @@ struct TouchConversation: View {
             if let found = model.invite(in: thread) {
                 InviteCard(model: model, thread: thread, invite: found.invite)
             }
+            LiveCardsInMail(model: model, thread: thread)
             if let summary = model.summaries[thread.id] {
                 SummaryBlock(summary: summary, attribution: model.assistantAttribution) { model.dismissSummary(of: thread) }
                     .transition(.opacity)

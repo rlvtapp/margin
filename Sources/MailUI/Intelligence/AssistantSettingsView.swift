@@ -74,7 +74,10 @@ struct AssistantSettingsView: View {
             } footer: {
                 Text("Add as many as you like; each keeps its own key and model. New ones start on their fastest, cheapest model, which is plenty for mail.", tableName: "Settings")
             }
-            if !added.isEmpty { roles }
+            if !added.isEmpty {
+                roles
+                LiveCardSettingsSection()
+            }
     }
 
     // MARK: Adding

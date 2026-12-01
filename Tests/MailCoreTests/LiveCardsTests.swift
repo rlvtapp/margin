@@ -145,6 +145,30 @@ import Testing
         #expect(LiveCardInput.superseded(by: combined, in: [friday]).isEmpty)
     }
 
+    /// The card already sits on its day: a weekday at the end of the title goes.
+    @Test func titlesLeaveOutTheDay() {
+        #expect(LiveCardInput.withoutTrailingDay("Amazon delivery Wed", calendar: .current) == "Amazon delivery")
+        #expect(LiveCardInput.withoutTrailingDay("Parcel on Saturday", calendar: .current) == "Parcel")
+        #expect(LiveCardInput.withoutTrailingDay("Wednesday", calendar: .current) == "Wednesday")
+        #expect(LiveCardInput.withoutTrailingDay("KL1234 to Lisbon", calendar: .current) == "KL1234 to Lisbon")
+        #expect(LiveCardInput.withoutTrailingDay("Amazon delivery Fri 4 Dec", calendar: .current) == "Amazon delivery")
+        #expect(LiveCardInput.withoutTrailingDay("Amazon deliveries 4–9 Dec", calendar: .current) == "Amazon deliveries")
+        #expect(LiveCardInput.withoutTrailingDay("Flight KL 1234", calendar: .current) == "Flight KL 1234")
+    }
+
+    /// Both names are kept, so the setting switches at once; an update without one keeps it.
+    @Test func keepsBothTitles() throws {
+        var arguments = Self.arguments()
+        arguments["title"] = .string("Groceries")
+        arguments["general_title"] = .string("AH delivery Wed")
+        let made = try LiveCardInput.card(arguments, sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date()).card
+        #expect(made.title(.contents) == "Groceries")
+        #expect(made.title(.general) == "AH delivery")
+        arguments["general_title"] = nil
+        let later = try LiveCardInput.card(arguments, sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date().addingTimeInterval(60)).card
+        #expect(LiveCardInput.merge(later, into: [made]).kept.title(.general) == "AH delivery")
+    }
+
     /// Once the assistant has looked at mail for a card, that mail isn't sent again.
     @Test func checkedMailIsntWatchedAgain() throws {
         var card = try LiveCardInput.card(Self.arguments(), sourceText: "", conversations: ["t1"], senders: ["noreply@ah.nl"],
@@ -166,7 +190,7 @@ import Testing
     @Test func decodesUnknownBlocks() throws {
         let json = #"[{"type":"header","title":"Hi"},{"type":"map","lat":1},{"type":"link","label":"x"}]"#
         let blocks = try JSONDecoder().decode([LiveBlock].self, from: Data(json.utf8))
-        #expect(blocks == [.header(title: "Hi", subtitle: nil), .unknown, .unknown])
+        #expect(blocks == [.header(title: "Hi", status: nil, subtitle: nil), .unknown, .unknown])
         let again = try JSONDecoder().decode([LiveBlock].self, from: JSONEncoder().encode(blocks))
         #expect(again == blocks)
     }

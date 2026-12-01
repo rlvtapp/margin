@@ -238,6 +238,7 @@ struct ReaderView: View {
                 InviteCard(model: model, thread: thread, invite: found.invite)
                     .padding(.top, 6)
             }
+            LiveCardsInMail(model: model, thread: thread)
             if let summary = model.summaries[thread.id] {
                 SummaryBlock(summary: summary, attribution: model.assistantAttribution) { model.dismissSummary(of: thread) }
                     .padding(.top, 6)

@@ -22,7 +22,7 @@ public enum LiveCardInput {
     public static func card(_ arguments: [String: MCPValue], sourceText: String, conversations: [String], senders: [String] = [],
                             accountID: UUID?, asOf: Date, now: Date = Date(), calendar: Calendar = .current) throws -> (card: LiveCard, dropped: [String]) {
         guard let key = clip(arguments["key"]?.string, 120), !key.isEmpty else { throw Problem("“key” is needed: what the card is about, like the shop and order number.") }
-        guard let title = clip(arguments["title"]?.string, 80), !title.isEmpty else { throw Problem("“title” is needed.") }
+        guard let title = clip(arguments["title"]?.string.map { withoutTrailingDay($0, calendar: calendar) }, 80), !title.isEmpty else { throw Problem("“title” is needed.") }
         guard let startText = arguments["start"]?.string, let start = date(startText) else { throw Problem("“start” must be an ISO 8601 date or date and time.") }
         let allDay = arguments["all_day"]?.bool ?? (startText.count <= 10)
         var end = arguments["end"]?.string.flatMap(date) ?? (allDay ? calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: start)) ?? start : start.addingTimeInterval(3600))
@@ -53,6 +53,7 @@ public enum LiveCardInput {
                             watchSenders: Array(watched), watchWords: Array(words), asOf: asOf, updated: now,
                             isFinished: arguments["finished"]?.bool ?? false)
         card.logoDomain = LiveCard.company(of: senders)
+        card.generalTitle = clip(arguments["general_title"]?.string.map { withoutTrailingDay($0, calendar: calendar) }, 80)
         return (card, dropped)
     }
 
@@ -82,6 +83,7 @@ public enum LiveCardInput {
         merged.watchWords = card.watchWords.isEmpty ? old.watchWords : card.watchWords
         merged.checkedUntil = old.checkedUntil
         merged.logoDomain = card.logoDomain ?? old.logoDomain
+        merged.generalTitle = card.generalTitle ?? old.generalTitle
         cards[index] = merged
         return (cards, merged, false)
     }
@@ -110,7 +112,7 @@ public enum LiveCardInput {
         switch f["type"]?.string {
         case "header":
             guard let title = s("title"), !title.isEmpty else { return nil }
-            return .header(title: title, subtitle: s("subtitle"))
+            return .header(title: title, status: s("status"), subtitle: s("subtitle"))
         case "progress":
             let steps = (f["steps"]?.arrayValue ?? []).compactMap { clip($0.string, 40) }.prefix(6)
             guard steps.count >= 2 else { return nil }
@@ -145,6 +147,42 @@ public enum LiveCardInput {
             guard case .object(let r) = value, let label = clip(r["label"]?.string, maxText), !label.isEmpty else { return nil }
             return LiveRow(label: label, value: clip(r["value"]?.string, 60), detail: clip(r["detail"]?.string, maxText))
         }
+    }
+
+    /// "Amazon delivery Wed" as "Amazon delivery": the card sits on its day already. Only a
+    /// weekday name at the very end goes (in English or the device's language), never the
+    /// whole title.
+    /// Weekday and month names, in English and this device's language.
+    static let dateNames = dateNames(for: [Locale(identifier: "en"), .current])
+
+    static func dateNames(for locales: [Locale]) -> Set<String> {
+        var names = Set<String>()
+        for locale in locales {
+            var c = Calendar(identifier: .gregorian)
+            c.locale = locale
+            for name in c.weekdaySymbols + c.shortWeekdaySymbols + c.monthSymbols + c.shortMonthSymbols {
+                names.insert(name.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+            }
+        }
+        return names
+    }
+
+    static func withoutTrailingDay(_ title: String, calendar: Calendar = .current) -> String {
+        let names = calendar.locale.map { dateNames(for: [$0]) }.map { $0.union(Self.dateNames) } ?? Self.dateNames
+        let trim = CharacterSet(charactersIn: ".,–-·/")
+        func isDatePart(_ word: String) -> Bool {
+            let w = word.lowercased().trimmingCharacters(in: trim)
+            if names.contains(w) || ["on", "op", "am", "le", "el", "the"].contains(w) { return true }
+            // "4", "4th", "04/12", "4–9": a day or a short date.
+            let digits = w.replacingOccurrences(of: "(st|nd|rd|th|e)$", with: "", options: .regularExpression)
+            return !digits.isEmpty && digits.allSatisfy { $0.isNumber || "/–-.".contains($0) } && digits.count <= 10
+        }
+        var words = title.split(separator: " ").map(String.init)
+        var removed: [String] = []
+        while words.count > 1, let last = words.last, isDatePart(last) { removed.append(words.removeLast()) }
+        // Only a weekday or month makes it a date: "KL 1234" or "Room 12" stay.
+        guard removed.contains(where: { names.contains($0.lowercased().trimmingCharacters(in: trim)) }) else { return title }
+        return words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ,–-·"))
     }
 
     /// In the mail as written, or as HTML writes it (`&amp;` between parameters).

@@ -10,8 +10,11 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     /// What the card is about, as the assistant names it ("albert heijn order 4821"): newer mail
     /// with the same key updates this card instead of making another, whatever thread it's in.
     public var key: String
-    /// A few words for the grid and the agenda.
+    /// A few words for the grid and the agenda: what's coming ("Photo albums & stickers").
     public var title: String
+    /// Who and what kind instead ("Amazon delivery"), for people who'd rather see that
+    /// (`LiveCardTitles.general`). Nil on cards made before it was asked for.
+    public var generalTitle: String?
     /// An SF Symbol from `LiveCard.symbols`, so mail can't choose what's drawn.
     public var symbol: String
     public var start: Date
@@ -56,6 +59,12 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
         normalized.count >= 5 && normalized.contains(where: \.isNumber)
     }
 
+    /// The title to show: what's coming, or who and what kind when that's the choice.
+    public func title(_ style: LiveCardTitles) -> String {
+        // Cards made before titles left the day out lose it here too.
+        LiveCardInput.withoutTrailingDay(style == .general ? (generalTitle ?? title) : title)
+    }
+
     /// The same thing, as two keys are compared: case, spaces and punctuation don't count.
     public static func normalized(_ key: String) -> String {
         key.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(String.init).joined()
@@ -91,10 +100,22 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// How cards are named on the calendar (Settings → AI → Calendar cards).
+public enum LiveCardTitles: String, CaseIterable, Sendable {
+    /// "Photo albums & stickers": the logo already says who.
+    case contents
+    /// "Amazon delivery".
+    case general
+
+    public static let key = "liveCardTitles"
+}
+
 /// One piece of a live card. Unknown kinds (from a newer version) are kept as `.unknown` and
 /// left out when drawn, so saved cards always load.
 public enum LiveBlock: Hashable, Sendable {
-    case header(title: String, subtitle: String?)
+    /// `title` is who ("Amazon", drawn bold), `status` what has happened ("has dispatched your
+    /// order", on the same line), `subtitle` a second line ("Order 402-2179800").
+    case header(title: String, status: String? = nil, subtitle: String?)
     /// Steps in order; `current` is the last one reached.
     case progress(steps: [String], current: Int)
     case row(LiveRow)
@@ -123,13 +144,13 @@ public struct LiveRow: Codable, Hashable, Sendable {
 }
 
 extension LiveBlock: Codable {
-    private enum Keys: String, CodingKey { case type, title, subtitle, steps, current, label, value, detail, rows, text, url }
+    private enum Keys: String, CodingKey { case type, title, status, subtitle, steps, current, label, value, detail, rows, text, url }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         let s = { (key: Keys) in try? c.decodeIfPresent(String.self, forKey: key) }
         switch s(.type) {
-        case "header": self = .header(title: s(.title) ?? "", subtitle: s(.subtitle))
+        case "header": self = .header(title: s(.title) ?? "", status: s(.status), subtitle: s(.subtitle))
         case "progress": self = .progress(steps: (try? c.decode([String].self, forKey: .steps)) ?? [], current: (try? c.decode(Int.self, forKey: .current)) ?? 0)
         case "row": self = .row(LiveRow(label: s(.label) ?? "", value: s(.value), detail: s(.detail)))
         case "facts": self = .facts((try? c.decode([LiveRow].self, forKey: .rows)) ?? [])
@@ -146,8 +167,9 @@ extension LiveBlock: Codable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         switch self {
-        case .header(let title, let subtitle):
-            try c.encode("header", forKey: .type); try c.encode(title, forKey: .title); try c.encodeIfPresent(subtitle, forKey: .subtitle)
+        case .header(let title, let status, let subtitle):
+            try c.encode("header", forKey: .type); try c.encode(title, forKey: .title)
+            try c.encodeIfPresent(status, forKey: .status); try c.encodeIfPresent(subtitle, forKey: .subtitle)
         case .progress(let steps, let current):
             try c.encode("progress", forKey: .type); try c.encode(steps, forKey: .steps); try c.encode(current, forKey: .current)
         case .row(let row):

@@ -580,3 +580,8 @@
 "Looked at your calendar cards" = "查看了你的日历卡片";
 "Put a card on your calendar" = "在你的日历上添加了一张卡片";
 "Took a card off your calendar" = "从你的日历中移除了一张卡片";
+"Card titles" = "卡片标题";
+"What's coming" = "送来的东西";
+"Shop and kind" = "商店和类型";
+"Calendar cards" = "日历卡片";
+"Deliveries, trips and appointments the assistant finds in your mail. “What's coming” names the things themselves, like Photo albums; “Shop and kind” says Amazon delivery." = "助理在你的邮件中找到的快递、行程和预约。“送来的东西”直接写物品，例如相册；“商店和类型”写成 Amazon 快递。";

@@ -580,3 +580,8 @@
 "Looked at your calendar cards" = "カレンダーカードを確認しました";
 "Put a card on your calendar" = "カレンダーにカードを追加しました";
 "Took a card off your calendar" = "カレンダーからカードを削除しました";
+"Card titles" = "カードのタイトル";
+"What's coming" = "届くもの";
+"Shop and kind" = "ショップと種類";
+"Calendar cards" = "カレンダーカード";
+"Deliveries, trips and appointments the assistant finds in your mail. “What's coming” names the things themselves, like Photo albums; “Shop and kind” says Amazon delivery." = "アシスタントがメールから見つけた配達、旅行、予約。「届くもの」は「フォトアルバム」のように品物そのものを、「ショップと種類」は「Amazonの配達」のように表示します。";

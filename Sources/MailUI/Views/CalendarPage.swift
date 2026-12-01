@@ -147,10 +147,6 @@ struct CalendarPage: View {
                 }
                 .disabled(!editor.canAdd)
                 .opacity(editor.canAdd ? 1 : 0.4)
-                if model.canAskAgent {
-                    GlassIconButton("shippingbox", help: "Find deliveries and bookings in your mail") { model.findLiveCards() }
-                        .disabled(model.agentTask != nil)
-                }
                 if isRefreshing {
                     ProgressView().controlSize(.small).frame(width: Look.gap(30), height: Look.gap(30))
                 } else {

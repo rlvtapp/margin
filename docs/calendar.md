@@ -308,13 +308,15 @@ Things in the mail that happen at a time but aren't meetings (a grocery delivery
 flight, a table booked) can sit on the calendar as live cards, made by the person's own assistant
 (Settings → AI) and kept up to date as newer mail about them comes in.
 
-- **On their own, from sorting:** when the assistant's sorting puts mail in **Orders** or
-  **Travel** (Home's starter groups), that decision picks it: conversations there from the last
+- **On their own, from sorting:** when the assistant's sorting puts mail in **Orders**,
+  **Travel** or **Meetings** (Home's starter groups; an appointment at the dentist or the garage
+  lands in Meetings), that decision picks it, except mail with a real invitation, which is an
+  event already: conversations there from the last
   two weeks that aren't yet a card's mail are handed to the assistant, three at a time, to put a
   card on when they're about something still to come. No extra model call picks them, other mail
   is never sent, and each conversation is looked at once until new mail arrives in it
   (`live-cards-seen.json`, `cardCandidates`).
-- **Making them by hand:** the shipping box in the Calendar's top bar, or **Find deliveries and bookings**
+- **Making them by hand:** **Find deliveries and bookings**
   in ⌘K, starts an assistant run that may only search and read mail and put cards on the calendar
   (like Sort my mail, it needs no switch in Settings). With "Allow changes" on, anything typed to
   the assistant ("put my Albert Heijn delivery on the calendar") and AI apps over MCP can use the
@@ -339,10 +341,20 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
 - **A card per arrival:** an order that comes in parts on different days is a card for each
   day, holding what arrives then. Putting one on takes off a card made earlier from the same mail
   that ran across several days with this one inside it (`LiveCardInput.superseded`).
+- **In the mail:** a conversation a card came from shows it under its subject, like an
+  invitation's card: "On your calendar", then a row per card (an order arriving in parts has
+  one per day) with its logo, title and day or days; a row opens the card (`LiveCardsInMail`).
+- **The header:** who in bold, what has happened after it on the same line ("**Amazon** has
+  dispatched your order"), and the order or booking number under it; never the date.
 - **Buttons:** a card's links aren't drawn in its flow but as buttons along its bottom, always
   in reach however long the card: the first (the assistant puts tracking or manage-booking
   first) filled, the rest quieter, then Show Email, which closes the card and opens its mail.
   A card without links has Show Email as its main button.
+- **Its title says what, not who:** two to four words for what's coming ("Photo albums &
+  stickers", "Dentist check-up"), or just "Delivery" when the items are too mixed to sum up, since the logo already shows the company; never the day, which
+  the card's place shows (a weekday left at the end is taken off, `withoutTrailingDay`). Each card
+  also keeps who and what kind ("Amazon delivery"); Settings → AI → Calendar cards → Card titles
+  shows that one instead, at once, without asking the assistant again (`LiveCardTitles`).
 - **The company's logo:** where the mail came from a company (bezorging@mail.ah.nl is ah.nl;
   free mail like gmail.com isn't one), its logo stands in for the symbol on the bar, in the
   agenda and at the top of the card. The domain is taken from the senders on the device, never
@@ -382,7 +394,7 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
 
 Tests: `LiveCardsTests` (blocks, links, merging, watching, times), `LiveCardToolsTests`
 (permissions, one card per key, links kept across updates, not in the agenda, the Find run's
-tools, candidates from Orders and Travel).
+tools, candidates from Orders, Travel and Meetings).
 
 ## AI apps (MCP)
 

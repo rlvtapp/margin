@@ -7,6 +7,7 @@ import SwiftUI
 struct LiveCardBar: View {
     let model: MailModel
     let card: LiveCard
+    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.contents
     let height: CGFloat
     @State private var showsCard = false
 
@@ -29,9 +30,9 @@ struct LiveCardBar: View {
             .onTapGesture { showsCard = true }
             .contextMenu { LiveCardMenu(model: model, card: card) }
             .popover(isPresented: $showsCard, arrowEdge: .trailing) { LiveCardDetail(model: model, card: card) }
-            .help(card.title)
+            .help(card.title(titles))
             .accessibilityElement()
-            .accessibilityLabel(Text(verbatim: "\(card.title), \(LiveCardDetail.when(card))"))
+            .accessibilityLabel(Text(verbatim: "\(card.title(titles)), \(LiveCardDetail.when(card))"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { showsCard = true }
     }
@@ -41,11 +42,12 @@ struct LiveCardBar: View {
 struct LiveCardChip: View {
     let model: MailModel
     let card: LiveCard
+    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.contents
     @State private var showsCard = false
 
     var body: some View {
         Button { showsCard = true } label: {
-            Label { Text(verbatim: card.title) } icon: {
+            Label { Text(verbatim: card.title(titles)) } icon: {
                 LiveCardMark(card: card, size: Look.size(14), tint: Ink.primary, plain: true)
             }
                 .font(.system(size: Look.size(11.5), weight: .semibold))
@@ -67,13 +69,14 @@ struct LiveCardChip: View {
 struct LiveCardRow: View {
     let model: MailModel
     let card: LiveCard
+    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.contents
     @State private var showsCard = false
 
     var body: some View {
         HStack(spacing: 12) {
             LiveCardMark(card: card, size: 18, tint: Palette.account(model.account(card.accountID)?.colorIndex ?? 0), plain: true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: card.title).font(.system(size: Look.size(13), weight: .medium)).foregroundStyle(Ink.primary)
+                Text(verbatim: card.title(titles)).font(.system(size: Look.size(13), weight: .medium)).foregroundStyle(Ink.primary)
                 Text(verbatim: LiveCardDetail.when(card)).font(TypeScale.caption).foregroundStyle(Ink.tertiary)
             }
             Spacer(minLength: 0)
@@ -244,11 +247,15 @@ struct LiveCardDetail: View {
     @ViewBuilder
     private func block(_ block: LiveBlock, index: Int, mark: LiveCard?) -> some View {
         switch block {
-        case .header(let title, let subtitle):
+        case .header(let title, let status, let subtitle):
             HStack(alignment: .center, spacing: 12) {
                 if let mark { LiveCardMark(card: mark, size: 34, tint: tint) }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: title).font(.system(size: Look.size(13.5), weight: .semibold)).foregroundStyle(Ink.primary)
+                    // "**Amazon** has dispatched your order": who in bold, what happened after it.
+                    (Text(verbatim: title).fontWeight(.semibold)
+                        + Text(verbatim: status.map { " " + $0 } ?? "").foregroundStyle(Ink.secondary))
+                        .font(.system(size: Look.size(13.5)))
+                        .foregroundStyle(Ink.primary)
                     if let subtitle { Text(verbatim: subtitle).font(TypeScale.label).foregroundStyle(Ink.secondary) }
                 }
                 .fixedSize(horizontal: false, vertical: true)

@@ -72,13 +72,14 @@ extension MailModel {
 
     // MARK: Keeping them up to date
 
-    /// Home's starter groups whose mail can become a card. The assistant's sorting already put
-    /// it there, so picking what to look at costs no extra model call.
-    static var cardGroupNames: Set<String> { [EmailGroup.starters[5].name, EmailGroup.starters[6].name] }
+    /// Home's starter groups whose mail can become a card: Orders, Travel, and Meetings (where an
+    /// appointment at the dentist or the garage is sorted). The assistant's sorting already put it
+    /// there, so picking what to look at costs no extra model call.
+    static var cardGroupNames: Set<String> { [EmailGroup.starters[5].name, EmailGroup.starters[6].name, EmailGroup.starters[7].name] }
 
     private var liveCardSeenFile: JSONFile<[String: Date]> { JSONFile(url: environment.folder.appending(path: "live-cards-seen.json")) }
 
-    /// Conversations in Orders or Travel already looked at for a new card, with their newest
+    /// Conversations in Orders, Travel or Meetings already looked at for a new card, with their newest
     /// message then: kept, so the same mail isn't sent again after a restart.
     var liveCardSeen: [String: Date] {
         get {
@@ -95,7 +96,7 @@ extension MailModel {
         }
     }
 
-    /// Recent inbox mail the sorting put in Orders or Travel that may need a new card: not
+    /// Recent inbox mail the sorting put in Orders, Travel or Meetings that may need a new card: not
     /// looked at since its last message, and not already the mail of a card.
     func cardCandidates(now: Date = Date()) -> [MailThread] {
         let names = Self.cardGroupNames
@@ -104,13 +105,15 @@ extension MailModel {
         return inboxThreads(nil).filter { thread in
             thread.date > now.addingTimeInterval(-14 * 86_400) && isVisible(thread)
                 && names.contains(group(of: thread)?.name ?? "") && !known.contains(thread.id)
+                // A real invitation is an event already, not a card.
+                && invite(in: thread) == nil
                 && thread.date > seen[thread.id] ?? .distantPast
         }
     }
 
     /// Every few minutes, with the invitation scan. Two kinds of work, both picked on the
     /// device so only that mail goes to the assistant: newer mail about a card (its sender or
-    /// order number) updates it; mail the sorting just put in Orders or Travel may become one.
+    /// order number) updates it; mail the sorting just put in Orders, Travel or Meetings may become one.
     /// Only while the assistant is on and a model that can take actions is set up, never with
     /// Apple's on-device model, and never alongside another run.
     func refreshLiveCards() async {
@@ -189,11 +192,12 @@ extension MailModel {
 
     static func newCardRequest(_ conversations: [String]) -> String {
         """
-        Mail just sorted into Orders or Travel: conversations \(conversations.joined(separator: ", ")). Read each with \
+        Mail just sorted into Orders, Travel or Meetings: conversations \(conversations.joined(separator: ", ")). Read each with \
         read_conversation. For each one about a delivery, trip, booking, appointment or pickup that is still to come or \
         under way, call put_card_on_calendar. Call list_calendar_cards first and reuse a card's key when it's the same \
         thing. Skip receipts for things already done or bought on the spot (a meal or takeaway, a shop purchase), \
-        adverts, and anything already over; do nothing for those.
+        adverts, anything already over, and meetings or calls with people (those are calendar events, not cards); \
+        do nothing for those.
         """
     }
 

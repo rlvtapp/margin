@@ -29,10 +29,11 @@ enum LiveCardTools {
                     links (only ones written in the mail). When the mail has a track-and-trace, manage-booking, check-in or ticket link, \
                     always add it, the most useful first, labelled with what it does in a few words ("Track parcel", "Manage booking"): \
                     links become the card's buttons. Keep it short and factual: only what the mail says, and say each thing once: \
-                    when the header says the order is cancelled or delivered, don't repeat it on every row or in a text block. \
+                    when the header says the order is delivered, don't repeat it on every row or in a text block. \
                     One card per arrival: when an order comes in parts on different days, make a card for each day (its key with the date, \
                     like "amazon order 402-2179800 fri 4 dec") holding only what arrives then, never one card spanning them. \
-                    Set finished when nothing more will happen (delivered, flown, cancelled).
+                    Set finished when it has happened (delivered, flown). Something cancelled has no card: don't put one, and take an \
+                    existing one off with remove_calendar_card (when only some items of an order are cancelled, leave them off the card).
                     """,
                     inputSchema: #"""
                     {"type":"object","properties":{

@@ -16,3 +16,11 @@ import Testing
         #expect(HTMLText.plain("<p>E = mc<sup>2</sup></p>") == "E = mc2")
     }
 }
+
+extension HTMLPriceTests {
+    /// Amazon.nl's own markup.
+    @Test func amazonsMarkup() {
+        let html = #"<span role="region" aria-label="{amount=59.06}" style="font-size:18px; font-weight:400; vertical-align:baseline"><sup style="font-size:10px; top:2px">€</sup>59<sup style="font-size:10px; top:2px">06</sup> </span>"#
+        #expect(HTMLText.plain(html) == "€59.06")
+    }
+}

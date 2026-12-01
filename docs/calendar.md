@@ -321,7 +321,8 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   same tools: `list_calendar_cards`, `put_card_on_calendar`, `remove_calendar_card`. The Find run
   also puts on what's already over from the last 30 days, marked finished, so past days show
   them (and it can be tried on mail that's already arrived); cards from sorting are only for
-  what's still to come.
+  what's still to come. It also makes the cards already there again from their mail, so cards
+  made under older instructions (or from text read wrongly then) come out as a new card would.
 - **Only things arranged ahead:** a card needs a date or time the mail gives for the thing
   itself (a delivery window, a departure, a booking), never when the mail was sent. Receipts
   for something bought and handed over on the spot (a meal or takeaway, a shop purchase) get no
@@ -367,8 +368,8 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   a new stage, a moved delivery window, changed items, delivered. Updates keep links from the
   card's earlier mail, and its older conversations may have been archived since. At most three
   cards a pass; not while another assistant run is going; not with Apple's on-device model (too
-  small for it). The calls show in Recent activity. A card marked finished (delivered, flown,
-  cancelled) is no longer watched. The Find run skips Apple's on-device model too.
+  small for it). The calls show in Recent activity. A card marked finished (delivered, flown) is no
+  longer watched. Something cancelled has no card: the update takes it off. The Find run skips Apple's on-device model too.
 - **Not meetings:** cards are kept apart from events (`live-cards.json`) and never reach
   `agenda()`, so they aren't busy time, don't remind, aren't the next meeting, and don't show in
   `get_events`.

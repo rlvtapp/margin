@@ -58,7 +58,9 @@ extension MailModel {
         Look through the last 30 days of mail for things that happen at a set time but aren't meetings: deliveries \
         and orders, flights and trains, hotel and restaurant bookings, appointments, pickups, tickets. Include ones \
         already over in those 30 days, at the time they happened, with finished set, so the calendar shows them too. \
-        Call list_calendar_cards first. Search with words like order, delivery, shipped, booking, reservation, flight, \
+        Call list_calendar_cards first. Cards already there may have been made before these instructions: read each \
+        one's conversations again and put it again with the same key, built as asked here (the progress bar, prices as \
+        the mail writes them), not copied from the old card; take off any for something cancelled. Search with words like order, delivery, shipped, booking, reservation, flight, \
         ticket (in the mail's languages too). Read each one and call put_card_on_calendar, with the same key as an \
         existing card when it's the same thing. An order arriving in parts is a card per arrival day; if an existing card \
         lumps several arrivals together, remove it with remove_calendar_card. Only things arranged ahead for a later time: skip receipts for \
@@ -129,7 +131,7 @@ extension MailModel {
             cards[index].checkedUntil = newest
             var fresh: [MailThread] = []
             for (thread, _) in matching where !fresh.contains(where: { $0.id == thread.id }) { fresh.append(thread) }
-            jobs.append((Self.updateRequest(card, conversations: fresh.prefix(3).map(\.id)), ["read_conversation", "put_card_on_calendar"]))
+            jobs.append((Self.updateRequest(card, conversations: fresh.prefix(3).map(\.id)), ["read_conversation", "put_card_on_calendar", "remove_calendar_card"]))
             if jobs.count == 3 { break }
         }
         if !jobs.isEmpty { saveLiveCards(cards) }
@@ -202,7 +204,8 @@ extension MailModel {
         This live card is on the person's calendar:
         \(current)
         Newer mail may be about it: conversations \(conversations.joined(separator: ", ")). Read them with read_conversation. \
-        If one is about the same thing and changes it (a new stage, a new time, items changed, delivered or cancelled), \
+        If it's cancelled now, call remove_calendar_card with its key. If one is about the same thing and changes it \
+        (a new stage, a new time, items changed, delivered), \
         call put_card_on_calendar once with the same key and the whole updated card, with those conversation ids, \
         keeping every block it has (its progress steps too, moving current on). \
         If none is about it, do nothing and say so.

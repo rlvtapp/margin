@@ -38,6 +38,21 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
         "bag", "cross.case", "wrench.and.screwdriver", "doc.text", "creditcard", "calendar", "star",
     ]
 
+    /// The same order, trip or booking: the same key, or a shared order or booking number
+    /// among the words it watches for. Models word keys differently from one mail to the next
+    /// ("amazon order 403-…" and "amazon.nl order 403-…"); the number doesn't change.
+    public func isSameThing(as other: LiveCard) -> Bool {
+        if Self.normalized(key) == Self.normalized(other.key) { return true }
+        let mine = Set(watchWords.map(Self.normalized).filter(Self.isReference))
+        return !mine.isDisjoint(with: other.watchWords.map(Self.normalized).filter(Self.isReference))
+    }
+
+    /// An order, booking or tracking number rather than a plain word: five or more letters and
+    /// digits, with at least one digit.
+    static func isReference(_ normalized: String) -> Bool {
+        normalized.count >= 5 && normalized.contains(where: \.isNumber)
+    }
+
     /// The same thing, as two keys are compared: case, spaces and punctuation don't count.
     public static func normalized(_ key: String) -> String {
         key.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(String.init).joined()

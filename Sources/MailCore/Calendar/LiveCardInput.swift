@@ -59,21 +59,34 @@ public enum LiveCardInput {
     /// open), unless the new one was made from older mail than it.
     public static func merge(_ card: LiveCard, into cards: [LiveCard]) -> (cards: [LiveCard], kept: LiveCard, isStale: Bool) {
         var cards = cards
-        let key = LiveCard.normalized(card.key)
-        guard let index = cards.firstIndex(where: { LiveCard.normalized($0.key) == key }) else {
+        guard let index = cards.firstIndex(where: { $0.isSameThing(as: card) }) else {
             cards.append(card)
             return (cards, card, false)
         }
         let old = cards[index]
         guard card.asOf >= old.asOf else { return (cards, old, true) }
+        // A double from the same mail under another key adds nothing new: the fuller one stays.
+        if card.asOf == old.asOf, LiveCard.normalized(card.key) != LiveCard.normalized(old.key), card.blocks.count < old.blocks.count {
+            var kept = old
+            kept.conversations = Array(Set(old.conversations + card.conversations)).sorted()
+            cards[index] = kept
+            return (cards, kept, false)
+        }
         var merged = card
         merged.id = old.id
+        // The key it was first put on with stays, so later mail finds it the same way.
+        merged.key = old.key
         merged.conversations = Array(Set(old.conversations + card.conversations)).sorted()
         merged.watchSenders = card.watchSenders.isEmpty ? old.watchSenders : card.watchSenders
         merged.watchWords = card.watchWords.isEmpty ? old.watchWords : card.watchWords
         merged.checkedUntil = old.checkedUntil
         cards[index] = merged
         return (cards, merged, false)
+    }
+
+    /// Cards saved before matching by order number, with doubles folded into one.
+    public static func collapsed(_ cards: [LiveCard]) -> [LiveCard] {
+        cards.sorted { $0.asOf < $1.asOf }.reduce(into: [LiveCard]()) { kept, card in kept = merge(card, into: kept).cards }
     }
 
     private static func block(_ f: [String: MCPValue], sourceText: String, dropped: inout [String]) -> LiveBlock? {

@@ -322,9 +322,15 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   also puts on what's already over from the last 30 days, marked finished, so past days show
   them (and it can be tried on mail that's already arrived); cards from sorting are only for
   what's still to come.
+- **Only things arranged ahead:** a card needs a date or time the mail gives for the thing
+  itself (a delivery window, a departure, a booking), never when the mail was sent. Receipts
+  for something bought and handed over on the spot (a meal or takeaway, a shop purchase) get no
+  card: there was nothing to wait for. The tool's description and the run's request say so.
 - **Generative, from a fixed toolbox:** the app never knows what a card is about. The assistant
   builds each one from generic blocks, drawn natively in Margin's type and colours: `header`
-  (main line and second line), `progress` (2–6 stages and the one reached), `row` (label,
+  (main line and second line), `progress` (2–6 stages and the one reached: a dot per stage on
+  a line, names taking turns above and below it from three stages on so each has two stages'
+  room, `LiveProgress`), `row` (label,
   value, smaller detail), `facts` (2–4 short values side by side), `list` (rows; the first three
   show, then "Show N more"), `total`, `text`, `divider` and `link`. Its symbol comes from a short
   list of SF Symbols. Blocks a later version adds load as unknown and aren't drawn, so saved
@@ -334,8 +340,11 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   most. A link is kept only when its address is written in the card's own mail (as text or
   in its HTML); others are dropped and the tool says so. No pictures come from mail.
 - **One card per thing:** each card has a key (shop and order number). A card with the same key
-  (ignoring case, spaces and punctuation) replaces it and keeps its id, so an open card updates
-  in place; one made from older mail than the card's newest is refused, so a late "ordered" mail
+  (ignoring case, spaces and punctuation), or sharing an order or booking number among its watch
+  words (five or more letters and digits, at least one digit), replaces it and keeps its id and
+  first key, so an open card updates in place even when the model words the key differently
+  ("amazon order 403-…" then "amazon.nl order 403-…"). Doubles saved before this are folded
+  into one when the cards load (`LiveCard.isSameThing`, `LiveCardInput.collapsed`); one made from older mail than the card's newest is refused, so a late "ordered" mail
   can't take a delivered card back a step.
 - **Keeping up:** each card names sender domains and words (the order number) to watch for;
   only domains its own mail came from are kept, so a card can't watch all of `gmail.com`. With

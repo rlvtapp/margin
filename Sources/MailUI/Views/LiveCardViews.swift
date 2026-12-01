@@ -164,27 +164,9 @@ struct LiveCardDetail: View {
             }
             .accessibilityElement(children: .combine)
         case .progress(let steps, let reached):
-            VStack(spacing: 10) {
-                GeometryReader { proxy in
-                    Capsule().fill(Fill.two)
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(Ink.primary).frame(width: proxy.size.width * CGFloat(reached + 1) / CGFloat(steps.count))
-                        }
-                }
-                .frame(height: 4)
-                HStack(spacing: 0) {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { step, label in
-                        Text(verbatim: label)
-                            .font(.system(size: Look.size(11.5), weight: step == reached ? .semibold : .regular))
-                            .foregroundStyle(step <= reached ? Ink.primary : Ink.tertiary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .frame(maxWidth: .infinity, alignment: step == 0 ? .leading : step == steps.count - 1 ? .trailing : .center)
-                    }
-                }
-            }
-            .accessibilityElement()
-            .accessibilityLabel(Text(verbatim: steps[reached]))
+            LiveProgress(steps: steps, reached: reached)
+                .accessibilityElement()
+                .accessibilityLabel(Text(verbatim: steps[reached]))
         case .row(let row):
             Self.row(row)
         case .facts(let rows):
@@ -280,5 +262,61 @@ struct LiveCardDetail: View {
         let day = card.start.formatted(.dateTime.weekday(.wide).day().month(.wide))
         if card.isAllDay { return day }
         return day + " · " + card.start.formatted(date: .omitted, time: .shortened) + " – " + card.end.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+/// Stages on a line, a dot each. From three stages on, the names take turns above and below
+/// the line, so each has the room of two stages and long ones ("Out for delivery") don't run
+/// into each other. The first lines up with the left edge, the last with the right.
+struct LiveProgress: View {
+    let steps: [String]
+    let reached: Int
+
+    var body: some View {
+        let count = steps.count
+        let alternate = count >= 3
+        let label = Look.size(15)
+        let dot: CGFloat = 7
+        let gap: CGFloat = 6
+        let lineY = (alternate ? label + gap : 0) + dot / 2
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let x = { (step: Int) in count > 1 ? width * CGFloat(step) / CGFloat(count - 1) : 0 }
+            // Alternating: neighbours on the same side are two stages apart.
+            let slot = min(width, (alternate ? 2 : 1) * width / CGFloat(max(count - 1, 1)) - 8)
+            ZStack(alignment: .topLeading) {
+                // The line runs between the dots, never under them: the colours are see-through,
+                // and overlapping would darken where they meet.
+                let dotX = { (step: Int) in min(max(x(step), dot / 2), width - dot / 2) }
+                ForEach(0..<max(count - 1, 0), id: \.self) { step in
+                    let from = dotX(step) + dot / 2 + (step == reached ? 4 : 2)
+                    let to = dotX(step + 1) - dot / 2 - (step + 1 == reached ? 4 : 2)
+                    Capsule().fill(step < reached ? Ink.primary : Fill.two)
+                        .frame(width: max(to - from, 0), height: 2)
+                        .position(x: (from + to) / 2, y: lineY)
+                }
+                ForEach(Array(steps.enumerated()), id: \.offset) { step, name in
+                    Circle()
+                        .fill(step <= reached ? Ink.primary : Fill.two)
+                        .frame(width: dot, height: dot)
+                        .overlay {
+                            if step == reached { Circle().stroke(Ink.primary.opacity(0.25), lineWidth: 2).frame(width: dot + 5, height: dot + 5) }
+                        }
+                        .position(x: dotX(step), y: lineY)
+                    let edge: Alignment = step == 0 ? .leading : step == count - 1 ? .trailing : .center
+                    let centre = step == 0 ? slot / 2 : step == count - 1 ? width - slot / 2
+                        : min(max(x(step), slot / 2), width - slot / 2)
+                    let above = alternate && step % 2 == 1
+                    Text(verbatim: name)
+                        .font(.system(size: Look.size(11.5), weight: step == reached ? .semibold : .regular))
+                        .foregroundStyle(step <= reached ? Ink.primary : Ink.tertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(width: max(slot, 0), height: label, alignment: edge)
+                        .position(x: centre, y: above ? label / 2 : lineY + dot / 2 + gap + label / 2)
+                }
+            }
+        }
+        .frame(height: (alternate ? label + gap : 0) + dot + gap + label)
     }
 }

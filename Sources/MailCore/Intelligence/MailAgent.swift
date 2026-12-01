@@ -212,16 +212,17 @@ extension AssistantProvider {
     /// depend on the server and the model, so Margin checks (or finds out on the first try).
     public var actionSupport: ActionSupport {
         switch self {
-        // Claude Code and Codex run with their tools off: they answer, they don't act.
-        case .off, .claudeCode, .codex: .no
-        case .onDevice, .claude, .chatGPT, .gemini, .grok: .yes
+        // Claude Code keeps its own tools off and names Margin's in its answer
+        // (`CommandLineAgent`). Codex only answers.
+        case .off, .codex: .no
+        case .onDevice, .claude, .claudeCode, .chatGPT, .gemini, .grok: .yes
         case .ollama, .lmStudio, .custom: .dependsOnModel
         }
     }
 
     /// The order Automatic picks a provider for actions in: hosted ones first, since actions
     /// over a whole inbox need a large context and many steps; Apple's on-device model last.
-    public static let actionOrder: [AssistantProvider] = [.claude, .chatGPT, .gemini, .grok, .custom, .lmStudio, .ollama, .onDevice]
+    public static let actionOrder: [AssistantProvider] = [.claude, .chatGPT, .gemini, .grok, .claudeCode, .custom, .lmStudio, .ollama, .onDevice]
 }
 
 extension AssistantSettings {
@@ -240,8 +241,15 @@ extension AssistantSettings {
     public func makeAgent(apiKey: String?) -> (any MailAgentModel)? {
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines)
         switch provider {
-        case .off, .claudeCode, .codex:
+        case .off, .codex:
             return nil
+        case .claudeCode:
+            #if os(macOS)
+            guard let executable = CommandLineTool.claude.locate() else { return nil }
+            return CommandLineAgent(executable: executable, model: model)
+            #else
+            return nil
+            #endif
         case .onDevice:
             return OnDeviceModel.makeAgent()
         case .claude:

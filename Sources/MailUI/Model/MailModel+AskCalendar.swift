@@ -114,12 +114,13 @@ extension MailModel {
     }
 
     /// The assistant that answers Ask, ready to look things up with tools; nil when it can't
-    /// call tools (Claude Code, Codex, a server without tools), and Ask plans instead. Only
-    /// when the answer is written by the assistant these settings make, so one assistant both
-    /// looks up and answers.
+    /// call tools (Codex, a server without tools), and Ask plans instead. Claude Code plans
+    /// too: it can call tools, but each step starts it afresh, and a quick plan answers sooner.
+    /// Only when the answer is written by the assistant these settings make, so one assistant
+    /// both looks up and answers.
     func askLookupAgent() -> (any MailAgentModel)? {
         let key = apiKey(for: assistantSettings)
-        guard let intelligence, canTakeActions(assistantSettings) != false,
+        guard let intelligence, !assistantSettings.provider.usesCommandLine, canTakeActions(assistantSettings) != false,
               intelligence.model.attribution == assistantSettings.makeModel(apiKey: key)?.attribution else { return nil }
         return assistantSettings.makeAgent(apiKey: key)
     }

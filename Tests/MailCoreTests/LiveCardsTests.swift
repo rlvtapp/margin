@@ -74,6 +74,28 @@ import Testing
         #expect(stale.cards[0].start == shipped.start)
     }
 
+    /// Models word keys differently from one mail to the next; the order number holds it together.
+    @Test func theSameOrderNumberIsTheSameCard() throws {
+        let first = try LiveCardInput.card(Self.arguments(key: "amazon order 403-9326804-1752363").merging(["watch_words": .array([.string("403-9326804-1752363")])]) { $1 },
+                                           sourceText: Self.mail, conversations: ["t1"], accountID: nil, asOf: Date(timeIntervalSince1970: 1_000)).card
+        let second = try LiveCardInput.card(Self.arguments(key: "amazon.nl order 403-9326804-1752363").merging(["watch_words": .array([.string("403 9326804 1752363"), .string("amazon")])]) { $1 },
+                                            sourceText: Self.mail, conversations: ["t1"], accountID: nil, asOf: Date(timeIntervalSince1970: 2_000)).card
+        let merged = LiveCardInput.merge(second, into: [first])
+        #expect(merged.cards.count == 1 && merged.kept.key == "amazon order 403-9326804-1752363")
+        #expect(LiveCardInput.collapsed([first, second]).count == 1)
+        // Doubles from the same mail: the fuller card stays, whichever came second.
+        var thin = first
+        thin.key = "amazon.nl order 403-9326804-1752363"
+        thin.blocks = Array(first.blocks.prefix(1))
+        #expect(LiveCardInput.collapsed([first, thin]).first?.blocks.count == first.blocks.count)
+        #expect(LiveCardInput.collapsed([thin, first]).first?.blocks.count == first.blocks.count)
+        // A plain shared word isn't enough.
+        var other = second
+        other.key = "bol order 77"
+        other.watchWords = ["amazon"]
+        #expect(LiveCardInput.merge(other, into: [first]).cards.count == 2)
+    }
+
     @Test func watchesItsSenderAndWords() throws {
         let card = try LiveCardInput.card(Self.arguments(), sourceText: Self.mail, conversations: ["t1"], senders: ["noreply@ah.nl"],
                                           accountID: nil, asOf: Date(timeIntervalSince1970: 1_000)).card

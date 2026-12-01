@@ -18,7 +18,8 @@ enum LiveCardTools {
             MCPTool(name: "put_card_on_calendar",
                     description: """
                     Puts a live card on Margin's calendar for something in the mail that happens at a time but isn't a meeting: \
-                    a delivery window, a flight or train, a table or room booked, an appointment, a pickup, an event ticket. \
+                    a delivery window, a flight or train, a table or room booked, an appointment, a pickup, an event ticket: \
+                    something arranged ahead for a later time, not a receipt for a meal or purchase handed over on the spot. \
                     A card with the same key replaces the old one (newer mail moves it on: packed, shipped, delivered). \
                     Build what it shows from blocks, in the mail's language: a header saying who and what has happened \
                     ("Albert Heijn packed your order" / "Delivery 18:00–20:00"), a progress block when it moves through stages, \
@@ -31,7 +32,7 @@ enum LiveCardTools {
                       "key":{"type":"string","description":"What it's about, stable across mails: sender plus order or booking number, like 'albert heijn order 4821'."},
                       "title":{"type":"string","description":"A few words for the calendar grid, like 'AH delivery' or 'KL1234 to Lisbon'."},
                       "symbol":{"type":"string","enum":["shippingbox","box.truck","airplane","tram","car","bed.double","fork.knife","ticket","bag","cross.case","wrench.and.screwdriver","doc.text","creditcard","calendar","star"]},
-                      "start":{"type":"string","description":"ISO 8601 with offset; a date alone (2026-12-01) for a whole day."},
+                      "start":{"type":"string","description":"ISO 8601 with offset; a date alone (2026-12-01) for a whole day. The date or time the mail gives for the thing itself (delivery window, departure, booking), never when the mail was sent. When the mail gives none, don't put a card on."},
                       "end":{"type":"string","description":"ISO 8601; the end of the window. Defaults to an hour after start."},
                       "all_day":{"type":"boolean"},
                       "conversation_ids":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":10,"description":"The conversations it comes from (from search_mail). Links must appear in them."},

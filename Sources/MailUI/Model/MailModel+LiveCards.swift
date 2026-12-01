@@ -11,7 +11,7 @@ extension MailModel {
     /// Every card, soonest first.
     public var liveCards: [LiveCard] {
         if let liveCardStore { return liveCardStore }
-        let loaded = environment.isPreview ? [] : (liveCardFile.load() ?? [])
+        let loaded = environment.isPreview ? [] : LiveCardInput.collapsed(liveCardFile.load() ?? []).sorted { $0.start < $1.start }
         liveCardStore = loaded
         return loaded
     }
@@ -60,7 +60,10 @@ extension MailModel {
         already over in those 30 days, at the time they happened, with finished set, so the calendar shows them too. \
         Call list_calendar_cards first. Search with words like order, delivery, shipped, booking, reservation, flight, \
         ticket (in the mail's languages too). Read each one and call put_card_on_calendar, with the same key as an \
-        existing card when it's the same thing. Skip newsletters and adverts.
+        existing card when it's the same thing. Only things arranged ahead for a later time: skip receipts for \
+        something bought and handed over there and then (a meal or takeaway, a shop purchase, a ride or parking \
+        already paid), since there was nothing to wait for, and mail that gives no date or time for the thing itself \
+        (when the mail was sent doesn't count). Skip newsletters and adverts.
         """
     }
 
@@ -167,7 +170,8 @@ extension MailModel {
         Mail just sorted into Orders or Travel: conversations \(conversations.joined(separator: ", ")). Read each with \
         read_conversation. For each one about a delivery, trip, booking, appointment or pickup that is still to come or \
         under way, call put_card_on_calendar. Call list_calendar_cards first and reuse a card's key when it's the same \
-        thing. Skip receipts for things already done, adverts, and anything already over; do nothing for those.
+        thing. Skip receipts for things already done or bought on the spot (a meal or takeaway, a shop purchase), \
+        adverts, and anything already over; do nothing for those.
         """
     }
 

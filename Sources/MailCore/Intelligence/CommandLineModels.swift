@@ -395,4 +395,121 @@ public struct CommandLineModel: MailLanguageModel {
         throw AssistantError.badResponse(String(problem.suffix(300)))
     }
 }
+/// Claude Code taking actions. Its own tools stay off (no shell, no files, no MCP servers):
+/// each step it's sent the conversation so far and Margin's tools as text, and answers with
+/// the calls it wants as JSON in a fixed shape (`--json-schema`). Margin runs them with the
+/// same handlers and permission switches as for every other provider. Each step starts the
+/// tool afresh, so a run takes a few seconds a step.
+public struct CommandLineAgent: AgentStepModel {
+    public let executable: String
+    /// "haiku", "sonnet", "opus"; empty for its default.
+    public let model: String
+
+    public init(executable: String, model: String) {
+        self.executable = executable
+        self.model = model
+    }
+
+    public var attribution: String { String(localized: "by Claude Code", comment: "Who wrote an assistant answer") }
+    /// The whole conversation is sent again each step, so results are kept shorter than for
+    /// the hosted providers.
+    public var resultBudget: Int { 20_000 }
+
+    public func next(instructions: String, entries: [AgentEntry], tools: [MCPTool]) async throws -> AgentTurn {
+        let arguments = Self.arguments(system: Self.system(instructions, tools: tools), model: model)
+        var lines: [String] = []
+        // Lines, not a blocking run: stopping the run ends the stream, which ends the tool.
+        for try await line in CommandLineRunner.lines(executable: executable, arguments: arguments, input: Self.transcript(entries),
+                                                      timeout: 300, directory: CommandLineModel.workFolder) {
+            lines.append(line)
+        }
+        try Task.checkCancellation()
+        return try Self.turn(from: lines.joined(separator: "\n"), step: entries.count)
+    }
+
+    /// What every answer must look like: words, and the calls to make (none when done).
+    static let answerSchema = #"{"type":"object","properties":{"say":{"type":"string"},"calls":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"arguments_json":{"type":"string"}},"required":["name","arguments_json"]}}},"required":["say","calls"]}"#
+
+    /// Print mode with no tools of its own, no MCP servers, nothing saved, and the answer in
+    /// the shape above.
+    static func arguments(system: String, model: String) -> [String] {
+        var arguments = ["-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--system-prompt", system,
+                         "--output-format", "json", "--json-schema", answerSchema]
+        if !model.isEmpty { arguments += ["--model", model] }
+        return arguments
+    }
+
+    static func system(_ instructions: String, tools: [MCPTool]) -> String {
+        let list = tools.map { tool -> String in
+            let schema = (try? JSONSerialization.data(withJSONObject: AgentLoop.schema(tool), options: [.sortedKeys]))
+                .map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+            return "- \(tool.name): \(tool.description)\n  Arguments (JSON Schema): \(schema)"
+        }.joined(separator: "\n")
+        return instructions + """
+
+
+        How you use tools here: Margin's tools below are not tools in this session, so don't look for them among \
+        yours. You use one by writing it in the "calls" field of your structured answer, with its name and its \
+        arguments as the text of a JSON object in "arguments_json" ("{}" when it takes none). Margin reads that \
+        field, runs each call, and starts you again with the results added to the conversation ("Result of …"). So \
+        every tool listed here is available: writing it in "calls" is how it's called. Put several calls in one \
+        answer when they don't depend on each other. When the work is done, answer with "calls" empty and your \
+        closing words in "say".
+
+        Margin's tools:
+        \(list)
+        """
+    }
+
+    /// The conversation so far as text: the request, then each answer and what its calls returned.
+    static func transcript(_ entries: [AgentEntry]) -> String {
+        entries.map { entry -> String in
+            switch entry {
+            case .request(let text):
+                return "Request:\n" + text
+            case .turn(let turn):
+                var parts = turn.text.isEmpty ? [] : ["You said: " + turn.text]
+                for call in turn.calls {
+                    let arguments = (try? JSONSerialization.data(withJSONObject: call.arguments.mapValues(\.any), options: [.sortedKeys]))
+                        .map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+                    parts.append("You wrote in calls: \(call.name) [\(call.id)] with \(arguments)")
+                }
+                return parts.joined(separator: "\n")
+            case .results(let results):
+                return results.map { result in
+                    (result.isError ? "Error from" : "Result of") + " \(result.name) [\(result.callID)]:\n" + result.text
+                }.joined(separator: "\n\n")
+            }
+        }.joined(separator: "\n\n")
+    }
+
+    /// The tool's JSON output read as a turn. An answer not in the shape asked for comes back
+    /// as a call the loop doesn't run, so the model is told and answers again rather than the
+    /// run ending on it.
+    static func turn(from output: String, step: Int) throws -> AgentTurn {
+        guard let object = (try? JSONSerialization.jsonObject(with: Data(output.utf8))) as? [String: Any] else {
+            throw AssistantError.badResponse(String(output.trimmingCharacters(in: .whitespacesAndNewlines).suffix(300)))
+        }
+        if object["is_error"] as? Bool == true {
+            throw AssistantError.badResponse(String((object["result"] as? String ?? String(localized: "It stopped without an answer.")).suffix(300)))
+        }
+        let answer = object["structured_output"] as? [String: Any]
+            ?? (object["result"] as? String).flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
+        guard let answer, let rawCalls = answer["calls"] as? [[String: Any]] else {
+            return AgentTurn(text: "", calls: [AgentToolCall(
+                id: "s\(step)-0", name: "", arguments: [:],
+                problem: #"Your answer wasn't a JSON object with "say" and "calls". Answer again in that shape."#
+            )])
+        }
+        let calls = rawCalls.enumerated().map { index, raw -> AgentToolCall in
+            let name = raw["name"] as? String ?? ""
+            let text = raw["arguments_json"] as? String ?? "{}"
+            let arguments = AgentLoop.arguments(fromJSON: text)
+            return AgentToolCall(id: "s\(step)-\(index + 1)", name: name, arguments: arguments ?? [:],
+                                 problem: arguments == nil ? "arguments_json wasn't the text of a JSON object. Make the call again." : nil)
+        }
+        return AgentTurn(text: answer["say"] as? String ?? "", calls: calls)
+    }
+}
+
 #endif

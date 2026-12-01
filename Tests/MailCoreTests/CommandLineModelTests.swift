@@ -130,11 +130,37 @@ import Testing
         #expect(CommandLineTool.claude.models().map(\.id) == ["haiku", "sonnet", "opus"])
     }
 
+    @Test func claudeCodeTakesActionsByNamingMarginsTools() async throws {
+        let answer = #"{"type":"result","is_error":false,"result":"","structured_output":{"say":"Archiving it.","calls":[{"name":"archive","arguments_json":"{\"id\":\"t1\"}"},{"name":"archive","arguments_json":"not json"}]}}"#
+        let fake = try fakeTool(answer: answer)
+        let agent = CommandLineAgent(executable: fake.tool.path, model: "haiku")
+        let tool = MCPTool(name: "archive", description: "Archives a conversation.",
+                           inputSchema: #"{"type":"object","properties":{"id":{"type":"string"}}}"#)
+        let turn = try await agent.next(instructions: "Be brief.", entries: [.request("Archive t1")], tools: [tool])
+        #expect(turn.text == "Archiving it.")
+        #expect(turn.calls.count == 2 && turn.calls[0].name == "archive" && turn.calls[0].arguments == ["id": .string("t1")])
+        #expect(turn.calls[0].problem == nil && turn.calls[1].problem != nil)   // a bad call goes back, not run
+
+        let log = try String(contentsOf: fake.log, encoding: .utf8)
+        // Its own tools and MCP servers stay off; Margin's are listed for it, the answer's shape fixed.
+        #expect(log.contains("ARG:--tools\nARG:\n") && log.contains("ARG:--strict-mcp-config"))
+        #expect(log.contains("ARG:--json-schema") && log.contains("ARG:--model\nARG:haiku"))
+        #expect(log.contains("- archive: Archives a conversation.") && log.contains("STDIN:Request:\nArchive t1"))
+
+        // An answer in another shape is sent back to answer again rather than ending the run.
+        let prose = try fakeTool(answer: #"{"type":"result","is_error":false,"result":"Done, I archived it."}"#)
+        let retry = try await CommandLineAgent(executable: prose.tool.path, model: "").next(instructions: "", entries: [.request("x")], tools: [tool])
+        #expect(retry.calls.count == 1 && retry.calls[0].problem != nil)
+
+        #expect(AssistantSettings(provider: .codex).makeAgent(apiKey: nil) == nil)
+    }
+
     @Test func theToolsAreLookedForWhereTheyInstallThemselves() {
         let claude = CommandLineTool.claude.candidates(home: "/Users/x")
         #expect(claude.contains("/Users/x/.local/bin/claude") && claude.contains("/opt/homebrew/bin/claude") && claude.contains("/Users/x/.claude/local/claude"))
         #expect(CommandLineTool.codex.candidates(home: "/Users/x").contains("/opt/homebrew/bin/codex"))
-        #expect(AssistantProvider.claudeCode.usesCommandLine && AssistantProvider.claudeCode.actionSupport == .no)
+        #expect(AssistantProvider.claudeCode.usesCommandLine && AssistantProvider.claudeCode.actionSupport == .yes)
+        #expect(AssistantProvider.codex.actionSupport == .no)
         #expect(AssistantSettings(provider: .claudeCode).model == "haiku")   // the fastest, for mail
         #expect(AssistantSettings(provider: .claude).model == "claude-haiku-5-5")
         #expect(CommandLineTool.codex.candidates(home: "/Users/x").first == "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")

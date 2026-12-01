@@ -335,6 +335,15 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   show, then "Show N more"), `total`, `text`, `divider` and `link`. Its symbol comes from a short
   list of SF Symbols. Blocks a later version adds load as unknown and aren't drawn, so saved
   cards always open (`LiveBlock`).
+- **Buttons:** a card's links aren't drawn in its flow but as buttons along its bottom, always
+  in reach however long the card: the first (the assistant puts tracking or manage-booking
+  first) filled, the rest quieter, then Show Email, which closes the card and opens its mail.
+  A card without links has Show Email as its main button.
+- **The company's logo:** where the mail came from a company (bezorging@mail.ah.nl is ah.nl;
+  free mail like gmail.com isn't one), its logo stands in for the symbol on the bar, in the
+  agenda and at the top of the card. The domain is taken from the senders on the device, never
+  from the assistant, and the logo is the icon that domain publishes, fetched once like a
+  mailbox's own logo (`DomainLogos`). Cards made before this get theirs from their mail.
 - **Mail is untrusted:** everything is checked and clipped in the app, whatever the tool's
   schema says (`LiveCardInput`): at most 30 blocks and 200 rows, short texts, two weeks at
   most. A link is kept only when its address is written in the card's own mail (as text or

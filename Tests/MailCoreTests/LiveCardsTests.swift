@@ -115,6 +115,21 @@ import Testing
         #expect(card.watchSenders == ["ah.nl"])
     }
 
+    /// The logo comes from who sent the mail, at the company's own domain, never free mail.
+    @Test func takesTheCompanyFromTheSenders() throws {
+        #expect(LiveCard.companyDomain(of: "bezorging@mail.ah.nl") == "ah.nl")
+        #expect(LiveCard.companyDomain(of: "orders@shop.co.uk") == "shop.co.uk")
+        #expect(LiveCard.companyDomain(of: "someone@gmail.com") == nil)
+        #expect(LiveCard.company(of: ["a@gmail.com", "x@news.bol.com", "y@ah.nl", "z@mail.ah.nl"]) == "ah.nl")
+        let made = try LiveCardInput.card(Self.arguments(), sourceText: Self.mail, conversations: ["t1"],
+                                          senders: ["noreply@mail.ah.nl"], accountID: nil, asOf: Date())
+        #expect(made.card.logoDomain == "ah.nl")
+        // An update from mail without a company keeps the one it had.
+        let later = try LiveCardInput.card(Self.arguments(), sourceText: Self.mail, conversations: ["t2"],
+                                           senders: ["friend@gmail.com"], accountID: nil, asOf: Date().addingTimeInterval(60))
+        #expect(LiveCardInput.merge(later.card, into: [made.card]).kept.logoDomain == "ah.nl")
+    }
+
     /// Once the assistant has looked at mail for a card, that mail isn't sent again.
     @Test func checkedMailIsntWatchedAgain() throws {
         var card = try LiveCardInput.card(Self.arguments(), sourceText: "", conversations: ["t1"], senders: ["noreply@ah.nl"],

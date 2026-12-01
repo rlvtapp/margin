@@ -111,6 +111,7 @@ extension MailModel {
     /// Only while the assistant is on and a model that can take actions is set up, never with
     /// Apple's on-device model, and never alongside another run.
     func refreshLiveCards() async {
+        fillInLogos()
         guard liveCardRefresh == nil, agentTask == nil, canAskAgent, let choice = actionChoices().first, !choice.model.isCompact else { return }
         let recent = Date().addingTimeInterval(-14 * 86_400)
         let threads = inboxThreads(nil).filter { $0.date > recent && isVisible($0) }
@@ -163,6 +164,24 @@ extension MailModel {
                 _ = try? await choice.model.run(instructions: instructions, request: job.request, tools: tools, maxSteps: 8, perform: perform)
             }
         }
+    }
+
+    /// Cards made before they had a company (or whose mail wasn't loaded then) get one from
+    /// their mail's senders, on the device: no model is asked.
+    func fillInLogos() {
+        let loaded = inboxThreads(nil) + folder + visibleThreads
+        var cards = liveCards
+        var changed = false
+        for index in cards.indices where cards[index].logoDomain == nil {
+            let senders = loaded.filter { cards[index].conversations.contains($0.id) }.flatMap { thread in
+                let mine = myAddresses(for: thread)
+                return thread.messages.map(\.from.address).filter { !mine.contains($0.lowercased()) }
+            }
+            guard let domain = LiveCard.company(of: senders) else { continue }
+            cards[index].logoDomain = domain
+            changed = true
+        }
+        if changed { saveLiveCards(cards) }
     }
 
     static func newCardRequest(_ conversations: [String]) -> String {

@@ -22,12 +22,7 @@ struct LiveCardBar: View {
                     .clipShape(RoundedRectangle(cornerRadius: Self.width / 2, style: .continuous))
             }
             .overlay(alignment: .top) {
-                Image(systemName: card.symbol)
-                    .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(tint)
-                    .frame(width: Self.width - 3, height: Self.width - 3)
-                    .background(Paper.panel, in: Circle())
-                    .padding(.top, 1.5)
+                LiveCardMark(card: card, size: Self.width - 3, tint: tint, round: true).padding(.top, 1.5)
             }
             .frame(width: Self.width, height: max(height, Self.width + 4))
             .contentShape(Rectangle())
@@ -50,7 +45,9 @@ struct LiveCardChip: View {
 
     var body: some View {
         Button { showsCard = true } label: {
-            Label { Text(verbatim: card.title) } icon: { Image(systemName: card.symbol) }
+            Label { Text(verbatim: card.title) } icon: {
+                LiveCardMark(card: card, size: Look.size(14), tint: Ink.primary, plain: true)
+            }
                 .font(.system(size: Look.size(11.5), weight: .semibold))
                 .foregroundStyle(Ink.primary)
                 .lineLimit(1)
@@ -74,10 +71,7 @@ struct LiveCardRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: card.symbol)
-                .font(.system(size: Look.size(12), weight: .semibold))
-                .foregroundStyle(Palette.account(model.account(card.accountID)?.colorIndex ?? 0))
-                .frame(width: 18)
+            LiveCardMark(card: card, size: 18, tint: Palette.account(model.account(card.accountID)?.colorIndex ?? 0), plain: true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: card.title).font(.system(size: Look.size(13), weight: .medium)).foregroundStyle(Ink.primary)
                 Text(verbatim: LiveCardDetail.when(card)).font(TypeScale.caption).foregroundStyle(Ink.tertiary)
@@ -90,6 +84,43 @@ struct LiveCardRow: View {
         .onTapGesture { showsCard = true }
         .contextMenu { LiveCardMenu(model: model, card: card) }
         .popover(isPresented: $showsCard, arrowEdge: .trailing) { LiveCardDetail(model: model, card: card) }
+    }
+}
+
+/// What a card is from: the company's logo when its site has one (the same lookup a mailbox's
+/// avatar uses, asked of that domain only and kept on the device), otherwise the card's symbol.
+/// `plain` draws the symbol bare, for rows and chips; otherwise it sits on a soft tile.
+struct LiveCardMark: View {
+    let card: LiveCard
+    let size: CGFloat
+    let tint: Color
+    var round = false
+    var plain = false
+
+    var body: some View {
+        let shape = round ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        Group {
+            if let domain = card.logoDomain, let logo = AccountLogos.shared.image(for: domain) {
+                logo.resizable().scaledToFill()
+                    .frame(width: size, height: size)
+                    .background(Paper.logo)
+                    .clipShape(shape)
+                    .overlay(shape.stroke(Line.hairline, lineWidth: 1))
+            } else if plain {
+                Image(systemName: card.symbol)
+                    .font(.system(size: size * 0.68, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: size, height: size)
+            } else {
+                Image(systemName: card.symbol)
+                    .font(.system(size: size * (round ? 0.62 : 0.4), weight: .bold))
+                    .foregroundStyle(tint)
+                    .frame(width: size, height: size)
+                    .background(round ? Paper.panel : tint.opacity(0.14), in: shape)
+            }
+        }
+        .accessibilityHidden(true)
+        .task(id: card.logoDomain) { if let domain = card.logoDomain { await AccountLogos.shared.load(domain) } }
     }
 }
 
@@ -121,21 +152,81 @@ struct LiveCardDetail: View {
     private var current: LiveCard { model.liveCards.first { $0.id == card.id } ?? card }
     private var tint: Color { Palette.account(model.account(current.accountID)?.colorIndex ?? 0) }
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }.frame(height: Self.maxHeight)
+        VStack(spacing: 0) {
+            ViewThatFits(in: .vertical) {
+                content
+                ScrollView { content }.frame(height: Self.maxHeight)
+            }
+            actions
         }
         .frame(width: Self.width)
         .contextMenu { LiveCardMenu(model: model, card: current) }
     }
 
+    /// The card's links and its mail, as buttons along the bottom: always in reach, however
+    /// long the card. The first link is the one the assistant thought most useful.
+    @ViewBuilder
+    private var actions: some View {
+        let card = current
+        let links = card.blocks.compactMap { block -> (label: String, url: URL)? in
+            if case .link(let label, let url) = block { (label, url) } else { nil }
+        }
+        if !links.isEmpty || !card.conversations.isEmpty {
+            VStack(spacing: 8) {
+                ForEach(Array(links.enumerated()), id: \.offset) { index, link in
+                    Link(destination: link.url) {
+                        Self.button(link.label, symbol: "arrow.up.right", primary: index == 0)
+                    }
+                    .buttonStyle(.plain)
+                    .help(link.url.absoluteString)
+                }
+                if !card.conversations.isEmpty {
+                    Button {
+                        dismiss()
+                        model.openLiveCardMail(card)
+                    } label: {
+                        Self.button(String(localized: "Show Email", table: "Calendar"), symbol: "envelope", primary: links.isEmpty)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 14)
+            .padding(.bottom, 18)
+            .overlay(alignment: .top) { Rectangle().fill(Line.hairline).frame(height: 1) }
+        }
+    }
+
+    private static func button(_ title: String, symbol: String, primary: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: Look.size(11), weight: .semibold))
+                .accessibilityHidden(true)
+            Text(verbatim: title).lineLimit(1)
+        }
+        .font(.system(size: Look.size(13), weight: .medium))
+        .foregroundStyle(primary ? Ink.inverse : Ink.primary)
+        .frame(maxWidth: .infinity)
+        .frame(height: Look.gap(34))
+        .background(primary ? Ink.primary : Fill.one, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+        .contentShape(Rectangle())
+    }
+
     private var content: some View {
         let card = current
-        let blocks = card.blocks.enumerated().filter { if case .unknown = $0.element { false } else { true } }
+        // Links are the buttons at the bottom, not part of the card's flow.
+        let blocks = card.blocks.enumerated().filter {
+            switch $0.element {
+            case .unknown, .link: false
+            default: true
+            }
+        }.reversed().drop { if case .divider = $0.element { true } else { false } }.reversed()
         return VStack(alignment: .leading, spacing: 20) {
             ForEach(blocks, id: \.offset) { index, block in
-                self.block(block, index: index, symbol: index == blocks.first?.offset ? card.symbol : nil)
+                self.block(block, index: index, mark: index == blocks.first?.offset ? card : nil)
             }
         }
         .padding(.horizontal, 22)
@@ -144,18 +235,11 @@ struct LiveCardDetail: View {
     }
 
     @ViewBuilder
-    private func block(_ block: LiveBlock, index: Int, symbol: String?) -> some View {
+    private func block(_ block: LiveBlock, index: Int, mark: LiveCard?) -> some View {
         switch block {
         case .header(let title, let subtitle):
             HStack(alignment: .center, spacing: 12) {
-                if let symbol {
-                    Image(systemName: symbol)
-                        .font(.system(size: Look.size(13), weight: .semibold))
-                        .foregroundStyle(tint)
-                        .frame(width: 34, height: 34)
-                        .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .accessibilityHidden(true)
-                }
+                if let mark { LiveCardMark(card: mark, size: 34, tint: tint) }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: title).font(.system(size: Look.size(13.5), weight: .semibold)).foregroundStyle(Ink.primary)
                     if let subtitle { Text(verbatim: subtitle).font(TypeScale.label).foregroundStyle(Ink.secondary) }
@@ -218,25 +302,8 @@ struct LiveCardDetail: View {
             Text(verbatim: text).font(TypeScale.label).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
         case .divider:
             Rectangle().fill(Line.hairline).frame(height: 1)
-        case .link(let label, let url):
-            Link(destination: url) {
-                HStack(spacing: 6) {
-                    Text(verbatim: label).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: Look.size(9.5), weight: .bold))
-                        .foregroundStyle(Ink.tertiary)
-                }
-                .font(.system(size: Look.size(12.5), weight: .medium))
-                .foregroundStyle(Ink.primary)
-                .padding(.horizontal, 12)
-                .frame(height: Look.gap(34))
-                .background(Fill.one, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(url.absoluteString)
-        case .unknown:
+        case .link, .unknown:
+            // Links are the buttons at the bottom.
             EmptyView()
         }
     }

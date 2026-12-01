@@ -24,7 +24,9 @@ enum LiveCardTools {
                     Build what it shows from blocks, in the mail's language: a header saying who and what has happened \
                     ("Albert Heijn packed your order" / "Delivery 18:00–20:00"), a progress block when it moves through stages, \
                     facts for a few short values side by side (gate, seat, boarding time), rows or a list for the details (each item with its price and quantity, so the person sees what's coming), a total, and \
-                    links (only ones written in the mail: tracking, manage booking). Keep it short and factual: only what the mail says. \
+                    links (only ones written in the mail). When the mail has a track-and-trace, manage-booking, check-in or ticket link, \
+                    always add it, the most useful first, labelled with what it does in a few words ("Track parcel", "Manage booking"): \
+                    links become the card's buttons. Keep it short and factual: only what the mail says. \
                     Set finished when nothing more will happen (delivered, flown, cancelled).
                     """,
                     inputSchema: #"""
@@ -96,7 +98,11 @@ extension MailModel {
             let newest = threads.flatMap(\.messages).map(\.date).max() ?? Date()
             do {
                 let made = try LiveCardInput.card(arguments, sourceText: source, conversations: threads.map(\.id),
-                                                  senders: threads.flatMap(\.messages).map(\.from.address),
+                                                  senders: threads.flatMap { thread in
+                                                      // Not the person's own replies: the shop's mail names the company.
+                                                      let mine = myAddresses(for: thread)
+                                                      return thread.messages.map(\.from.address).filter { !mine.contains($0.lowercased()) }
+                                                  },
                                                   accountID: threads.first?.accountID ?? existing?.accountID, asOf: newest)
                 let result = LiveCardInput.merge(made.card, into: liveCards)
                 if result.isStale { return "A card with that key already shows newer mail (\(result.kept.asOf.formatted())); nothing changed." }

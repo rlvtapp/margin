@@ -38,7 +38,7 @@ public enum LiveCardInput {
         guard !blocks.isEmpty else { throw Problem("“blocks” needs at least one block to show.") }
 
         let symbol = arguments["symbol"]?.string.flatMap { LiveCard.symbols.contains($0) ? $0 : nil } ?? "calendar"
-        let senders = (arguments["watch_senders"]?.arrayValue ?? []).compactMap(\.string)
+        let watched = (arguments["watch_senders"]?.arrayValue ?? []).compactMap(\.string)
             .map { $0.lowercased().split(separator: "@").last.map(String.init) ?? "" }
             .filter { domain in
                 domain.contains(".") && senders.contains { sender in
@@ -48,10 +48,11 @@ public enum LiveCardInput {
             }.prefix(5)
         let words = (arguments["watch_words"]?.arrayValue ?? []).compactMap(\.string)
             .map { $0.lowercased().trimmingCharacters(in: .whitespaces) }.filter { $0.count >= 4 }.prefix(5)
-        let card = LiveCard(id: UUID().uuidString, key: key, title: title, symbol: symbol, start: start, end: end, isAllDay: allDay,
+        var card = LiveCard(id: UUID().uuidString, key: key, title: title, symbol: symbol, start: start, end: end, isAllDay: allDay,
                             blocks: blocks, conversations: conversations, accountID: accountID,
-                            watchSenders: Array(senders), watchWords: Array(words), asOf: asOf, updated: now,
+                            watchSenders: Array(watched), watchWords: Array(words), asOf: asOf, updated: now,
                             isFinished: arguments["finished"]?.bool ?? false)
+        card.logoDomain = LiveCard.company(of: senders)
         return (card, dropped)
     }
 
@@ -80,6 +81,7 @@ public enum LiveCardInput {
         merged.watchSenders = card.watchSenders.isEmpty ? old.watchSenders : card.watchSenders
         merged.watchWords = card.watchWords.isEmpty ? old.watchWords : card.watchWords
         merged.checkedUntil = old.checkedUntil
+        merged.logoDomain = card.logoDomain ?? old.logoDomain
         cards[index] = merged
         return (cards, merged, false)
     }

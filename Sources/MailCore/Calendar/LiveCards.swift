@@ -32,6 +32,9 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     /// Mail up to this date has been looked at for it already (by the assistant, which found
     /// nothing to change), so it isn't sent again, even after a restart.
     public var checkedUntil: Date?
+    /// The company the mail came from ("ah.nl"), taken from the senders' addresses on the
+    /// device, not from the assistant: its logo stands in for `symbol` when it has one.
+    public var logoDomain: String?
 
     public static let symbols: Set<String> = [
         "shippingbox", "box.truck", "airplane", "tram", "car", "bed.double", "fork.knife", "ticket",
@@ -56,6 +59,25 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     /// The same thing, as two keys are compared: case, spaces and punctuation don't count.
     public static func normalized(_ key: String) -> String {
         key.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(String.init).joined()
+    }
+
+    /// The company's own domain for an address: "bezorging@mail.ah.nl" is ah.nl, "x@shop.co.uk"
+    /// is shop.co.uk. Nil for free mail (gmail.com) and anything without a company of its own.
+    public static func companyDomain(of address: String) -> String? {
+        guard let host = address.split(separator: "@").last.map({ $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "> ")) }) else { return nil }
+        let labels = host.split(separator: ".").map(String.init)
+        guard labels.count >= 2 else { return nil }
+        // "co.uk", "com.au": a country's own second level keeps one more label.
+        let keep = labels.count >= 3 && labels.last!.count == 2 && ["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"].contains(labels[labels.count - 2]) ? 3 : 2
+        let domain = labels.suffix(keep).joined(separator: ".")
+        return DomainLogos.isCompanyDomain(domain) ? domain : nil
+    }
+
+    /// The company most of these addresses belong to, the first one on a tie.
+    public static func company(of senders: [String]) -> String? {
+        let companies = senders.compactMap(companyDomain(of:))
+        let counts = Dictionary(companies.map { ($0, 1) }, uniquingKeysWith: +)
+        return companies.max { counts[$0, default: 0] < counts[$1, default: 0] }
     }
 
     /// Whether a new message may be about this card: from a watched sender's domain, or with

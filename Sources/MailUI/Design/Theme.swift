@@ -53,6 +53,8 @@ public enum Paper {
     public static var popover: Color { surface(0xFFFFFF, 0x1B1B1D, white: 0xFFFFFF, developer: 0x161B22, deep: 0x111112) }
     /// The reply box.
     public static var sheet: Color { surface(0xFFFFFF, 0x18181A, white: 0xFFFFFF, developer: 0x161B22, deep: 0x0C0C0D) }
+    /// Behind a company's logo, in light and dark alike: logos are drawn for white.
+    public static let logo = Color.white
     /// Fields sit into the page.
     public static let field = Color.adaptive(0x737373, 0xFFFFFF, alpha: 0.05, darkAlpha: 0.05)
 

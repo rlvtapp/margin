@@ -195,7 +195,8 @@ struct AccountAvatar: View {
     }
 }
 
-/// Company logos for mailboxes on their own domain, read from disk or looked up once.
+/// Company logos, for mailboxes on their own domain and for live cards' senders, read from
+/// disk or looked up once.
 @MainActor @Observable final class AccountLogos {
     static let shared = AccountLogos()
 

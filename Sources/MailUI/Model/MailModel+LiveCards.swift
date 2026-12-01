@@ -55,11 +55,12 @@ extension MailModel {
 
     static func liveCardRequest(now: Date = Date()) -> String {
         """
-        Look through the last 30 days of mail for things that happen at a set time but aren't meetings and are still \
-        to come or under way: deliveries and orders, flights and trains, hotel and restaurant bookings, appointments, \
-        pickups, tickets. Call list_calendar_cards first. Search with words like order, delivery, shipped, booking, \
-        reservation, flight, ticket (in the mail's languages too). Read each one and call put_card_on_calendar, with \
-        the same key as an existing card when it's the same thing. Skip newsletters, adverts and anything already over.
+        Look through the last 30 days of mail for things that happen at a set time but aren't meetings: deliveries \
+        and orders, flights and trains, hotel and restaurant bookings, appointments, pickups, tickets. Include ones \
+        already over in those 30 days, at the time they happened, with finished set, so the calendar shows them too. \
+        Call list_calendar_cards first. Search with words like order, delivery, shipped, booking, reservation, flight, \
+        ticket (in the mail's languages too). Read each one and call put_card_on_calendar, with the same key as an \
+        existing card when it's the same thing. Skip newsletters and adverts.
         """
     }
 

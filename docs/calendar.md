@@ -318,7 +318,10 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   in ⌘K, starts an assistant run that may only search and read mail and put cards on the calendar
   (like Sort my mail, it needs no switch in Settings). With "Allow changes" on, anything typed to
   the assistant ("put my Albert Heijn delivery on the calendar") and AI apps over MCP can use the
-  same tools: `list_calendar_cards`, `put_card_on_calendar`, `remove_calendar_card`.
+  same tools: `list_calendar_cards`, `put_card_on_calendar`, `remove_calendar_card`. The Find run
+  also puts on what's already over from the last 30 days, marked finished, so past days show
+  them (and it can be tried on mail that's already arrived); cards from sorting are only for
+  what's still to come.
 - **Generative, from a fixed toolbox:** the app never knows what a card is about. The assistant
   builds each one from generic blocks, drawn natively in Margin's type and colours: `header`
   (main line and second line), `progress` (2–6 stages and the one reached), `row` (label,

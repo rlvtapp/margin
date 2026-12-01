@@ -151,3 +151,9 @@
 "now" = "現在";
 "to" = "至";
 "“%@” repeats. Change only this one, or every one?" = "「%@」會重複。僅更改這一個，還是全部更改？";
+"Find deliveries and bookings" = "尋找配送與預訂";
+"Show Email" = "顯示郵件";
+"Remove from Calendar" = "從行事曆移除";
+"Updated %@" = "%@更新";
+"Show fewer" = "顯示較少";
+"Show %lld more" = "再顯示 %lld 項";

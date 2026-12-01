@@ -1,0 +1,133 @@
+import Foundation
+import Testing
+@testable import MailCore
+
+@Suite struct LiveCardsTests {
+    static let mail = """
+    Albert Heijn packed your order 4821. Delivery 18:00–20:00.
+    Track it: <a href="https://www.ah.nl/bezorging/volg?order=4821&amp;t=abc">Track</a>
+    """
+
+    static func arguments(key: String = "Albert Heijn order 4821", start: String = "2026-11-30T18:00:00+01:00",
+                          current: Int = 1, url: String = "https://www.ah.nl/bezorging/volg?order=4821&t=abc") -> [String: MCPValue] {
+        MCPValue([
+            "key": key, "title": "AH delivery", "symbol": "shippingbox", "start": start, "end": "2026-11-30T20:00:00+01:00",
+            "watch_senders": ["noreply@AH.nl"], "watch_words": ["4821", "ah"],
+            "blocks": [
+                ["type": "header", "title": "Albert Heijn packed your order", "subtitle": "Delivery 18:00–20:00"],
+                ["type": "progress", "steps": ["Ordered", "Packed", "Shipped", "Delivered"], "current": current],
+                ["type": "list", "rows": [["label": "AH Broccoli", "value": "€2.69"], ["label": "Spa citroen", "value": "€2.18", "detail": "Qty: 2"]]],
+                ["type": "facts", "rows": [["label": "Window", "value": "18–20"], ["label": "No value"]]],
+                ["type": "total", "label": "Total", "value": "€123.95"],
+                ["type": "link", "label": "Track", "url": url],
+                ["type": "hologram", "title": "from the future"],
+            ] as [Any],
+        ] as [String: Any]).objectValue
+    }
+
+    @Test func buildsACardFromBlocks() throws {
+        let made = try LiveCardInput.card(Self.arguments(), sourceText: Self.mail, conversations: ["t1"], senders: ["bezorging@mail.ah.nl"],
+                                          accountID: nil, asOf: Date())
+        let card = made.card
+        #expect(made.dropped.isEmpty)
+        #expect(!card.isAllDay)
+        #expect(card.end.timeIntervalSince(card.start) == 7200)
+        #expect(card.watchSenders == ["ah.nl"])
+        // Words too short to mean anything aren't watched.
+        #expect(card.watchWords == ["4821"])
+        #expect(card.blocks.count == 6)
+        guard case .facts(let facts) = card.blocks[3] else { Issue.record("facts"); return }
+        #expect(facts.count == 1)
+        guard case .link(_, let url) = card.blocks[5] else { Issue.record("link"); return }
+        #expect(url.host() == "www.ah.nl")
+    }
+
+    /// A link the mail doesn't contain never reaches the card.
+    @Test func dropsLinksNotInTheMail() throws {
+        let made = try LiveCardInput.card(Self.arguments(url: "https://evil.example/login"), sourceText: Self.mail,
+                                          conversations: ["t1"], accountID: nil, asOf: Date())
+        #expect(made.dropped == ["https://evil.example/login"])
+        #expect(!made.card.blocks.contains { if case .link = $0 { true } else { false } })
+    }
+
+    @Test func aDateAloneIsAllDay() throws {
+        let made = try LiveCardInput.card(Self.arguments(start: "2026-12-02").merging(["end": .null]) { $1 },
+                                          sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date())
+        #expect(made.card.isAllDay)
+    }
+
+    /// Newer mail moves the card on and keeps its id; older mail can't take it back.
+    @Test func mergesByKeyAndKeepsTheNewest() throws {
+        let early = Date(timeIntervalSince1970: 1_000)
+        let late = Date(timeIntervalSince1970: 2_000)
+        let packed = try LiveCardInput.card(Self.arguments(), sourceText: Self.mail, conversations: ["t1"], accountID: nil, asOf: early).card
+        let shipped = try LiveCardInput.card(Self.arguments(key: "albert-heijn ORDER 4821", start: "2026-11-30T19:00:00+01:00", current: 2),
+                                             sourceText: Self.mail, conversations: ["t2"], accountID: nil, asOf: late).card
+        let first = LiveCardInput.merge(packed, into: [])
+        let second = LiveCardInput.merge(shipped, into: first.cards)
+        #expect(second.cards.count == 1)
+        #expect(second.kept.id == packed.id)
+        #expect(second.kept.conversations == ["t1", "t2"])
+        #expect(second.kept.start == shipped.start)
+        let stale = LiveCardInput.merge(packed, into: second.cards)
+        #expect(stale.isStale)
+        #expect(stale.cards[0].start == shipped.start)
+    }
+
+    @Test func watchesItsSenderAndWords() throws {
+        let card = try LiveCardInput.card(Self.arguments(), sourceText: Self.mail, conversations: ["t1"], senders: ["noreply@ah.nl"],
+                                          accountID: nil, asOf: Date(timeIntervalSince1970: 1_000)).card
+        let later = Date(timeIntervalSince1970: 2_000)
+        #expect(card.watches(from: "bezorging@mail.ah.nl", subject: "On its way", snippet: "", date: later))
+        #expect(card.watches(from: "shop@example.com", subject: "Order 4821 delivered", snippet: "", date: later))
+        #expect(!card.watches(from: "shop@example.com", subject: "Your newsletter", snippet: "", date: later))
+        #expect(!card.watches(from: "bezorging@ah.nl", subject: "Old", snippet: "", date: Date(timeIntervalSince1970: 500)))
+    }
+
+    /// Only domains the mail came from can be watched: not a whole mail provider.
+    @Test func watchesOnlyTheSendersOwnDomain() throws {
+        var arguments = Self.arguments()
+        arguments["watch_senders"] = .array([.string("gmail.com"), .string("ah.nl")])
+        let card = try LiveCardInput.card(arguments, sourceText: "", conversations: ["t1"], senders: ["Shop <noreply@ah.nl>".split(separator: "<").last.map { String($0.dropLast()) } ?? ""],
+                                          accountID: nil, asOf: Date()).card
+        #expect(card.watchSenders == ["ah.nl"])
+    }
+
+    /// Once the assistant has looked at mail for a card, that mail isn't sent again.
+    @Test func checkedMailIsntWatchedAgain() throws {
+        var card = try LiveCardInput.card(Self.arguments(), sourceText: "", conversations: ["t1"], senders: ["noreply@ah.nl"],
+                                          accountID: nil, asOf: Date(timeIntervalSince1970: 1_000)).card
+        card.checkedUntil = Date(timeIntervalSince1970: 2_000)
+        #expect(!card.watches(from: "x@ah.nl", subject: "", snippet: "", date: Date(timeIntervalSince1970: 2_000)))
+        #expect(card.watches(from: "x@ah.nl", subject: "", snippet: "", date: Date(timeIntervalSince1970: 2_001)))
+    }
+
+    /// A time without seconds is that time, not midnight.
+    @Test func readsTimesWithoutSeconds() throws {
+        let made = try LiveCardInput.card(Self.arguments(start: "2026-11-30T18:00").merging(["end": .null]) { $1 },
+                                          sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date())
+        #expect(!made.card.isAllDay)
+        #expect(Calendar.current.component(.hour, from: made.card.start) == 18)
+    }
+
+    /// Saved cards load even with blocks a newer version wrote.
+    @Test func decodesUnknownBlocks() throws {
+        let json = #"[{"type":"header","title":"Hi"},{"type":"map","lat":1},{"type":"link","label":"x"}]"#
+        let blocks = try JSONDecoder().decode([LiveBlock].self, from: Data(json.utf8))
+        #expect(blocks == [.header(title: "Hi", subtitle: nil), .unknown, .unknown])
+        let again = try JSONDecoder().decode([LiveBlock].self, from: JSONEncoder().encode(blocks))
+        #expect(again == blocks)
+    }
+
+    @Test func refusesCardsWithNothingToShow() {
+        var arguments = Self.arguments()
+        arguments["blocks"] = .array([.object(["type": .string("hologram")])])
+        #expect(throws: LiveCardInput.Problem.self) {
+            try LiveCardInput.card(arguments, sourceText: "", conversations: [], accountID: nil, asOf: Date())
+        }
+    }
+}
+
+private extension MCPValue {
+    var objectValue: [String: MCPValue] { if case .object(let values) = self { values } else { [:] } }
+}

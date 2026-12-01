@@ -151,3 +151,9 @@
 "now" = "지금";
 "to" = "~";
 "“%@” repeats. Change only this one, or every one?" = "“%@” 일정이 반복됩니다. 이 일정만 변경할까요, 아니면 모두 변경할까요?";
+"Find deliveries and bookings" = "배송 및 예약 찾기";
+"Show Email" = "이메일 보기";
+"Remove from Calendar" = "캘린더에서 제거";
+"Updated %@" = "%@ 업데이트됨";
+"Show fewer" = "간략히 보기";
+"Show %lld more" = "%lld개 더 보기";

@@ -147,6 +147,10 @@ struct CalendarPage: View {
                 }
                 .disabled(!editor.canAdd)
                 .opacity(editor.canAdd ? 1 : 0.4)
+                if model.canAskAgent {
+                    GlassIconButton("shippingbox", help: "Find deliveries and bookings in your mail") { model.findLiveCards() }
+                        .disabled(model.agentTask != nil)
+                }
                 if isRefreshing {
                     ProgressView().controlSize(.small).frame(width: Look.gap(30), height: Look.gap(30))
                 } else {
@@ -426,7 +430,7 @@ private struct AgendaList: View {
         let upcoming = items.filter { $0.isAllDay || $0.end > now }
         let next = upcoming.first { !$0.isAllDay && $0.response != .declined }
         let reminders = model.dueReminders.filter { !$0.isDone || Calendar.current.isDateInToday($0.due) }
-        let days = Self.days(upcoming, reminders: reminders, from: from, to: to)
+        let days = Self.days(upcoming, reminders: reminders, cards: model.liveCards.filter { $0.end > now }, from: from, to: to)
         return VStack(alignment: .leading, spacing: 0) {
             if days.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -446,6 +450,9 @@ private struct AgendaList: View {
                 ForEach(days, id: \.day) { entry in
                     let isToday = Calendar.current.isDateInToday(entry.day)
                     Section {
+                        ForEach(model.liveCards(on: entry.day).filter { $0.end > now }) { card in
+                            LiveCardRow(model: model, card: card)
+                        }
                         ForEach(model.reminders(on: entry.day)) { reminder in
                             ReminderRow(model: model, reminder: reminder)
                         }
@@ -493,7 +500,7 @@ private struct AgendaList: View {
         return day.formatted(.dateTime.weekday(.wide).day().month(.wide))
     }
 
-    static func days(_ items: [AgendaItem], reminders: [DueReminder] = [], from: Date, to: Date = .distantFuture) -> [(day: Date, items: [AgendaItem])] {
+    static func days(_ items: [AgendaItem], reminders: [DueReminder] = [], cards: [LiveCard] = [], from: Date, to: Date = .distantFuture) -> [(day: Date, items: [AgendaItem])] {
         let calendar = Calendar.current
         var result: [Date: [AgendaItem]] = [:]
         for item in items {
@@ -504,6 +511,11 @@ private struct AgendaList: View {
         for reminder in reminders {
             let day = max(calendar.startOfDay(for: reminder.due), reminder.due < today ? today : from)
             if day >= from, day < to, result[day] == nil { result[day] = [] }
+        }
+        // And a day with only a live card (a delivery).
+        for card in cards {
+            let day = max(calendar.startOfDay(for: card.start), from)
+            if day < to, result[day] == nil { result[day] = [] }
         }
         return result.keys.sorted().map { ($0, result[$0] ?? []) }
     }

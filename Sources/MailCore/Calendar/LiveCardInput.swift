@@ -1,0 +1,147 @@
+import Foundation
+
+/// Turns what the assistant (or an AI app over MCP) asked for into a card the calendar can
+/// show. The arguments come from a model that read mail, so mail decides what's in them:
+/// everything is checked and clipped here, not trusted to the tool's schema.
+public enum LiveCardInput {
+    public struct Problem: Error, Equatable, Sendable {
+        public var message: String
+        init(_ message: String) { self.message = message }
+    }
+
+    static let maxBlocks = 30
+    static let maxRows = 200
+    static let maxText = 300
+    static let maxSpan: TimeInterval = 14 * 86_400
+
+    /// The card the arguments describe. `sourceText` is the text and HTML of the mail it was
+    /// made from: a link the mail doesn't contain is dropped (and named in `dropped`), so a card
+    /// can't send the person somewhere the sender didn't.
+    /// `senders` are the addresses the mail came from: only their domains can be watched, so a
+    /// card can't be told to read everything from a big mail provider.
+    public static func card(_ arguments: [String: MCPValue], sourceText: String, conversations: [String], senders: [String] = [],
+                            accountID: UUID?, asOf: Date, now: Date = Date(), calendar: Calendar = .current) throws -> (card: LiveCard, dropped: [String]) {
+        guard let key = clip(arguments["key"]?.string, 120), !key.isEmpty else { throw Problem("“key” is needed: what the card is about, like the shop and order number.") }
+        guard let title = clip(arguments["title"]?.string, 80), !title.isEmpty else { throw Problem("“title” is needed.") }
+        guard let startText = arguments["start"]?.string, let start = date(startText) else { throw Problem("“start” must be an ISO 8601 date or date and time.") }
+        let allDay = arguments["all_day"]?.bool ?? (startText.count <= 10)
+        var end = arguments["end"]?.string.flatMap(date) ?? (allDay ? calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: start)) ?? start : start.addingTimeInterval(3600))
+        if end <= start { end = start.addingTimeInterval(allDay ? 86_400 : 1800) }
+        guard end.timeIntervalSince(start) <= maxSpan else { throw Problem("A card can cover two weeks at most.") }
+
+        var dropped: [String] = []
+        var blocks: [LiveBlock] = []
+        for value in arguments["blocks"]?.arrayValue ?? [] {
+            guard blocks.count < maxBlocks, case .object(let fields) = value else { continue }
+            if let block = block(fields, sourceText: sourceText, dropped: &dropped) { blocks.append(block) }
+        }
+        guard !blocks.isEmpty else { throw Problem("“blocks” needs at least one block to show.") }
+
+        let symbol = arguments["symbol"]?.string.flatMap { LiveCard.symbols.contains($0) ? $0 : nil } ?? "calendar"
+        let senders = (arguments["watch_senders"]?.arrayValue ?? []).compactMap(\.string)
+            .map { $0.lowercased().split(separator: "@").last.map(String.init) ?? "" }
+            .filter { domain in
+                domain.contains(".") && senders.contains { sender in
+                    let from = sender.lowercased().split(separator: "@").last.map(String.init) ?? ""
+                    return from == domain || from.hasSuffix("." + domain)
+                }
+            }.prefix(5)
+        let words = (arguments["watch_words"]?.arrayValue ?? []).compactMap(\.string)
+            .map { $0.lowercased().trimmingCharacters(in: .whitespaces) }.filter { $0.count >= 4 }.prefix(5)
+        let card = LiveCard(id: UUID().uuidString, key: key, title: title, symbol: symbol, start: start, end: end, isAllDay: allDay,
+                            blocks: blocks, conversations: conversations, accountID: accountID,
+                            watchSenders: Array(senders), watchWords: Array(words), asOf: asOf, updated: now,
+                            isFinished: arguments["finished"]?.bool ?? false)
+        return (card, dropped)
+    }
+
+    /// Puts a card in: one with the same key is replaced, keeping its id (so an open card stays
+    /// open), unless the new one was made from older mail than it.
+    public static func merge(_ card: LiveCard, into cards: [LiveCard]) -> (cards: [LiveCard], kept: LiveCard, isStale: Bool) {
+        var cards = cards
+        let key = LiveCard.normalized(card.key)
+        guard let index = cards.firstIndex(where: { LiveCard.normalized($0.key) == key }) else {
+            cards.append(card)
+            return (cards, card, false)
+        }
+        let old = cards[index]
+        guard card.asOf >= old.asOf else { return (cards, old, true) }
+        var merged = card
+        merged.id = old.id
+        merged.conversations = Array(Set(old.conversations + card.conversations)).sorted()
+        merged.watchSenders = card.watchSenders.isEmpty ? old.watchSenders : card.watchSenders
+        merged.watchWords = card.watchWords.isEmpty ? old.watchWords : card.watchWords
+        merged.checkedUntil = old.checkedUntil
+        cards[index] = merged
+        return (cards, merged, false)
+    }
+
+    private static func block(_ f: [String: MCPValue], sourceText: String, dropped: inout [String]) -> LiveBlock? {
+        let s = { (name: String) in clip(f[name]?.string, maxText) }
+        switch f["type"]?.string {
+        case "header":
+            guard let title = s("title"), !title.isEmpty else { return nil }
+            return .header(title: title, subtitle: s("subtitle"))
+        case "progress":
+            let steps = (f["steps"]?.arrayValue ?? []).compactMap { clip($0.string, 40) }.prefix(6)
+            guard steps.count >= 2 else { return nil }
+            return .progress(steps: Array(steps), current: min(max(f["current"]?.int ?? 0, 0), steps.count - 1))
+        case "row":
+            guard let label = s("label"), !label.isEmpty else { return nil }
+            return .row(LiveRow(label: label, value: clip(f["value"]?.string, 60), detail: s("detail")))
+        case "list":
+            let rows = rowsIn(f, limit: maxRows)
+            return rows.isEmpty ? nil : .list(title: s("title"), rows: rows)
+        case "facts":
+            let rows = rowsIn(f, limit: 4).filter { $0.value != nil }
+            return rows.isEmpty ? nil : .facts(rows)
+        case "total":
+            guard let label = s("label"), let value = clip(f["value"]?.string, 60) else { return nil }
+            return .total(label: label, value: value)
+        case "text":
+            guard let text = s("text"), !text.isEmpty else { return nil }
+            return .text(text)
+        case "divider": return .divider
+        case "link":
+            guard let label = clip(f["label"]?.string, 40), let raw = f["url"]?.string, let url = URL(string: raw),
+                  ["https", "http"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+            guard appears(raw, in: sourceText) else { dropped.append(raw); return nil }
+            return .link(label: label, url: url)
+        default: return nil
+        }
+    }
+
+    private static func rowsIn(_ f: [String: MCPValue], limit: Int) -> [LiveRow] {
+        (f["rows"]?.arrayValue ?? []).prefix(limit).compactMap { value -> LiveRow? in
+            guard case .object(let r) = value, let label = clip(r["label"]?.string, maxText), !label.isEmpty else { return nil }
+            return LiveRow(label: label, value: clip(r["value"]?.string, 60), detail: clip(r["detail"]?.string, maxText))
+        }
+    }
+
+    /// In the mail as written, or as HTML writes it (`&amp;` between parameters).
+    static func appears(_ url: String, in text: String) -> Bool {
+        text.contains(url) || text.contains(url.replacingOccurrences(of: "&", with: "&amp;"))
+    }
+
+    static func clip(_ text: String?, _ limit: Int) -> String? {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text.count > limit ? String(text.prefix(limit - 1)) + "…" : text
+    }
+
+    static func date(_ text: String) -> Date? {
+        if let date = ISO8601DateFormatter().date(from: text) { return date }
+        // "2026-11-30T18:00", without seconds: as the calendar tools take it, not as midnight.
+        if text.count == 16, text.dropFirst(10).first == "T" { return date(text + ":00") }
+        let local = ISO8601DateFormatter()
+        local.timeZone = .current
+        for options: ISO8601DateFormatter.Options in [[.withFullDate, .withTime, .withColonSeparatorInTime, .withDashSeparatorInDate], [.withFullDate]] {
+            local.formatOptions = options
+            if let date = local.date(from: text) { return date }
+        }
+        return nil
+    }
+}
+
+extension MCPValue {
+    var arrayValue: [MCPValue]? { if case .array(let values) = self { values } else { nil } }
+}

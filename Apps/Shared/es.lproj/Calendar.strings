@@ -151,3 +151,9 @@
 "now" = "ahora";
 "to" = "a";
 "“%@” repeats. Change only this one, or every one?" = "«%@» se repite. ¿Cambiar solo este o todos?";
+"Find deliveries and bookings" = "Buscar entregas y reservas";
+"Show Email" = "Mostrar correo";
+"Remove from Calendar" = "Quitar del calendario";
+"Updated %@" = "Actualizado %@";
+"Show fewer" = "Mostrar menos";
+"Show %lld more" = "Mostrar %lld más";

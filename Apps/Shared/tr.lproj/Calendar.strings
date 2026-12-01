@@ -151,3 +151,9 @@
 "now" = "şimdi";
 "to" = "–";
 "“%@” repeats. Change only this one, or every one?" = "“%@” tekrarlanıyor. Yalnızca bunu mu, yoksa hepsini mi değiştirmek istiyorsunuz?";
+"Find deliveries and bookings" = "Teslimatları ve rezervasyonları bul";
+"Show Email" = "E-postayı göster";
+"Remove from Calendar" = "Takvimden kaldır";
+"Updated %@" = "Güncellendi: %@";
+"Show fewer" = "Daha az göster";
+"Show %lld more" = "%lld tane daha göster";

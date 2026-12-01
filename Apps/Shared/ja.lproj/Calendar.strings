@@ -151,3 +151,9 @@
 "now" = "今";
 "to" = "〜";
 "“%@” repeats. Change only this one, or every one?" = "「%@」は繰り返します。これだけ変更しますか？それともすべて変更しますか？";
+"Find deliveries and bookings" = "配達と予約を探す";
+"Show Email" = "メールを表示";
+"Remove from Calendar" = "カレンダーから削除";
+"Updated %@" = "%@に更新";
+"Show fewer" = "表示を減らす";
+"Show %lld more" = "さらに%lld件を表示";

@@ -151,3 +151,9 @@
 "now" = "nu";
 "to" = "till";
 "“%@” repeats. Change only this one, or every one?" = "”%@” upprepas. Ändra bara den här, eller alla?";
+"Find deliveries and bookings" = "Hitta leveranser och bokningar";
+"Show Email" = "Visa mejl";
+"Remove from Calendar" = "Ta bort från kalendern";
+"Updated %@" = "Uppdaterad %@";
+"Show fewer" = "Visa färre";
+"Show %lld more" = "Visa %lld till";

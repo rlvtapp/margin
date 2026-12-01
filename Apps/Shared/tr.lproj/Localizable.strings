@@ -1569,3 +1569,5 @@
 "“%@” isn't an email address." = "“%@” bir e-posta adresi değil.";
 "“%@” repeats. Change only this one, or every one?" = "“%@” tekrarlanıyor. Yalnızca bunu mu, yoksa hepsini mi değiştirmek istiyorsunuz?";
 "… shortened here. Save .eml for the whole message." = "… burada kısaltıldı. İletinin tamamı için .eml olarak kaydedin.";
+"Find deliveries and bookings" = "Teslimatları ve rezervasyonları bul";
+"Find deliveries and bookings in your mail" = "E-postanızda teslimatları ve rezervasyonları bulun";

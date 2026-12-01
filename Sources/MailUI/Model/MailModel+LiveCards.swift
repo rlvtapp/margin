@@ -1,0 +1,185 @@
+import Foundation
+import MailCore
+
+/// Live cards on the calendar: made by the person's assistant from mail (deliveries, trips,
+/// bookings), kept on this device (`live-cards.json`) and brought up to date when newer mail
+/// about them arrives. They sit beside meetings, not among them: they never count as busy,
+/// never remind, and never show as the next meeting.
+extension MailModel {
+    private var liveCardFile: JSONFile<[LiveCard]> { JSONFile(url: environment.folder.appending(path: "live-cards.json")) }
+
+    /// Every card, soonest first.
+    public var liveCards: [LiveCard] {
+        if let liveCardStore { return liveCardStore }
+        let loaded = environment.isPreview ? [] : (liveCardFile.load() ?? [])
+        liveCardStore = loaded
+        return loaded
+    }
+
+    func saveLiveCards(_ cards: [LiveCard]) {
+        let sorted = cards.sorted { $0.start < $1.start }
+        liveCardStore = sorted
+        if !environment.isPreview { liveCardFile.save(sorted) }
+    }
+
+    /// The cards on a day: ones that touch it, timed or all day.
+    public func liveCards(on day: Date) -> [LiveCard] {
+        let start = Calendar.current.startOfDay(for: day)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
+        return liveCards.filter { $0.start < end && $0.end > start }
+    }
+
+    public func removeLiveCard(_ card: LiveCard) {
+        saveLiveCards(liveCards.filter { $0.id != card.id })
+    }
+
+    /// The conversation a card came from, opened in the mail.
+    public func openLiveCardMail(_ card: LiveCard) {
+        guard let id = card.conversations.last else { return }
+        showInvitation(threadID: id, title: card.title)
+    }
+
+    // MARK: Finding them
+
+    /// The tools a "Find on calendar" run gets: reading mail and the cards, nothing else.
+    static let liveCardRunTools: Set<String> = Set(["search_mail", "read_conversation"]).union(LiveCardTools.names)
+
+    /// Asks the person's assistant to look through recent mail for deliveries, trips and
+    /// bookings and put each on the calendar.
+    public func findLiveCards() {
+        // Apple's on-device model can't hold a card's blocks; a bigger one does it, or the run
+        // says what to set up.
+        startAgent(.cards, request: String(localized: "Find deliveries and bookings", table: "Calendar"),
+                   choices: actionChoices().filter { !$0.model.isCompact })
+    }
+
+    static func liveCardRequest(now: Date = Date()) -> String {
+        """
+        Look through the last 30 days of mail for things that happen at a set time but aren't meetings and are still \
+        to come or under way: deliveries and orders, flights and trains, hotel and restaurant bookings, appointments, \
+        pickups, tickets. Call list_calendar_cards first. Search with words like order, delivery, shipped, booking, \
+        reservation, flight, ticket (in the mail's languages too). Read each one and call put_card_on_calendar, with \
+        the same key as an existing card when it's the same thing. Skip newsletters, adverts and anything already over.
+        """
+    }
+
+    // MARK: Keeping them up to date
+
+    /// Home's starter groups whose mail can become a card. The assistant's sorting already put
+    /// it there, so picking what to look at costs no extra model call.
+    static var cardGroupNames: Set<String> { [EmailGroup.starters[5].name, EmailGroup.starters[6].name] }
+
+    private var liveCardSeenFile: JSONFile<[String: Date]> { JSONFile(url: environment.folder.appending(path: "live-cards-seen.json")) }
+
+    /// Conversations in Orders or Travel already looked at for a new card, with their newest
+    /// message then: kept, so the same mail isn't sent again after a restart.
+    var liveCardSeen: [String: Date] {
+        get {
+            if let liveCardSeenStore { return liveCardSeenStore }
+            let loaded = environment.isPreview ? [:] : (liveCardSeenFile.load() ?? [:])
+            liveCardSeenStore = loaded
+            return loaded
+        }
+        set {
+            // Only the last month is worth remembering.
+            let kept = newValue.filter { $0.value > Date().addingTimeInterval(-31 * 86_400) }
+            liveCardSeenStore = kept
+            if !environment.isPreview { liveCardSeenFile.save(kept) }
+        }
+    }
+
+    /// Recent inbox mail the sorting put in Orders or Travel that may need a new card: not
+    /// looked at since its last message, and not already the mail of a card.
+    func cardCandidates(now: Date = Date()) -> [MailThread] {
+        let names = Self.cardGroupNames
+        let known = Set(liveCards.flatMap(\.conversations))
+        let seen = liveCardSeen
+        return inboxThreads(nil).filter { thread in
+            thread.date > now.addingTimeInterval(-14 * 86_400) && isVisible(thread)
+                && names.contains(group(of: thread)?.name ?? "") && !known.contains(thread.id)
+                && thread.date > seen[thread.id] ?? .distantPast
+        }
+    }
+
+    /// Every few minutes, with the invitation scan. Two kinds of work, both picked on the
+    /// device so only that mail goes to the assistant: newer mail about a card (its sender or
+    /// order number) updates it; mail the sorting just put in Orders or Travel may become one.
+    /// Only while the assistant is on and a model that can take actions is set up, never with
+    /// Apple's on-device model, and never alongside another run.
+    func refreshLiveCards() async {
+        guard liveCardRefresh == nil, agentTask == nil, canAskAgent, let choice = actionChoices().first, !choice.model.isCompact else { return }
+        let recent = Date().addingTimeInterval(-14 * 86_400)
+        let threads = inboxThreads(nil).filter { $0.date > recent && isVisible($0) }
+        var jobs: [(request: String, tools: Set<String>)] = []
+        var cards = liveCards
+        for index in cards.indices where !cards[index].isFinished && cards[index].end > Date().addingTimeInterval(-86_400) {
+            let card = cards[index]
+            let matching = threads.flatMap { thread in
+                thread.messages.filter { card.watches(from: $0.from.address, subject: $0.subject, snippet: $0.snippet, date: $0.date) }
+                    .map { (thread, $0.date) }
+            }
+            guard let newest = matching.map(\.1).max() else { continue }
+            // Looked at once: whatever the assistant makes of it, this mail isn't sent again.
+            cards[index].checkedUntil = newest
+            var fresh: [MailThread] = []
+            for (thread, _) in matching where !fresh.contains(where: { $0.id == thread.id }) { fresh.append(thread) }
+            jobs.append((Self.updateRequest(card, conversations: fresh.prefix(3).map(\.id)), ["read_conversation", "put_card_on_calendar"]))
+            if jobs.count == 3 { break }
+        }
+        if !jobs.isEmpty { saveLiveCards(cards) }
+        let candidates = Array(cardCandidates().prefix(3))
+        if !candidates.isEmpty {
+            var seen = liveCardSeen
+            for thread in candidates { seen[thread.id] = thread.date }
+            liveCardSeen = seen
+            jobs.append((Self.newCardRequest(candidates.map(\.id)), ["read_conversation", "list_calendar_cards", "put_card_on_calendar"]))
+        }
+        guard !jobs.isEmpty else { return }
+        var permissions = connectionSettings
+        permissions.allowChanges = true
+        permissions.allowSending = false
+        permissions.allowSettings = false
+        let instructions = Self.agentInstructions(compact: false, canChange: true, canSend: false)
+        let attribution = choice.model.attribution
+        liveCardRefresh = Task { [weak self] in
+            defer { self?.liveCardRefresh = nil }
+            for job in jobs {
+                guard let self, !Task.isCancelled else { return }
+                let toolbox = MailToolbox(model: self, permissions: permissions, only: job.tools)
+                let tools = await toolbox.tools()
+                let perform: AgentToolRunner = { [weak self] call in
+                    do {
+                        let text = try await toolbox.call(call.name, arguments: call.arguments)
+                        await self?.noteActivity(call.name, by: attribution)
+                        return AgentToolResult(callID: call.id, name: call.name, text: text)
+                    } catch {
+                        return AgentToolResult(callID: call.id, name: call.name, text: error.localizedDescription, isError: true)
+                    }
+                }
+                _ = try? await choice.model.run(instructions: instructions, request: job.request, tools: tools, maxSteps: 8, perform: perform)
+            }
+        }
+    }
+
+    static func newCardRequest(_ conversations: [String]) -> String {
+        """
+        Mail just sorted into Orders or Travel: conversations \(conversations.joined(separator: ", ")). Read each with \
+        read_conversation. For each one about a delivery, trip, booking, appointment or pickup that is still to come or \
+        under way, call put_card_on_calendar. Call list_calendar_cards first and reuse a card's key when it's the same \
+        thing. Skip receipts for things already done, adverts, and anything already over; do nothing for those.
+        """
+    }
+
+    static func updateRequest(_ card: LiveCard, conversations: [String]) -> String {
+        let current = (try? JSONSerialization.data(withJSONObject: cardJSON(card), options: [.sortedKeys]))
+            .map { String(decoding: $0, as: UTF8.self) } ?? ""
+        return """
+        This live card is on the person's calendar:
+        \(current)
+        Newer mail may be about it: conversations \(conversations.joined(separator: ", ")). Read them with read_conversation. \
+        If one is about the same thing and changes it (a new stage, a new time, items changed, delivered or cancelled), \
+        call put_card_on_calendar once with the same key and the whole updated card, with those conversation ids. \
+        If none is about it, do nothing and say so.
+        """
+    }
+}

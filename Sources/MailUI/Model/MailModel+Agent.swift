@@ -4,7 +4,8 @@ import MailCore
 /// One request to Margin's own assistant ("Sort my mail", "Archive last week's newsletters"),
 /// with every step it took, shown live and kept until dismissed.
 public struct AgentRun: Identifiable, Sendable {
-    public enum Kind: Sendable { case sort, request }
+    /// `cards`: "Find deliveries and bookings", which may only read mail and put cards on the calendar.
+    public enum Kind: Sendable { case sort, request, cards }
     public enum State: Equatable, Sendable { case working, finished, stopped, failed(String) }
 
     public let id = UUID()
@@ -94,7 +95,7 @@ extension MailModel {
         stopSorting()
         let toSort = allInboxesThreads(nil).filter { isVisible($0) && needsSorting($0) }.count
         var permissions = connectionSettings
-        if kind == .sort {
+        if kind == .sort || kind == .cards {
             permissions.allowChanges = true
             permissions.allowSending = false
             permissions.allowSettings = false
@@ -155,10 +156,18 @@ extension MailModel {
     /// One provider's go at the request, with the tools that suit it.
     private func run(_ choice: AgentChoice, kind: AgentRun.Kind, request: String, permissions: ConnectionSettings) async throws -> AgentOutcome {
         let agent = choice.model
-        let only: Set<String>? = kind == .sort ? Self.sortingTools : agent.isCompact ? Self.compactTools : nil
+        let only: Set<String>? = switch kind {
+        case .sort: Self.sortingTools
+        case .cards: Self.liveCardRunTools
+        case .request: agent.isCompact ? Self.compactTools : nil
+        }
         let toolbox = MailToolbox(model: self, permissions: permissions, only: only)
         let instructions = Self.agentInstructions(compact: agent.isCompact, canChange: permissions.allowChanges, canSend: permissions.allowSending)
-        let task = kind == .sort ? Self.sortRequest(compact: agent.isCompact) : request
+        let task = switch kind {
+        case .sort: Self.sortRequest(compact: agent.isCompact)
+        case .cards: Self.liveCardRequest()
+        case .request: request
+        }
         let attribution = agent.attribution
         let tools = await toolbox.tools()
         let perform: AgentToolRunner = { [weak self] call in
@@ -166,7 +175,7 @@ extension MailModel {
             return await self.runAgentTool(call, toolbox: toolbox, attribution: attribution)
         }
         return try await agent.run(instructions: instructions, request: task, tools: tools,
-                                   maxSteps: kind == .sort ? 40 : 25, perform: perform)
+                                   maxSteps: kind == .request ? 25 : 40, perform: perform)
     }
 
     // MARK: Which provider takes actions

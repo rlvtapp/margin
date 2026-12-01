@@ -149,6 +149,7 @@ extension MailModel {
             noteInvites(in: thread)
         }
         await findInvitesInSavedMail()
+        await refreshLiveCards()
     }
 
     /// Invitations anywhere in saved mail from the last two months, not just the inbox: Outlook

@@ -1608,3 +1608,5 @@
 "“%@” isn't an email address." = "“%@”不是电子邮件地址。";
 "“%@” repeats. Change only this one, or every one?" = "“%@”会重复。仅更改这一个，还是全部更改？";
 "… shortened here. Save .eml for the whole message." = "… 此处已截断。存储为 .eml 以获取完整邮件。";
+"Find deliveries and bookings" = "查找配送和预订";
+"Find deliveries and bookings in your mail" = "在邮件中查找配送和预订";

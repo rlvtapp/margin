@@ -577,3 +577,6 @@
 "polished" = "választékos";
 "receipt" = "nyugta";
 "sentences of about %lld words" = "kb. %lld szavas mondatok";
+"Looked at your calendar cards" = "Megnézte a naptárkártyáidat";
+"Put a card on your calendar" = "Kártyát tett a naptáradba";
+"Took a card off your calendar" = "Kártyát vett ki a naptáradból";

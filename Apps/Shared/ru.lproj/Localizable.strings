@@ -1608,3 +1608,5 @@
 "“%@” isn't an email address." = "«%@» — не адрес электронной почты.";
 "“%@” repeats. Change only this one, or every one?" = "«%@» повторяется. Изменить только это или все?";
 "… shortened here. Save .eml for the whole message." = "… дальше обрезано. Сохраните .eml, чтобы получить письмо целиком.";
+"Find deliveries and bookings" = "Найти доставки и бронирования";
+"Find deliveries and bookings in your mail" = "Найти доставки и бронирования в почте";

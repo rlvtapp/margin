@@ -1608,3 +1608,5 @@
 "“%@” isn't an email address." = "“%@”은(는) 이메일 주소가 아니에요.";
 "“%@” repeats. Change only this one, or every one?" = "“%@” 일정이 반복됩니다. 이 일정만 변경할까요, 아니면 모두 변경할까요?";
 "… shortened here. Save .eml for the whole message." = "… 여기서 줄였어요. 전체 메시지는 .eml로 저장하세요.";
+"Find deliveries and bookings" = "배송 및 예약 찾기";
+"Find deliveries and bookings in your mail" = "메일에서 배송 및 예약 찾기";

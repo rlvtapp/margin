@@ -302,6 +302,63 @@ ones you declined (`MailModel.clashes`); it reads that day's calendars when it o
 `Tests/MailUITests/DeviceCalendarTests.swift`, `Tests/MailUITests/EventEditingTests.swift`, `Tests/MailUITests/ColleagueCalendarTests.swift`. Snapshots: `-snapshot-place calendar
 -snapshot-calendar-mode agenda|day|week|month` (sample meetings, Calendar app events and reminders).
 
+## Live cards
+
+Things in the mail that happen at a time but aren't meetings (a grocery delivery, a parcel, a
+flight, a table booked) can sit on the calendar as live cards, made by the person's own assistant
+(Settings → AI) and kept up to date as newer mail about them comes in.
+
+- **On their own, from sorting:** when the assistant's sorting puts mail in **Orders** or
+  **Travel** (Home's starter groups), that decision picks it: conversations there from the last
+  two weeks that aren't yet a card's mail are handed to the assistant, three at a time, to put a
+  card on when they're about something still to come. No extra model call picks them, other mail
+  is never sent, and each conversation is looked at once until new mail arrives in it
+  (`live-cards-seen.json`, `cardCandidates`).
+- **Making them by hand:** the shipping box in the Calendar's top bar, or **Find deliveries and bookings**
+  in ⌘K, starts an assistant run that may only search and read mail and put cards on the calendar
+  (like Sort my mail, it needs no switch in Settings). With "Allow changes" on, anything typed to
+  the assistant ("put my Albert Heijn delivery on the calendar") and AI apps over MCP can use the
+  same tools: `list_calendar_cards`, `put_card_on_calendar`, `remove_calendar_card`.
+- **Generative, from a fixed toolbox:** the app never knows what a card is about. The assistant
+  builds each one from generic blocks, drawn natively in Margin's type and colours: `header`
+  (main line and second line), `progress` (2–6 stages and the one reached), `row` (label,
+  value, smaller detail), `facts` (2–4 short values side by side), `list` (rows; the first three
+  show, then "Show N more"), `total`, `text`, `divider` and `link`. Its symbol comes from a short
+  list of SF Symbols. Blocks a later version adds load as unknown and aren't drawn, so saved
+  cards always open (`LiveBlock`).
+- **Mail is untrusted:** everything is checked and clipped in the app, whatever the tool's
+  schema says (`LiveCardInput`): at most 30 blocks and 200 rows, short texts, two weeks at
+  most. A link is kept only when its address is written in the card's own mail (as text or
+  in its HTML); others are dropped and the tool says so. No pictures come from mail.
+- **One card per thing:** each card has a key (shop and order number). A card with the same key
+  (ignoring case, spaces and punctuation) replaces it and keeps its id, so an open card updates
+  in place; one made from older mail than the card's newest is refused, so a late "ordered" mail
+  can't take a delivered card back a step.
+- **Keeping up:** each card names sender domains and words (the order number) to watch for;
+  only domains its own mail came from are kept, so a card can't watch all of `gmail.com`. With
+  the invitation scan every few minutes, a cheap check on the device picks inbox mail from the
+  last two weeks that matches an unfinished card and is newer than what it has looked at
+  (`checkedUntil`, saved, so nothing is sent twice even after a restart). Only that mail goes
+  to the assistant, with only `read_conversation` and `put_card_on_calendar`, to update the card:
+  a new stage, a moved delivery window, changed items, delivered. Updates keep links from the
+  card's earlier mail, and its older conversations may have been archived since. At most three
+  cards a pass; not while another assistant run is going; not with Apple's on-device model (too
+  small for it). The calls show in Recent activity. A card marked finished (delivered, flown,
+  cancelled) is no longer watched. The Find run skips Apple's on-device model too.
+- **Not meetings:** cards are kept apart from events (`live-cards.json`) and never reach
+  `agenda()`, so they aren't busy time, don't remind, aren't the next meeting, and don't show in
+  `get_events`.
+- **Showing them:** in Day and Week, a thin striped pill down the left of the day for its time,
+  with its symbol at the top, in the colour of the mailbox the mail came to; meetings that day
+  move over to make room. Cards without a time sit in the all-day strip. The Agenda lists them
+  at the top of their day (until they've ended); Month doesn't show them yet. Clicking one
+  opens the card, which scrolls when it's long; its menu says when it was last updated and has
+  Show Email and Remove from Calendar.
+
+Tests: `LiveCardsTests` (blocks, links, merging, watching, times), `LiveCardToolsTests`
+(permissions, one card per key, links kept across updates, not in the agenda, the Find run's
+tools, candidates from Orders and Travel).
+
 ## AI apps (MCP)
 
 AI apps connected to Margin (docs/intelligence.md, "Connections") see and manage the same

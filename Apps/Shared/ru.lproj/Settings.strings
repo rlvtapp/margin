@@ -577,3 +577,6 @@
 "polished" = "деловой";
 "receipt" = "чек";
 "sentences of about %lld words" = "предложения примерно по %lld слов";
+"Looked at your calendar cards" = "Просмотрел ваши карточки в календаре";
+"Put a card on your calendar" = "Добавил карточку в ваш календарь";
+"Took a card off your calendar" = "Убрал карточку из вашего календаря";

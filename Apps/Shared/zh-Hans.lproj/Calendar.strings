@@ -151,3 +151,9 @@
 "now" = "现在";
 "to" = "至";
 "“%@” repeats. Change only this one, or every one?" = "“%@”会重复。仅更改这一个，还是全部更改？";
+"Find deliveries and bookings" = "查找配送和预订";
+"Show Email" = "显示邮件";
+"Remove from Calendar" = "从日历中移除";
+"Updated %@" = "%@更新";
+"Show fewer" = "显示更少";
+"Show %lld more" = "再显示 %lld 项";

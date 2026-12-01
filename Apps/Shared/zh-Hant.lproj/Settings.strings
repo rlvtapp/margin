@@ -577,3 +577,6 @@
 "polished" = "精練";
 "receipt" = "收據";
 "sentences of about %lld words" = "每句約 %lld 個詞";
+"Looked at your calendar cards" = "查看了你的行事曆卡片";
+"Put a card on your calendar" = "在你的行事曆加入了一張卡片";
+"Took a card off your calendar" = "從你的行事曆移除了一張卡片";

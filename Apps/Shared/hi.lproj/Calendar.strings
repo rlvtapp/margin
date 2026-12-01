@@ -151,3 +151,9 @@
 "now" = "अभी";
 "to" = "–";
 "“%@” repeats. Change only this one, or every one?" = "“%@” दोहराया जाता है। सिर्फ़ इसे बदलें या सभी को?";
+"Find deliveries and bookings" = "डिलीवरी और बुकिंग ढूँढें";
+"Show Email" = "ईमेल दिखाएँ";
+"Remove from Calendar" = "कैलेंडर से हटाएँ";
+"Updated %@" = "%@ अपडेट किया गया";
+"Show fewer" = "कम दिखाएँ";
+"Show %lld more" = "%lld और दिखाएँ";

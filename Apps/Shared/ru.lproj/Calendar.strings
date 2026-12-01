@@ -151,3 +151,9 @@
 "now" = "сейчас";
 "to" = "до";
 "“%@” repeats. Change only this one, or every one?" = "«%@» повторяется. Изменить только это или все?";
+"Find deliveries and bookings" = "Найти доставки и бронирования";
+"Show Email" = "Показать письмо";
+"Remove from Calendar" = "Удалить из календаря";
+"Updated %@" = "Обновлено %@";
+"Show fewer" = "Показать меньше";
+"Show %lld more" = "Показать ещё %lld";

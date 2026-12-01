@@ -1,0 +1,106 @@
+import Foundation
+import MailCore
+import Testing
+@testable import MailUI
+
+/// Live cards through the tools (docs/calendar.md, "Live cards").
+@MainActor @Suite struct LiveCardToolsTests {
+    func model(changes: Bool) async -> MailModel {
+        let model = MailModel(environment: .preview())
+        await model.reload()
+        var settings = model.connectionSettings
+        settings.enabled = true
+        settings.allowChanges = changes
+        model.connectionSettings = settings
+        return model
+    }
+
+    func card(key: String, thread: String, start: Date) -> [String: MCPValue] {
+        ["key": .string(key), "title": .string("Parcel"), "symbol": .string("shippingbox"),
+         "start": .string(MailModel.iso(start)), "conversation_ids": .array([.string(thread)]),
+         "blocks": .array([.object(["type": .string("header"), "title": .string("Your parcel is on its way")])])]
+    }
+
+    @Test func puttingACardOnNeedsChanges() async throws {
+        let reading = await MailToolbox(model: await model(changes: false)).tools().map(\.name)
+        #expect(reading.contains("list_calendar_cards"))
+        #expect(!reading.contains("put_card_on_calendar"))
+        let model = await model(changes: true)
+        let toolbox = MailToolbox(model: model)
+        let thread = try #require(model.inboxThreads(nil).first)
+        let start = Date().addingTimeInterval(86_400)
+        _ = try await toolbox.call("put_card_on_calendar", arguments: card(key: "Shop order 1", thread: thread.id, start: start))
+        // The same key again replaces it rather than adding a second.
+        _ = try await toolbox.call("put_card_on_calendar", arguments: card(key: "shop order 1", thread: thread.id, start: start.addingTimeInterval(3600)))
+        #expect(model.liveCards.count == 1)
+        #expect(model.liveCards(on: start).count == 1)
+        // Cards aren't meetings: they don't fill the agenda that free time and reminders read.
+        #expect(!model.agenda(from: Date(), to: start.addingTimeInterval(86_400)).contains { $0.title == "Parcel" })
+        _ = try await toolbox.call("remove_calendar_card", arguments: ["key": .string("SHOP ORDER 1")])
+        #expect(model.liveCards.isEmpty)
+    }
+
+    /// An update from newer mail keeps the tracking link the first mail had, though the new mail
+    /// doesn't contain it, and a link in neither is still dropped.
+    @Test func updatesKeepLinksFromEarlierMail() async throws {
+        let model = await model(changes: true)
+        let toolbox = MailToolbox(model: model)
+        // Oldest first: the second mail is the newer one, so it moves the card on.
+        let threads = model.inboxThreads(nil).sorted { $0.date < $1.date }
+        let first = try #require(threads.first)
+        let second = try #require(threads.last)
+        let link = "https://track.example/1"
+        let message = try #require(first.messages.first)
+        let text = model.body(of: message, in: first)?.text ?? message.snippet
+        // Put the link in the first conversation's text, as the shop's mail would have it.
+        model.bodies[MailModel.bodyKey(first.accountID, first.messages[0].id)] = MessageBody(text: text + " " + link)
+        let start = Date().addingTimeInterval(86_400)
+        func put(_ thread: MailThread, current: Int, url: String) -> [String: MCPValue] {
+            var arguments = self.card(key: "Shop order 2", thread: thread.id, start: start)
+            arguments["blocks"] = .array([
+                .object(["type": .string("progress"), "steps": .array([.string("Packed"), .string("Shipped")]), "current": .number(Double(current))]),
+                .object(["type": .string("link"), "label": .string("Track"), "url": .string(url)]),
+            ])
+            return arguments
+        }
+        _ = try await toolbox.call("put_card_on_calendar", arguments: put(first, current: 0, url: link))
+        let answer = try await toolbox.call("put_card_on_calendar", arguments: put(second, current: 1, url: link))
+        #expect(!answer.contains("Left out"))
+        let saved = try #require(model.liveCards.first)
+        #expect(saved.blocks.first == .progress(steps: ["Packed", "Shipped"], current: 1))
+        #expect(saved.blocks.contains(.link(label: "Track", url: URL(string: link)!)))
+        let other = try await toolbox.call("put_card_on_calendar", arguments: put(second, current: 1, url: "https://elsewhere.example"))
+        #expect(other.contains("Left out"), "\(other)")
+    }
+
+    /// "Find deliveries and bookings" may put cards on with changes off, and do nothing else.
+    @Test func aFindRunOnlyGetsMailAndCards() async throws {
+        #expect(MailModel.liveCardRunTools == ["search_mail", "read_conversation", "list_calendar_cards", "put_card_on_calendar", "remove_calendar_card"])
+        let model = await model(changes: false)
+        let thread = try #require(model.inboxThreads(nil).first)
+        let agent = ScriptedMailAgent(first: [
+            AgentToolCall(id: "a", name: "put_card_on_calendar", arguments: card(key: "Shop order 3", thread: thread.id, start: Date().addingTimeInterval(86_400))),
+            AgentToolCall(id: "b", name: "archive", arguments: ["ids": .array([.string(thread.id)])]),
+        ])
+        model.startAgent(.cards, request: "Find deliveries and bookings", agent: agent)
+        await model.agentTask?.value
+        let run = try #require(model.agentRun)
+        #expect(run.steps.map(\.isError) == [false, true])
+        #expect(Set(agent.toolNames) == MailModel.liveCardRunTools)
+        #expect(model.liveCards.count == 1)
+        #expect(model.connectionSettings.allowChanges == false)
+    }
+
+    /// New cards come only from mail the sorting put in Orders or Travel, each looked at once.
+    @Test func newCardsComeFromOrdersAndTravel() async throws {
+        let model = await model(changes: true)
+        #expect(model.cardCandidates().isEmpty)
+        let thread = try #require(model.inboxThreads(nil).max { $0.date < $1.date })
+        let orders = try #require(model.emailGroups.first { MailModel.cardGroupNames.contains($0.name) })
+        _ = try await MailToolbox(model: model).call("sort_into_group", arguments: ["ids": .array([.string(thread.id)]), "group": .string(orders.name)])
+        let now = thread.date.addingTimeInterval(60)
+        #expect(model.cardCandidates(now: now).map(\.id) == [thread.id])
+        model.liveCardSeen = [thread.id: thread.date]
+        #expect(model.cardCandidates(now: now).isEmpty)
+    }
+}

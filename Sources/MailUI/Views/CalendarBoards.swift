@@ -251,7 +251,9 @@ struct CalendarTimeline: View {
 
     /// How many all-day rows the days in view need (not the ones sliding in), from one to four.
     private func allDayRows(_ items: [AgendaItem]) -> Int {
-        let busiest = visibleDays.map { day in items.filter { $0.isAllDay && Self.covers($0, day) }.count + model.reminders(on: day).count }.max() ?? 0
+        let busiest = visibleDays.map { day in
+            items.filter { $0.isAllDay && Self.covers($0, day) }.count + model.reminders(on: day).count + model.liveCards(on: day).filter(\.isAllDay).count
+        }.max() ?? 0
         return max(min(busiest, 4), 1)
     }
 
@@ -265,12 +267,14 @@ struct CalendarTimeline: View {
                 .frame(width: gutter - 8, alignment: .trailing)
                 .padding(.trailing, 8)
                 .padding(.top, 3)
-            ForEach(allDay, id: \.0) { _, events, reminders in
+            ForEach(allDay, id: \.0) { day, events, reminders in
                 VStack(alignment: .leading, spacing: 3) {
-                    let total = events.count + reminders.count
+                    let cards = model.liveCards(on: day).filter(\.isAllDay)
+                    let total = events.count + reminders.count + cards.count
                     let room = total > 4 ? 3 : 4
-                    ForEach(events.prefix(room)) { item in AllDayChip(model: model, item: item) }
-                    ForEach(reminders.prefix(max(0, room - events.count))) { reminder in
+                    ForEach(cards.prefix(room)) { card in LiveCardChip(model: model, card: card) }
+                    ForEach(events.prefix(max(0, room - cards.count))) { item in AllDayChip(model: model, item: item) }
+                    ForEach(reminders.prefix(max(0, room - events.count - cards.count))) { reminder in
                         ReminderChip(model: model, reminder: reminder)
                     }
                     if total > room {
@@ -457,14 +461,22 @@ struct CalendarTimeline: View {
                 }
                 // Empty time: drag down it to make an event that long, or double-click for an hour.
                 NewEventSurface(day: day, hourHeight: hourHeight, width: proxy.size.width)
+                // Live cards run down the left of the day; meetings move over to make room.
+                let cards = model.liveCards(on: day).filter { !$0.isAllDay }
+                let inset: CGFloat = cards.isEmpty ? 0 : LiveCardBar.width + 3
                 ForEach(meetings) { meeting in
                     let top = offset(of: meeting.start, on: day)
                     let height = max(offset(of: meeting.end, on: day) - top, 18)
-                    let laneWidth = width / CGFloat(meeting.lanes)
+                    let laneWidth = (width - inset) / CGFloat(meeting.lanes)
                     MeetingBlock(model: model, item: meeting.item, height: height, hourHeight: hourHeight,
                                  dayWidth: proxy.size.width, dayRange: dayRange(of: day))
                         .frame(width: max(laneWidth - 2, 8), height: height - 2)
-                        .offset(x: 2 + laneWidth * CGFloat(meeting.lane), y: top + 1)
+                        .offset(x: inset + 2 + laneWidth * CGFloat(meeting.lane), y: top + 1)
+                }
+                ForEach(cards) { card in
+                    let top = max(offset(of: card.start, on: day), 0)
+                    LiveCardBar(model: model, card: card, height: min(offset(of: card.end, on: day), hourHeight * 24) - top - 2)
+                        .offset(x: 2, y: top + 1)
                 }
                 if Calendar.current.isDate(now, inSameDayAs: day) {
                     HStack(spacing: 0) {
@@ -1203,7 +1215,7 @@ private struct ColleagueColumn: View {
 }
 
 /// Diagonal lines, the usual way calendars draw time that's taken but not shown.
-private struct Stripes: Shape {
+struct Stripes: Shape {
     var spacing: CGFloat = 7
 
     func path(in rect: CGRect) -> Path {

@@ -683,6 +683,11 @@ public final class MailModel {
     var replyReminderStore: [ReplyReminder]?
     /// Events from invitations, loaded on first use.
     var calendarStore: [CalendarEntry]?
+    /// Live cards on the calendar, loaded on first use.
+    var liveCardStore: [LiveCard]?
+    /// Orders and Travel mail already looked at for a new card, loaded on first use.
+    var liveCardSeenStore: [String: Date]?
+    var liveCardRefresh: Task<Void, Never>?
     var contactStore: [Contact]?
     /// What went wrong with each contact source, keyed like `ContactSourceKey`.
     public internal(set) var contactProblems: [String: String] = [:]

@@ -1,0 +1,131 @@
+import Foundation
+
+/// A card the assistant puts on the calendar from mail that isn't a meeting: a delivery, a
+/// flight, a table booked, a parcel to collect. The envelope (when, which mail, what to watch
+/// for) is fixed; what the card shows is a short list of generic blocks the assistant picks, so
+/// any kind of thing can be shown without the app knowing about it. It's kept up to date as
+/// newer mail about it comes in (docs/calendar.md, "Live cards").
+public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    /// What the card is about, as the assistant names it ("albert heijn order 4821"): newer mail
+    /// with the same key updates this card instead of making another, whatever thread it's in.
+    public var key: String
+    /// A few words for the grid and the agenda.
+    public var title: String
+    /// An SF Symbol from `LiveCard.symbols`, so mail can't choose what's drawn.
+    public var symbol: String
+    public var start: Date
+    public var end: Date
+    public var isAllDay: Bool
+    public var blocks: [LiveBlock]
+    /// The conversations it was made from, for Show Email and for checking links.
+    public var conversations: [String]
+    public var accountID: UUID?
+    /// Sender domains and words (an order number) that mean a new message is about this.
+    public var watchSenders: [String]
+    public var watchWords: [String]
+    /// The newest message it was made from: older mail never takes a card back a step.
+    public var asOf: Date
+    public var updated: Date
+    /// Delivered, flown, eaten: nothing more will change, so new mail isn't looked at for it.
+    public var isFinished: Bool
+    /// Mail up to this date has been looked at for it already (by the assistant, which found
+    /// nothing to change), so it isn't sent again, even after a restart.
+    public var checkedUntil: Date?
+
+    public static let symbols: Set<String> = [
+        "shippingbox", "box.truck", "airplane", "tram", "car", "bed.double", "fork.knife", "ticket",
+        "bag", "cross.case", "wrench.and.screwdriver", "doc.text", "creditcard", "calendar", "star",
+    ]
+
+    /// The same thing, as two keys are compared: case, spaces and punctuation don't count.
+    public static func normalized(_ key: String) -> String {
+        key.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(String.init).joined()
+    }
+
+    /// Whether a new message may be about this card: from a watched sender's domain, or with
+    /// one of its words in the subject or preview. Only then is the assistant asked.
+    public func watches(from address: String, subject: String, snippet: String, date: Date) -> Bool {
+        guard !isFinished, date > max(asOf, checkedUntil ?? asOf) else { return false }
+        let domain = address.split(separator: "@").last.map { $0.lowercased() } ?? ""
+        if watchSenders.contains(where: { domain == $0 || domain.hasSuffix("." + $0) }) { return true }
+        let text = (subject + " " + snippet).lowercased()
+        return watchWords.contains { $0.count >= 4 && text.contains($0) }
+    }
+}
+
+/// One piece of a live card. Unknown kinds (from a newer version) are kept as `.unknown` and
+/// left out when drawn, so saved cards always load.
+public enum LiveBlock: Hashable, Sendable {
+    case header(title: String, subtitle: String?)
+    /// Steps in order; `current` is the last one reached.
+    case progress(steps: [String], current: Int)
+    case row(LiveRow)
+    /// Short facts side by side: Gate · Seat · Boarding.
+    case facts([LiveRow])
+    /// A list that shows its first few rows, then "Show N more".
+    case list(title: String?, rows: [LiveRow])
+    case total(label: String, value: String)
+    case text(String)
+    case divider
+    /// Only links found in the card's own mail (`LiveCardInput.card`).
+    case link(label: String, url: URL)
+    case unknown
+}
+
+public struct LiveRow: Codable, Hashable, Sendable {
+    public var label: String
+    public var value: String?
+    public var detail: String?
+
+    public init(label: String, value: String? = nil, detail: String? = nil) {
+        self.label = label
+        self.value = value
+        self.detail = detail
+    }
+}
+
+extension LiveBlock: Codable {
+    private enum Keys: String, CodingKey { case type, title, subtitle, steps, current, label, value, detail, rows, text, url }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        let s = { (key: Keys) in try? c.decodeIfPresent(String.self, forKey: key) }
+        switch s(.type) {
+        case "header": self = .header(title: s(.title) ?? "", subtitle: s(.subtitle))
+        case "progress": self = .progress(steps: (try? c.decode([String].self, forKey: .steps)) ?? [], current: (try? c.decode(Int.self, forKey: .current)) ?? 0)
+        case "row": self = .row(LiveRow(label: s(.label) ?? "", value: s(.value), detail: s(.detail)))
+        case "facts": self = .facts((try? c.decode([LiveRow].self, forKey: .rows)) ?? [])
+        case "list": self = .list(title: s(.title), rows: (try? c.decode([LiveRow].self, forKey: .rows)) ?? [])
+        case "total": self = .total(label: s(.label) ?? "", value: s(.value) ?? "")
+        case "text": self = .text(s(.text) ?? "")
+        case "divider": self = .divider
+        case "link":
+            if let url = s(.url).flatMap(URL.init(string:)) { self = .link(label: s(.label) ?? "", url: url) } else { self = .unknown }
+        default: self = .unknown
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        switch self {
+        case .header(let title, let subtitle):
+            try c.encode("header", forKey: .type); try c.encode(title, forKey: .title); try c.encodeIfPresent(subtitle, forKey: .subtitle)
+        case .progress(let steps, let current):
+            try c.encode("progress", forKey: .type); try c.encode(steps, forKey: .steps); try c.encode(current, forKey: .current)
+        case .row(let row):
+            try c.encode("row", forKey: .type); try c.encode(row.label, forKey: .label)
+            try c.encodeIfPresent(row.value, forKey: .value); try c.encodeIfPresent(row.detail, forKey: .detail)
+        case .facts(let rows):
+            try c.encode("facts", forKey: .type); try c.encode(rows, forKey: .rows)
+        case .list(let title, let rows):
+            try c.encode("list", forKey: .type); try c.encodeIfPresent(title, forKey: .title); try c.encode(rows, forKey: .rows)
+        case .total(let label, let value):
+            try c.encode("total", forKey: .type); try c.encode(label, forKey: .label); try c.encode(value, forKey: .value)
+        case .text(let text): try c.encode("text", forKey: .type); try c.encode(text, forKey: .text)
+        case .divider: try c.encode("divider", forKey: .type)
+        case .link(let label, let url): try c.encode("link", forKey: .type); try c.encode(label, forKey: .label); try c.encode(url, forKey: .url)
+        case .unknown: try c.encode("unknown", forKey: .type)
+        }
+    }
+}

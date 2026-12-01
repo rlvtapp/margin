@@ -577,3 +577,6 @@
 "polished" = "özenli";
 "receipt" = "makbuz";
 "sentences of about %lld words" = "yaklaşık %lld kelimelik cümleler";
+"Looked at your calendar cards" = "Takvim kartlarınıza baktı";
+"Put a card on your calendar" = "Takviminize bir kart ekledi";
+"Took a card off your calendar" = "Takviminizden bir kart kaldırdı";

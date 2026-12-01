@@ -151,3 +151,9 @@
 "now" = "nu";
 "to" = "tot";
 "“%@” repeats. Change only this one, or every one?" = "‘%@’ herhaalt zich. Alleen deze wijzigen, of allemaal?";
+"Find deliveries and bookings" = "Bezorgingen en boekingen zoeken";
+"Show Email" = "E-mail tonen";
+"Remove from Calendar" = "Uit agenda verwijderen";
+"Updated %@" = "Bijgewerkt %@";
+"Show fewer" = "Minder tonen";
+"Show %lld more" = "Nog %lld tonen";

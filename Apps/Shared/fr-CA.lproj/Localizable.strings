@@ -1608,3 +1608,5 @@
 "“%@” isn't an email address." = "« %@ » n’est pas une adresse courriel.";
 "“%@” repeats. Change only this one, or every one?" = "« %@ » se répète. Modifier seulement celui-ci, ou tous ?";
 "… shortened here. Save .eml for the whole message." = "… raccourci ici. Enregistrez le .eml pour le message complet.";
+"Find deliveries and bookings" = "Trouver livraisons et réservations";
+"Find deliveries and bookings in your mail" = "Trouver livraisons et réservations dans vos courriels";

@@ -43,6 +43,9 @@ struct MailCommand: Identifiable {
             .init(id: "agent.sort", title: "Sort my mail", symbol: "wand.and.stars", keys: [], needsThread: false, needsAssistant: true) {
                 $0.sortMailWithAssistant()
             },
+            .init(id: "agent.cards", title: "Find deliveries and bookings", symbol: "shippingbox", keys: [], needsThread: false, needsAssistant: true) {
+                $0.findLiveCards()
+            },
             .init(id: "agent.ask", title: "Ask Margin to…", symbol: "sparkles", keys: [], needsThread: false, needsAssistant: true) { model in
                 #if os(macOS)
                 // The palette stays open for the rest of the sentence.

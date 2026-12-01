@@ -577,3 +577,6 @@
 "polished" = "pulido";
 "receipt" = "recibo";
 "sentences of about %lld words" = "frases de unas %lld palabras";
+"Looked at your calendar cards" = "Consultó tus tarjetas del calendario";
+"Put a card on your calendar" = "Puso una tarjeta en tu calendario";
+"Took a card off your calendar" = "Quitó una tarjeta de tu calendario";

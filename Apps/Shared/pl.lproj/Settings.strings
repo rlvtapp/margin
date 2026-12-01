@@ -577,3 +577,6 @@
 "polished" = "staranny";
 "receipt" = "paragon";
 "sentences of about %lld words" = "zdania po około %lld słów";
+"Looked at your calendar cards" = "Przejrzał Twoje karty w kalendarzu";
+"Put a card on your calendar" = "Dodał kartę do Twojego kalendarza";
+"Took a card off your calendar" = "Usunął kartę z Twojego kalendarza";

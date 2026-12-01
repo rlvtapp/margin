@@ -577,3 +577,6 @@
 "polished" = "vårdad";
 "receipt" = "kvitto";
 "sentences of about %lld words" = "meningar på ungefär %lld ord";
+"Looked at your calendar cards" = "Tittade på dina kalenderkort";
+"Put a card on your calendar" = "Lade ett kort i din kalender";
+"Took a card off your calendar" = "Tog bort ett kort från din kalender";

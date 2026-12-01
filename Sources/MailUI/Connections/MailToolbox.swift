@@ -116,6 +116,7 @@ struct MailToolbox: MCPToolbox {
         tools += RuleTools.tools(allowChanges: settings.allowChanges)
         tools += PeopleTools.tools()
         tools += CalendarTools.tools(allowChanges: settings.allowChanges)
+        tools += LiveCardTools.tools(allowChanges: settings.allowChanges)
         if settings.allowChanges { tools += AgentTools.changing() }
         if settings.allowSettings { tools += AgentTools.settings() }
         if settings.allowSending {
@@ -164,6 +165,7 @@ extension MailModel {
         if let answer = try await runRuleTool(name, arguments) { return answer }
         if let answer = try await runPeopleTool(name, arguments) { return answer }
         if let answer = try await runCalendarTool(name, arguments) { return answer }
+        if let answer = try await runLiveCardTool(name, arguments) { return answer }
         switch name {
         case "list_mailboxes":
             return json(visibleAccounts.map { ["name": $0.label, "address": $0.address.address, "unread": unreadCount(account: $0.id)] })

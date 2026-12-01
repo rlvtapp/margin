@@ -1,0 +1,128 @@
+import Foundation
+import MailCore
+
+/// Live cards on the calendar (docs/calendar.md, "Live cards"): things in the mail that happen
+/// at a time but aren't meetings, drawn from blocks the assistant picks. Listing is reading;
+/// putting a card on or taking it off needs "Allow changes", or a "Find on calendar" run.
+enum LiveCardTools {
+    static let names: Set<String> = ["list_calendar_cards", "put_card_on_calendar", "remove_calendar_card"]
+
+    static func tools(allowChanges: Bool) -> [MCPTool] {
+        var tools = [
+            MCPTool(name: "list_calendar_cards",
+                    description: "The live cards on Margin's calendar (deliveries, trips, bookings and the like, not meetings): key, title, when, whether finished, and the blocks they show. Check here before putting a card on, so an existing one is updated (same key) rather than doubled.",
+                    inputSchema: #"{"type":"object","properties":{},"additionalProperties":false}"#),
+        ]
+        guard allowChanges else { return tools }
+        tools += [
+            MCPTool(name: "put_card_on_calendar",
+                    description: """
+                    Puts a live card on Margin's calendar for something in the mail that happens at a time but isn't a meeting: \
+                    a delivery window, a flight or train, a table or room booked, an appointment, a pickup, an event ticket. \
+                    A card with the same key replaces the old one (newer mail moves it on: packed, shipped, delivered). \
+                    Build what it shows from blocks, in the mail's language: a header saying who and what has happened \
+                    ("Albert Heijn packed your order" / "Delivery 18:00–20:00"), a progress block when it moves through stages, \
+                    facts for a few short values side by side (gate, seat, boarding time), rows or a list for the details (each item with its price and quantity, so the person sees what's coming), a total, and \
+                    links (only ones written in the mail: tracking, manage booking). Keep it short and factual: only what the mail says. \
+                    Set finished when nothing more will happen (delivered, flown, cancelled).
+                    """,
+                    inputSchema: #"""
+                    {"type":"object","properties":{
+                      "key":{"type":"string","description":"What it's about, stable across mails: sender plus order or booking number, like 'albert heijn order 4821'."},
+                      "title":{"type":"string","description":"A few words for the calendar grid, like 'AH delivery' or 'KL1234 to Lisbon'."},
+                      "symbol":{"type":"string","enum":["shippingbox","box.truck","airplane","tram","car","bed.double","fork.knife","ticket","bag","cross.case","wrench.and.screwdriver","doc.text","creditcard","calendar","star"]},
+                      "start":{"type":"string","description":"ISO 8601 with offset; a date alone (2026-12-01) for a whole day."},
+                      "end":{"type":"string","description":"ISO 8601; the end of the window. Defaults to an hour after start."},
+                      "all_day":{"type":"boolean"},
+                      "conversation_ids":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":10,"description":"The conversations it comes from (from search_mail). Links must appear in them."},
+                      "watch_senders":{"type":"array","items":{"type":"string"},"maxItems":5,"description":"Sender domains whose new mail may update it, like 'ah.nl'."},
+                      "watch_words":{"type":"array","items":{"type":"string"},"maxItems":5,"description":"Words newer mail about it would contain, like the order number."},
+                      "finished":{"type":"boolean"},
+                      "blocks":{"type":"array","minItems":1,"maxItems":30,"items":{"type":"object","properties":{
+                        "type":{"type":"string","enum":["header","progress","row","facts","list","total","text","divider","link"]},
+                        "title":{"type":"string","description":"header: the main line; list: an optional heading."},
+                        "subtitle":{"type":"string","description":"header: the second line."},
+                        "steps":{"type":"array","items":{"type":"string"},"description":"progress: 2 to 6 stages in order, like Ordered, Packed, Shipped, Delivered."},
+                        "current":{"type":"integer","description":"progress: index of the last stage reached, from 0."},
+                        "label":{"type":"string","description":"row, total, link: the text."},
+                        "value":{"type":"string","description":"row, total: what's on the right, like €2.69."},
+                        "detail":{"type":"string","description":"row: a smaller line under it, like Qty: 2."},
+                        "rows":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"value":{"type":"string"},"detail":{"type":"string"}},"required":["label"]},"description":"list: the rows; the first three show, the rest fold away. facts: 2 to 4 short label and value pairs shown side by side, like Gate 12, Seat 14C."},
+                        "text":{"type":"string","description":"text: a short paragraph."},
+                        "url":{"type":"string","description":"link: copied exactly from the mail."}},
+                        "required":["type"]}}},
+                     "required":["key","title","start","conversation_ids","blocks"],"additionalProperties":false}
+                    """#),
+            MCPTool(name: "remove_calendar_card",
+                    description: "Takes a live card off the calendar, by its key from list_calendar_cards.",
+                    inputSchema: #"{"type":"object","properties":{"key":{"type":"string"}},"required":["key"],"additionalProperties":false}"#),
+        ]
+        return tools
+    }
+}
+
+extension MailModel {
+    func runLiveCardTool(_ name: String, _ arguments: [String: MCPValue]) async throws -> String? {
+        switch name {
+        case "list_calendar_cards":
+            return json(liveCards.filter { $0.end > Date().addingTimeInterval(-7 * 86_400) }.map(Self.cardJSON))
+        case "put_card_on_calendar":
+            let ids = (arguments["conversation_ids"].flatMap { value -> [String]? in
+                if case .array(let values) = value { values.compactMap(\.string) } else { nil }
+            }) ?? []
+            guard !ids.isEmpty else { throw MCPToolError("“conversation_ids” needs the conversations the card comes from.") }
+            // Updating a card: its older mail may have been archived since, and its links were
+            // checked against that mail when they were first put on.
+            let existing = liveCards.first { LiveCard.normalized($0.key) == LiveCard.normalized(arguments["key"]?.string ?? "") }
+            var threads: [MailThread] = []
+            for id in ids.prefix(10) {
+                do {
+                    let thread = try await toolThread(id)
+                    await loadAllBodies(of: thread)
+                    threads.append(thread)
+                } catch {
+                    if existing == nil || !(existing?.conversations.contains(id) ?? false) { throw error }
+                }
+            }
+            guard !threads.isEmpty else { throw MCPToolError("None of those conversations is loaded. Find them with search_mail first.") }
+            var source = threads.flatMap { thread in
+                thread.messages.map { message in
+                    let body = body(of: message, in: thread)
+                    return [message.subject, body?.text ?? message.snippet, body?.html ?? ""].joined(separator: "\n")
+                }
+            }.joined(separator: "\n")
+            for case .link(_, let url) in existing?.blocks ?? [] { source += "\n" + url.absoluteString }
+            let newest = threads.flatMap(\.messages).map(\.date).max() ?? Date()
+            do {
+                let made = try LiveCardInput.card(arguments, sourceText: source, conversations: threads.map(\.id),
+                                                  senders: threads.flatMap(\.messages).map(\.from.address),
+                                                  accountID: threads.first?.accountID ?? existing?.accountID, asOf: newest)
+                let result = LiveCardInput.merge(made.card, into: liveCards)
+                if result.isStale { return "A card with that key already shows newer mail (\(result.kept.asOf.formatted())); nothing changed." }
+                saveLiveCards(result.cards)
+                var answer = "On the calendar: “\(result.kept.title)”, \(result.kept.start.formatted())."
+                if !made.dropped.isEmpty { answer += " Left out links not found in the mail: " + made.dropped.joined(separator: ", ") }
+                return answer
+            } catch let problem as LiveCardInput.Problem {
+                throw MCPToolError(problem.message)
+            }
+        case "remove_calendar_card":
+            let key = LiveCard.normalized(arguments["key"]?.string ?? "")
+            guard liveCards.contains(where: { LiveCard.normalized($0.key) == key }) else {
+                throw MCPToolError("No card with that key. Use list_calendar_cards.")
+            }
+            saveLiveCards(liveCards.filter { LiveCard.normalized($0.key) != key })
+            return "Removed."
+        default:
+            return nil
+        }
+    }
+
+    static func cardJSON(_ card: LiveCard) -> [String: Any] {
+        let blocks = (try? JSONEncoder().encode(card.blocks)).flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? []
+        return ["key": card.key, "title": card.title, "start": ISO8601DateFormatter().string(from: card.start),
+                "end": ISO8601DateFormatter().string(from: card.end), "all_day": card.isAllDay, "finished": card.isFinished,
+                "conversation_ids": card.conversations, "watch_senders": card.watchSenders, "watch_words": card.watchWords,
+                "blocks": blocks]
+    }
+}

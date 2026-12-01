@@ -151,3 +151,9 @@
 "now" = "most";
 "to" = "–";
 "“%@” repeats. Change only this one, or every one?" = "„%@” ismétlődik. Csak ezt módosítod, vagy mindet?";
+"Find deliveries and bookings" = "Szállítások és foglalások keresése";
+"Show Email" = "E-mail megjelenítése";
+"Remove from Calendar" = "Eltávolítás a naptárból";
+"Updated %@" = "Frissítve: %@";
+"Show fewer" = "Kevesebb mutatása";
+"Show %lld more" = "További %lld mutatása";

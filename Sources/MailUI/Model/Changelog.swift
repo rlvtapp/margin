@@ -29,6 +29,20 @@ public enum Changelog {
     /// Newest first. Add a release at the top when tagging a new version.
     public static var releases: [ChangelogRelease] {
         [
+            ChangelogRelease(version: "2026.12.1", changes: [
+                .init(symbol: "shippingbox", hue: 0,
+                      title: String(localized: "Deliveries and bookings on your calendar", table: "Changelog-2026.12.1"),
+                      detail: String(localized: "Your assistant finds orders, trips and appointments in your mail and puts them on your calendar, with what's coming and the shop's logo.", table: "Changelog-2026.12.1")),
+                .init(symbol: "arrow.triangle.2.circlepath", hue: 1,
+                      title: String(localized: "Kept up to date", table: "Changelog-2026.12.1"),
+                      detail: String(localized: "When the shop sends news, the card moves on: dispatched, out for delivery, delivered. Cancelled orders leave your calendar.", table: "Changelog-2026.12.1")),
+                .init(symbol: "sparkles", hue: 2,
+                      title: String(localized: "Set up your assistant in one click", table: "Changelog-2026.12.1"),
+                      detail: String(localized: "Margin finds Claude Code and Codex on your Mac, so adding your own subscription takes one click.", table: "Changelog-2026.12.1")),
+                .init(symbol: "tray.2", hue: 3,
+                      title: String(localized: "Sorting catches up", table: "Changelog-2026.12.1"),
+                      detail: String(localized: "Mail that arrives while your Mac sleeps is sorted too, not just the last few hours.", table: "Changelog-2026.12.1")),
+            ]),
             ChangelogRelease(version: "2026.11.30", isFix: true, changes: [
                 .init(symbol: "calendar", hue: 0,
                       title: String(localized: "Calendars stay connected when you sign in again", table: "Changelog-2026.11.30"),

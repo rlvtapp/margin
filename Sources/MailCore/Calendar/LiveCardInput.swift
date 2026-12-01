@@ -112,7 +112,7 @@ public enum LiveCardInput {
         switch f["type"]?.string {
         case "header":
             guard let title = s("title"), !title.isEmpty else { return nil }
-            return .header(title: title, status: s("status"), subtitle: s("subtitle"))
+            return .header(title: brand(title), status: s("status"), subtitle: s("subtitle"))
         case "progress":
             let steps = (f["steps"]?.arrayValue ?? []).compactMap { clip($0.string, 40) }.prefix(6)
             guard steps.count >= 2 else { return nil }
@@ -152,6 +152,14 @@ public enum LiveCardInput {
     /// "Amazon delivery Wed" as "Amazon delivery": the card sits on its day already. Only a
     /// weekday name at the very end goes (in English or the device's language), never the
     /// whole title.
+    /// A company as people say it: "Amazon.nl" is Amazon, "bol.com" is bol. Anything that
+    /// isn't a bare web address stays as written.
+    public static func brand(_ name: String) -> String {
+        guard let match = name.range(of: #"^[\p{L}0-9][\p{L}0-9&'-]*(?=\.(?:[a-z]{2,6})(?:\.[a-z]{2})?$)"#, options: [.regularExpression, .caseInsensitive])
+        else { return name }
+        return String(name[match])
+    }
+
     /// Weekday and month names, in English and this device's language.
     static let dateNames = dateNames(for: [Locale(identifier: "en"), .current])
 

@@ -51,7 +51,7 @@ enum LiveCardTools {
                       "blocks":{"type":"array","minItems":1,"maxItems":30,"items":{"type":"object","properties":{
                         "type":{"type":"string","enum":["header","progress","row","facts","list","total","text","divider","link"]},
                         "title":{"type":"string","description":"header: just who, as people call them ('Amazon', not 'Amazon.nl'; 'KLM', 'Dentist Smit'), drawn bold; list: an optional heading."},
-                        "status":{"type":"string","description":"header: what has happened, read on after the name: 'has dispatched your order', 'confirmed your booking'. No day or date: the card shows when."},
+                        "status":{"type":"string","description":"header: what has happened, read on after the name, matching the progress stage reached: 'has confirmed your order' (ordered), 'has dispatched your order', 'is delivering today', 'has delivered your order', 'confirmed your booking'. Never 'is arriving' or a day or date: the card's place on the calendar shows when."},
                         "subtitle":{"type":"string","description":"header: a second line, like the order or booking number."},
                         "steps":{"type":"array","items":{"type":"string"},"description":"progress: 2 to 6 stages in order, like Ordered, Packed, Shipped, Delivered."},
                         "current":{"type":"integer","description":"progress: index of the last stage reached, from 0."},

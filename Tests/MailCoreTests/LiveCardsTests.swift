@@ -169,6 +169,15 @@ import Testing
         #expect(LiveCardInput.merge(later, into: [made]).kept.title(.general) == "AH delivery")
     }
 
+    /// The header names the company as people say it, not its web address.
+    @Test func headersNameTheCompany() {
+        #expect(LiveCardInput.brand("Amazon.nl") == "Amazon")
+        #expect(LiveCardInput.brand("bol.com") == "bol")
+        #expect(LiveCardInput.brand("Shop.co.uk") == "Shop")
+        #expect(LiveCardInput.brand("Albert Heijn") == "Albert Heijn")
+        #expect(LiveCardInput.brand("Dr. Smit") == "Dr. Smit")
+    }
+
     /// Once the assistant has looked at mail for a card, that mail isn't sent again.
     @Test func checkedMailIsntWatchedAgain() throws {
         var card = try LiveCardInput.card(Self.arguments(), sourceText: "", conversations: ["t1"], senders: ["noreply@ah.nl"],

@@ -108,6 +108,8 @@ public enum LiveCardTitles: String, CaseIterable, Sendable {
     case general
 
     public static let key = "liveCardTitles"
+    /// Until the person picks: "Amazon delivery" reads at a glance on a busy calendar.
+    public static let standard = LiveCardTitles.general
 }
 
 /// One piece of a live card. Unknown kinds (from a newer version) are kept as `.unknown` and

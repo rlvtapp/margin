@@ -28,7 +28,7 @@ struct LiveCardsInMail: View {
 private struct LiveCardMailRow: View {
     let model: MailModel
     let card: LiveCard
-    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.contents
+    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.standard
     @State private var showsCard = false
 
     var body: some View {

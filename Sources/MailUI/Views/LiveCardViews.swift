@@ -7,7 +7,7 @@ import SwiftUI
 struct LiveCardBar: View {
     let model: MailModel
     let card: LiveCard
-    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.contents
+    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.standard
     let height: CGFloat
     @State private var showsCard = false
 
@@ -42,7 +42,7 @@ struct LiveCardBar: View {
 struct LiveCardChip: View {
     let model: MailModel
     let card: LiveCard
-    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.contents
+    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.standard
     @State private var showsCard = false
 
     var body: some View {
@@ -69,7 +69,7 @@ struct LiveCardChip: View {
 struct LiveCardRow: View {
     let model: MailModel
     let card: LiveCard
-    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.contents
+    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.standard
     @State private var showsCard = false
 
     var body: some View {
@@ -252,7 +252,7 @@ struct LiveCardDetail: View {
                 if let mark { LiveCardMark(card: mark, size: 34, tint: tint) }
                 VStack(alignment: .leading, spacing: 3) {
                     // "**Amazon** has dispatched your order": who in bold, what happened after it.
-                    (Text(verbatim: title).fontWeight(.semibold)
+                    (Text(verbatim: LiveCardInput.brand(title)).fontWeight(.semibold)
                         + Text(verbatim: status.map { " " + $0 } ?? "").foregroundStyle(Ink.secondary))
                         .font(.system(size: Look.size(13.5)))
                         .foregroundStyle(Ink.primary)

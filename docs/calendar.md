@@ -345,7 +345,9 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   invitation's card: "On your calendar", then a row per card (an order arriving in parts has
   one per day) with its logo, title and day or days; a row opens the card (`LiveCardsInMail`).
 - **The header:** who in bold, what has happened after it on the same line ("**Amazon** has
-  dispatched your order"), and the order or booking number under it; never the date.
+  dispatched your order", matching the stage the bar shows), and the order or booking number
+  under it; never the date or "is arriving". A name written as a web address ("Amazon.nl")
+  shows as the company ("Amazon"), on older cards too (`LiveCardInput.brand`).
 - **Buttons:** a card's links aren't drawn in its flow but as buttons along its bottom, always
   in reach however long the card: the first (the assistant puts tracking or manage-booking
   first) filled, the rest quieter, then Show Email, which closes the card and opens its mail.
@@ -353,8 +355,9 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
 - **Its title says what, not who:** two to four words for what's coming ("Photo albums &
   stickers", "Dentist check-up"), or just "Delivery" when the items are too mixed to sum up, since the logo already shows the company; never the day, which
   the card's place shows (a weekday left at the end is taken off, `withoutTrailingDay`). Each card
-  also keeps who and what kind ("Amazon delivery"); Settings → AI → Calendar cards → Card titles
-  shows that one instead, at once, without asking the assistant again (`LiveCardTitles`).
+  also keeps who and what kind ("Amazon delivery"), which is what the calendar shows unless
+  Settings → AI → Calendar cards → Card titles is set to "What's coming"; switching shows at
+  once, without asking the assistant again (`LiveCardTitles`).
 - **The company's logo:** where the mail came from a company (bezorging@mail.ah.nl is ah.nl;
   free mail like gmail.com isn't one), its logo stands in for the symbol on the bar, in the
   agenda and at the top of the card. The domain is taken from the senders on the device, never

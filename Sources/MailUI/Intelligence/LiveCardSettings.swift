@@ -4,7 +4,7 @@ import SwiftUI
 /// Settings → AI → Calendar cards: how the cards the assistant puts on the calendar are named.
 /// Every card carries both names, so changing this shows at once, without asking again.
 struct LiveCardSettingsSection: View {
-    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.contents
+    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.standard
 
     var body: some View {
         Section {

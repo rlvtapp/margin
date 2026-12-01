@@ -209,6 +209,7 @@ public enum HTMLText {
         }
         // …or inside a tag.
         text = text.replacingOccurrences(of: "<[^>]*$", with: "", options: .regularExpression)
+        text = keepingCents(text)
         text = text.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: [.regularExpression, .caseInsensitive])
         text = text.replacingOccurrences(of: "</(p|div|tr|h[1-6]|li|blockquote)>", with: "\n", options: [.regularExpression, .caseInsensitive])
         text = text.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
@@ -216,6 +217,30 @@ public enum HTMLText {
         text = text.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
         text = text.replacingOccurrences(of: "\\n\\s*\\n\\s*\\n+", with: "\n\n", options: .regularExpression)
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Shops draw a price's cents small and raised (`€4<sup>22</sup>`, or a span classed as
+    /// its fraction), with no separator in the text: stripping the tags would read €422. The
+    /// cents get a point back, after any separator the shop did write.
+    public static func keepingCents(_ html: String) -> String {
+        // A whole-number digit, any tags between (a written "," or "." among them), then two
+        // digits in a <sup>, or in a span raised or classed as the fraction.
+        let raised = #"<sup\b[^>]*>|<span\b[^>]*(?:vertical-align\s*:\s*(?:super|top|text-top)|class\s*=\s*["'][^"']*fraction)[^>]*>"#
+        let cents = #"(\d)((?:\s*(?:<[^>]*>|[.,])){0,6}?)\s*(?:"# + raised + #")\s*(\d{2})\s*</(?:sup|span)>"#
+        guard html.range(of: "<sup|fraction|vertical-align", options: [.regularExpression, .caseInsensitive]) != nil,
+              let expression = try? NSRegularExpression(pattern: cents, options: .caseInsensitive) else { return html }
+        var result = html
+        for match in expression.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
+            guard let whole = Range(match.range, in: result), let digit = Range(match.range(at: 1), in: result),
+                  let between = Range(match.range(at: 2), in: result), let fraction = Range(match.range(at: 3), in: result) else { continue }
+            // A separator already written between the tags ("4<span>,</span><sup>22")
+            // stays; otherwise a point goes in.
+            let tags = String(result[between])
+            let written = tags.replacingOccurrences(of: "<[^>]*>", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            let separator = [".", ","].contains(written) ? written : "."
+            result.replaceSubrange(whole, with: String(result[digit]) + separator + String(result[fraction]))
+        }
+        return result
     }
 
     /// HTML mail as light Markdown, for screens with no web view (Apple Watch): headings and

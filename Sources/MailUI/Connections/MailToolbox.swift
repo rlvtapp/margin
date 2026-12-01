@@ -462,7 +462,11 @@ extension MailModel {
             ] as [String: Any]
         }
                 result["thread"] = thread.messages.map { message -> [String: Any] in
-            var text = String((body(of: message, in: thread)?.text ?? message.snippet).prefix(20_000))
+            let body = body(of: message, in: thread)
+            var text = String((body?.text ?? message.snippet).prefix(20_000))
+            // Mail saved before prices with raised cents were read right (€4<sup>22</sup> as
+            // €422): its text is made again from the HTML.
+            if let html = body?.html, HTMLText.keepingCents(html) != html { text = String(HTMLText.plain(html).prefix(20_000)) }
             // Sign-in codes never go to AI apps.
             if let code { text = Self.hidingCode(code, in: text) }
             return [
@@ -471,7 +475,7 @@ extension MailModel {
                 "cc": message.cc.map(\.headerValue).joined(separator: ", "),
                 "date": ISO8601DateFormatter().string(from: message.date),
                 "text": text,
-                "attachments": (body(of: message, in: thread)?.attachments ?? []).map(\.filename),
+                "attachments": (body?.attachments ?? []).map(\.filename),
             ]
         }
         return result

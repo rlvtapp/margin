@@ -153,15 +153,21 @@ struct LiveCardDetail: View {
     private var tint: Color { Palette.account(model.account(current.accountID)?.colorIndex ?? 0) }
 
     @Environment(\.dismiss) private var dismiss
+    /// The card's own height, measured: the popover is exactly that tall, up to `maxHeight`,
+    /// past which it scrolls. (Offering a scrolling version as well made every popover take the
+    /// taller one, with the card floating in the middle.)
+    @State private var contentHeight: CGFloat?
 
     var body: some View {
         VStack(spacing: 0) {
-            ViewThatFits(in: .vertical) {
-                content
-                ScrollView { content }.frame(height: Self.maxHeight)
+            ScrollView {
+                content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(contentHeight ?? Self.maxHeight, Self.maxHeight))
             actions
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(width: Self.width)
         .contextMenu { LiveCardMenu(model: model, card: current) }
     }
@@ -193,9 +199,9 @@ struct LiveCardDetail: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 14)
-            .padding(.bottom, 18)
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
             .overlay(alignment: .top) { Rectangle().fill(Line.hairline).frame(height: 1) }
         }
     }
@@ -224,13 +230,14 @@ struct LiveCardDetail: View {
             default: true
             }
         }.reversed().drop { if case .divider = $0.element { true } else { false } }.reversed()
-        return VStack(alignment: .leading, spacing: 20) {
+        return VStack(alignment: .leading, spacing: 16) {
             ForEach(blocks, id: \.offset) { index, block in
                 self.block(block, index: index, mark: index == blocks.first?.offset ? card : nil)
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 20)
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 16)
         .frame(width: Self.width, alignment: .leading)
     }
 

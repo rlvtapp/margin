@@ -91,6 +91,20 @@ public enum LiveCardInput {
         cards.sorted { $0.asOf < $1.asOf }.reduce(into: [LiveCard]()) { kept, card in kept = merge(card, into: kept).cards }
     }
 
+    /// Cards a new one makes redundant: one made earlier from the same mail that ran over
+    /// several days ("Amazon deliveries 4–9 Dec") while this one is a single day inside it. An
+    /// order that arrives in parts is a card per arrival; the combined one goes.
+    public static func superseded(by card: LiveCard, in cards: [LiveCard]) -> [LiveCard] {
+        let day: TimeInterval = 86_400
+        guard card.end.timeIntervalSince(card.start) <= day else { return [] }
+        let key = LiveCard.normalized(card.key)
+        return cards.filter { other in
+            LiveCard.normalized(other.key) != key && !Set(other.conversations).isDisjoint(with: card.conversations)
+                && other.end.timeIntervalSince(other.start) > day + 3600
+                && card.start >= other.start && card.start < other.end
+        }
+    }
+
     private static func block(_ f: [String: MCPValue], sourceText: String, dropped: inout [String]) -> LiveBlock? {
         let s = { (name: String) in clip(f[name]?.string, maxText) }
         switch f["type"]?.string {

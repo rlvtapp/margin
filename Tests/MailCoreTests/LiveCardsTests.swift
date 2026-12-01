@@ -130,6 +130,21 @@ import Testing
         #expect(LiveCardInput.merge(later.card, into: [made.card]).kept.logoDomain == "ah.nl")
     }
 
+    /// A card per arrival takes the combined card from the same mail off the calendar.
+    @Test func aCardPerArrivalReplacesTheCombinedOne() throws {
+        var combined = try LiveCardInput.card(Self.arguments(key: "amazon order 402", start: "2026-12-04").merging(["end": .string("2026-12-10")]) { $1 },
+                                              sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date()).card
+        combined.title = "Amazon deliveries 4–9 Dec"
+        let friday = try LiveCardInput.card(Self.arguments(key: "amazon order 402 fri 4 dec", start: "2026-12-04").merging(["end": .null]) { $1 },
+                                            sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date()).card
+        #expect(LiveCardInput.superseded(by: friday, in: [combined]).map(\.id) == [combined.id])
+        // Not from other mail, and a multi-day card never replaces anything.
+        let other = try LiveCardInput.card(Self.arguments(key: "bol order", start: "2026-12-05").merging(["end": .null]) { $1 },
+                                           sourceText: "", conversations: ["t9"], accountID: nil, asOf: Date()).card
+        #expect(LiveCardInput.superseded(by: other, in: [combined]).isEmpty)
+        #expect(LiveCardInput.superseded(by: combined, in: [friday]).isEmpty)
+    }
+
     /// Once the assistant has looked at mail for a card, that mail isn't sent again.
     @Test func checkedMailIsntWatchedAgain() throws {
         var card = try LiveCardInput.card(Self.arguments(), sourceText: "", conversations: ["t1"], senders: ["noreply@ah.nl"],

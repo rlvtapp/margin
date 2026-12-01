@@ -335,6 +335,9 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   show, then "Show N more"), `total`, `text`, `divider` and `link`. Its symbol comes from a short
   list of SF Symbols. Blocks a later version adds load as unknown and aren't drawn, so saved
   cards always open (`LiveBlock`).
+- **A card per arrival:** an order that comes in parts on different days is a card for each
+  day, holding what arrives then. Putting one on takes off a card made earlier from the same mail
+  that ran across several days with this one inside it (`LiveCardInput.superseded`).
 - **Buttons:** a card's links aren't drawn in its flow but as buttons along its bottom, always
   in reach however long the card: the first (the assistant puts tracking or manage-booking
   first) filled, the rest quieter, then Show Email, which closes the card and opens its mail.

@@ -22,11 +22,16 @@ enum LiveCardTools {
                     something arranged ahead for a later time, not a receipt for a meal or purchase handed over on the spot. \
                     A card with the same key replaces the old one (newer mail moves it on: packed, shipped, delivered). \
                     Build what it shows from blocks, in the mail's language: a header saying who and what has happened \
-                    ("Albert Heijn packed your order" / "Delivery 18:00–20:00"), a progress block when it moves through stages, \
+                    ("Albert Heijn packed your order" / "Delivery 18:00–20:00"), a progress block when it moves through stages \
+                    (always for a delivery or order: the mail's own tracker, like Ordered · Dispatched · Out for delivery · Delivered, \
+                    in its words, with current at the stage it shows reached; without one, Ordered · Shipped · Out for delivery · Delivered), \
                     facts for a few short values side by side (gate, seat, boarding time), rows or a list for the details (each item with its price and quantity, so the person sees what's coming), a total, and \
                     links (only ones written in the mail). When the mail has a track-and-trace, manage-booking, check-in or ticket link, \
                     always add it, the most useful first, labelled with what it does in a few words ("Track parcel", "Manage booking"): \
-                    links become the card's buttons. Keep it short and factual: only what the mail says. \
+                    links become the card's buttons. Keep it short and factual: only what the mail says, and say each thing once: \
+                    when the header says the order is cancelled or delivered, don't repeat it on every row or in a text block. \
+                    One card per arrival: when an order comes in parts on different days, make a card for each day (its key with the date, \
+                    like "amazon order 402-2179800 fri 4 dec") holding only what arrives then, never one card spanning them. \
                     Set finished when nothing more will happen (delivered, flown, cancelled).
                     """,
                     inputSchema: #"""
@@ -106,8 +111,10 @@ extension MailModel {
                                                   accountID: threads.first?.accountID ?? existing?.accountID, asOf: newest)
                 let result = LiveCardInput.merge(made.card, into: liveCards)
                 if result.isStale { return "A card with that key already shows newer mail (\(result.kept.asOf.formatted())); nothing changed." }
-                saveLiveCards(result.cards)
+                let replaced = LiveCardInput.superseded(by: result.kept, in: result.cards)
+                saveLiveCards(result.cards.filter { card in !replaced.contains { $0.id == card.id } })
                 var answer = "On the calendar: “\(result.kept.title)”, \(result.kept.start.formatted())."
+                if !replaced.isEmpty { answer += " Took off the combined card " + replaced.map { "“\($0.title)”" }.joined(separator: ", ") + ": each arrival is its own card." }
                 if !made.dropped.isEmpty { answer += " Left out links not found in the mail: " + made.dropped.joined(separator: ", ") }
                 return answer
             } catch let problem as LiveCardInput.Problem {

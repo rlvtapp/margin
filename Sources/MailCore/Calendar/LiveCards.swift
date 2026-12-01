@@ -51,10 +51,13 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     ]
 
     /// The same order, trip or booking: the same key, or a shared order or booking number
-    /// among the words it watches for. Models word keys differently from one mail to the next
-    /// ("amazon order 403-…" and "amazon.nl order 403-…"); the number doesn't change.
-    public func isSameThing(as other: LiveCard) -> Bool {
+    /// among the words it watches for on the same day. Models word keys differently from one
+    /// mail to the next ("amazon order 403-…" and "amazon.nl order 403-…"); the number doesn't
+    /// change. An order arriving in parts shares its number across days, and each day is its
+    /// own card, so a number alone never joins two days.
+    public func isSameThing(as other: LiveCard, calendar: Calendar = .current) -> Bool {
         if Self.normalized(key) == Self.normalized(other.key) { return true }
+        guard calendar.isDate(start, inSameDayAs: other.start) else { return false }
         let mine = Set(watchWords.map(Self.normalized).filter(Self.isReference))
         return !mine.isDisjoint(with: other.watchWords.map(Self.normalized).filter(Self.isReference))
     }
@@ -114,8 +117,8 @@ public enum LiveCardTitles: String, CaseIterable, Sendable {
     case general
 
     public static let key = "liveCardTitles"
-    /// Until the person picks: "Amazon delivery" reads at a glance on a busy calendar.
-    public static let standard = LiveCardTitles.general
+    /// Until the person picks: what's coming, since the logo beside it already says who.
+    public static let standard = LiveCardTitles.contents
 }
 
 /// One piece of a live card. Unknown kinds (from a newer version) are kept as `.unknown` and

@@ -67,7 +67,10 @@ public enum LiveCardInput {
             return (cards, card, false)
         }
         let old = cards[index]
-        guard card.asOf >= old.asOf else { return (cards, old, true) }
+        // Made again with newer instructions (`LiveCard.format`): from the same mail, though some
+        // of it may be archived now and so not read, which makes it look older. Not stale.
+        let remade = (card.format ?? 0) > (old.format ?? 0)
+        guard card.asOf >= old.asOf || remade else { return (cards, old, true) }
         // A double from the same mail under another key adds nothing new: the fuller one stays.
         if card.asOf == old.asOf, LiveCard.normalized(card.key) != LiveCard.normalized(old.key), card.blocks.count < old.blocks.count {
             var kept = old
@@ -77,6 +80,7 @@ public enum LiveCardInput {
         }
         var merged = card
         merged.id = old.id
+        merged.asOf = max(card.asOf, old.asOf)
         // The key it was first put on with stays, so later mail finds it the same way.
         merged.key = old.key
         merged.conversations = Array(Set(old.conversations + card.conversations)).sorted()

@@ -104,3 +104,19 @@ import Testing
         #expect(model.cardCandidates(now: now).isEmpty)
     }
 }
+
+/// What's coming on the calendar, unless there's no logo to say who: then the shop and kind.
+@MainActor @Suite struct LiveCardTitleTests {
+    @Test func withoutALogoTheShopStays() throws {
+        var card = try LiveCardInput.card(["key": .string("amazon 1"), "title": .string("Photo albums"),
+                                           "general_title": .string("Amazon delivery"), "start": .string("2026-12-04"),
+                                           "blocks": .array([.object(["type": .string("header"), "title": .string("Amazon")])])],
+                                          sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date()).card
+        card.logoDomain = "no-logo-here.example"
+        #expect(card.shownTitle(.contents) == "Amazon delivery")
+        #expect(card.shownTitle(.general) == "Amazon delivery")
+        // A card made before it had a second title keeps the one it has.
+        card.generalTitle = nil
+        #expect(card.shownTitle(.contents) == "Photo albums")
+    }
+}

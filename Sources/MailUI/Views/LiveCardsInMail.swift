@@ -35,7 +35,7 @@ private struct LiveCardMailRow: View {
         Button { showsCard = true } label: {
             HStack(spacing: 10) {
                 LiveCardMark(card: card, size: 22, tint: Palette.account(model.account(card.accountID)?.colorIndex ?? 0))
-                Text(verbatim: card.title(titles))
+                Text(verbatim: card.shownTitle(titles))
                     .font(TypeScale.rowStrong)
                     .foregroundStyle(card.isFinished ? Ink.secondary : Ink.primary)
                     .lineLimit(1)

@@ -189,6 +189,31 @@ import Testing
         let loaded = try JSONDecoder().decode(LiveCard.self, from: data)
         #expect((loaded.format ?? 0) < LiveCard.currentFormat)
         #expect(LiveCardInput.merge(made, into: [loaded]).kept.format == LiveCard.currentFormat)
+        // Made again from part of its mail (the rest archived): it still replaces the old one.
+        var older = made
+        older.asOf = loaded.asOf.addingTimeInterval(-3600)
+        older.title = "Photo albums"
+        let remade = LiveCardInput.merge(older, into: [loaded])
+        #expect(!remade.isStale)
+        #expect(remade.kept.title == "Photo albums")
+        #expect(remade.kept.asOf == loaded.asOf)
+    }
+
+    /// An order arriving in parts shares its number, but each day stays its own card; the same
+    /// number on the same day is the same card, however the key is worded.
+    @Test func partsOfAnOrderOnOtherDaysStaySeparate() throws {
+        func part(_ key: String, _ day: String) throws -> LiveCard {
+            var arguments = Self.arguments(key: key, start: day)
+            arguments["end"] = .null
+            arguments["watch_words"] = .array([.string("402-2179800-4849941")])
+            return try LiveCardInput.card(arguments, sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date()).card
+        }
+        let saturday = try part("amazon 402 sat", "2026-12-05")
+        let wednesday = try part("amazon 402 wed", "2026-12-09")
+        let cards = LiveCardInput.merge(wednesday, into: [saturday]).cards
+        #expect(cards.count == 2)
+        let reworded = try part("amazon.nl order 402 saturday", "2026-12-05")
+        #expect(LiveCardInput.merge(reworded, into: cards).cards.count == 2)
     }
 
     /// Once the assistant has looked at mail for a card, that mail isn't sent again.

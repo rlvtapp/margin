@@ -357,11 +357,12 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   first) filled, the rest quieter, then Show Email, which closes the card and opens its mail.
   A card without links has Show Email as its main button.
 - **Its title says what, not who:** two to four words for what's coming ("Photo albums &
-  stickers", "Dentist check-up"), or just "Delivery" when the items are too mixed to sum up, since the logo already shows the company; never the day, which
+  stickers", "Dentist check-up"), since the logo already shows the company. Too mixed to sum up, it's the shop and kind
+  ("Amazon delivery"), as it is on a card with no logo to show who (`shownTitle`); never the day, which
   the card's place shows (a weekday left at the end is taken off, `withoutTrailingDay`). Each card
-  also keeps who and what kind ("Amazon delivery"), which is what the calendar shows unless
-  Settings → AI → Calendar cards → Card titles is set to "What's coming"; switching shows at
-  once, without asking the assistant again (`LiveCardTitles`).
+  also keeps who and what kind ("Amazon delivery"), which Settings → AI → Calendar cards → Card
+  titles → "Shop and kind" shows instead; switching shows at once, without asking the assistant
+  again (`LiveCardTitles`).
 - **The company's logo:** where the mail came from a company (bezorging@mail.ah.nl is ah.nl;
   free mail like gmail.com isn't one), its logo stands in for the symbol on the bar, in the
   agenda and at the top of the card. The domain is taken from the senders on the device, never

@@ -30,9 +30,9 @@ struct LiveCardBar: View {
             .onTapGesture { showsCard = true }
             .contextMenu { LiveCardMenu(model: model, card: card) }
             .popover(isPresented: $showsCard, arrowEdge: .trailing) { LiveCardDetail(model: model, card: card) }
-            .help(card.title(titles))
+            .help(card.shownTitle(titles))
             .accessibilityElement()
-            .accessibilityLabel(Text(verbatim: "\(card.title(titles)), \(LiveCardDetail.when(card))"))
+            .accessibilityLabel(Text(verbatim: "\(card.shownTitle(titles)), \(LiveCardDetail.when(card))"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { showsCard = true }
     }
@@ -47,7 +47,7 @@ struct LiveCardChip: View {
 
     var body: some View {
         Button { showsCard = true } label: {
-            Label { Text(verbatim: card.title(titles)) } icon: {
+            Label { Text(verbatim: card.shownTitle(titles)) } icon: {
                 LiveCardMark(card: card, size: Look.size(14), tint: Ink.primary, plain: true)
             }
                 .font(.system(size: Look.size(11.5), weight: .semibold))
@@ -76,7 +76,7 @@ struct LiveCardRow: View {
         HStack(spacing: 12) {
             LiveCardMark(card: card, size: 18, tint: Palette.account(model.account(card.accountID)?.colorIndex ?? 0), plain: true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: card.title(titles)).font(.system(size: Look.size(13), weight: .medium)).foregroundStyle(Ink.primary)
+                Text(verbatim: card.shownTitle(titles)).font(.system(size: Look.size(13), weight: .medium)).foregroundStyle(Ink.primary)
                 Text(verbatim: LiveCardDetail.when(card)).font(TypeScale.caption).foregroundStyle(Ink.tertiary)
             }
             Spacer(minLength: 0)
@@ -124,6 +124,17 @@ struct LiveCardMark: View {
         }
         .accessibilityHidden(true)
         .task(id: card.logoDomain) { if let domain = card.logoDomain { await AccountLogos.shared.load(domain) } }
+    }
+}
+
+extension LiveCard {
+    /// The title on the calendar: what's coming, with the logo beside it saying who. A card
+    /// whose company has no logo (none found, or not loaded yet) shows who and what kind instead,
+    /// so the shop isn't lost.
+    @MainActor func shownTitle(_ style: LiveCardTitles) -> String {
+        guard style == .contents, generalTitle != nil else { return title(style) }
+        let hasLogo = logoDomain.flatMap { AccountLogos.shared.image(for: $0) } != nil
+        return title(hasLogo ? .contents : .general)
     }
 }
 

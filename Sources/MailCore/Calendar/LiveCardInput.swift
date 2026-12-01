@@ -53,6 +53,7 @@ public enum LiveCardInput {
                             watchSenders: Array(watched), watchWords: Array(words), asOf: asOf, updated: now,
                             isFinished: arguments["finished"]?.bool ?? false)
         card.logoDomain = LiveCard.company(of: senders)
+        card.format = LiveCard.currentFormat
         card.generalTitle = clip(arguments["general_title"]?.string.map { withoutTrailingDay($0, calendar: calendar) }, 80)
         return (card, dropped)
     }
@@ -83,6 +84,7 @@ public enum LiveCardInput {
         merged.watchWords = card.watchWords.isEmpty ? old.watchWords : card.watchWords
         merged.checkedUntil = old.checkedUntil
         merged.logoDomain = card.logoDomain ?? old.logoDomain
+        merged.format = max(card.format ?? 0, old.format ?? 0)
         merged.generalTitle = card.generalTitle ?? old.generalTitle
         cards[index] = merged
         return (cards, merged, false)

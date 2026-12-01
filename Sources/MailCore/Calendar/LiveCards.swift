@@ -15,6 +15,12 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     /// Who and what kind instead ("Amazon delivery"), for people who'd rather see that
     /// (`LiveCardTitles.general`). Nil on cards made before it was asked for.
     public var generalTitle: String?
+    /// Which instructions it was made with (`currentFormat`). An older card is made again from
+    /// its own mail, a few at a time, so cards look as new ones do without anyone asking.
+    public var format: Int?
+
+    /// Raise when the instructions change what a card holds (titles, header, progress…).
+    public static let currentFormat = 2
     /// An SF Symbol from `LiveCard.symbols`, so mail can't choose what's drawn.
     public var symbol: String
     public var start: Date

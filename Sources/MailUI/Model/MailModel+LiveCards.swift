@@ -137,6 +137,13 @@ extension MailModel {
             jobs.append((Self.updateRequest(card, conversations: fresh.prefix(3).map(\.id)), ["read_conversation", "put_card_on_calendar", "remove_calendar_card"]))
             if jobs.count == 3 { break }
         }
+        // Cards made with older instructions, made again from their own mail: still to come or
+        // from the last day, a few a pass. Marked at once, so a failed one isn't sent again.
+        for index in cards.indices where jobs.count < 3 && (cards[index].format ?? 0) < LiveCard.currentFormat
+            && cards[index].end > Date().addingTimeInterval(-86_400) {
+            cards[index].format = LiveCard.currentFormat
+            jobs.append((Self.rebuildRequest(cards[index]), ["read_conversation", "put_card_on_calendar", "remove_calendar_card"]))
+        }
         if !jobs.isEmpty { saveLiveCards(cards) }
         let candidates = Array(cardCandidates().prefix(3))
         if !candidates.isEmpty {
@@ -198,6 +205,16 @@ extension MailModel {
         thing. Skip receipts for things already done or bought on the spot (a meal or takeaway, a shop purchase), \
         adverts, anything already over, and meetings or calls with people (those are calendar events, not cards); \
         do nothing for those.
+        """
+    }
+
+    static func rebuildRequest(_ card: LiveCard) -> String {
+        """
+        This live card on the person's calendar was made with older instructions: key "\(card.key)", conversations \
+        \(card.conversations.joined(separator: ", ")). Read them with read_conversation and call put_card_on_calendar \
+        once with the same key and those conversation ids, built afresh as the tool describes now (title and \
+        general_title, the header's name and status, the progress bar, prices as the mail writes them), not copied \
+        from the old card. If the mail says it was cancelled, call remove_calendar_card with its key instead.
         """
     }
 

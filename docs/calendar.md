@@ -341,6 +341,10 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
 - **A card per arrival:** an order that comes in parts on different days is a card for each
   day, holding what arrives then. Putting one on takes off a card made earlier from the same mail
   that ran across several days with this one inside it (`LiveCardInput.superseded`).
+- **Made again when the instructions change:** each card notes which instructions made it
+  (`LiveCard.format`, `currentFormat`). An older one that's still to come or from the last day is
+  made again from its own mail in the background, three a pass, and marked at once so a failed one
+  isn't sent again: new titles, headers and bars reach existing cards without Find.
 - **In the mail:** a conversation a card came from shows it under its subject, like an
   invitation's card: "On your calendar", then a row per card (an order arriving in parts has
   one per day) with its logo, title and day or days; a row opens the card (`LiveCardsInMail`).

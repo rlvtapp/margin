@@ -178,6 +178,19 @@ import Testing
         #expect(LiveCardInput.brand("Dr. Smit") == "Dr. Smit")
     }
 
+    /// New cards say which instructions made them; saved ones from before load without it, so
+    /// they're made again.
+    @Test func cardsKnowTheirFormat() throws {
+        let made = try LiveCardInput.card(Self.arguments(), sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date()).card
+        #expect(made.format == LiveCard.currentFormat)
+        var old = made
+        old.format = nil
+        let data = try JSONEncoder().encode(old)
+        let loaded = try JSONDecoder().decode(LiveCard.self, from: data)
+        #expect((loaded.format ?? 0) < LiveCard.currentFormat)
+        #expect(LiveCardInput.merge(made, into: [loaded]).kept.format == LiveCard.currentFormat)
+    }
+
     /// Once the assistant has looked at mail for a card, that mail isn't sent again.
     @Test func checkedMailIsntWatchedAgain() throws {
         var card = try LiveCardInput.card(Self.arguments(), sourceText: "", conversations: ["t1"], senders: ["noreply@ah.nl"],

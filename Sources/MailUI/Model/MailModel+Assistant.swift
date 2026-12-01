@@ -46,9 +46,12 @@ extension MailModel {
     /// Sorting new mail is on once there's an assistant, unless the person turned it off (or on)
     /// themselves: a choice they made is never overridden.
     public func turnOnSortingUnlessChosen() {
-        guard isAssistantOn, environment.defaults.object(forKey: "sortsNewMail") == nil else { return }
+        guard isAssistantOn, !hasChosenSorting else { return }
         sortsNewMail = true
     }
+
+    /// Whether sorting new mail was ever switched on or off.
+    var hasChosenSorting: Bool { environment.defaults.object(forKey: "sortsNewMail") != nil }
 
     public func savedAPIKey(for provider: AssistantProvider) -> String? {
         environment.keychain.read(key: provider.keychainKey)

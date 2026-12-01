@@ -62,6 +62,16 @@ runs as onboarding closes); on iPhone and iPad (when the build has a push relay)
 which says why the relay exists, what it learns and never sees, and has the same switch as
 Settings → Notifications (`usesPushRelay`, docs/push.md); then **You're all set** with a summary (the assistant, or AI off, and sorting among it).
 
+### Setting up after an update (one-off, 2026.12.1)
+
+People who had Margin before onboarding asked about an assistant and sorting get the same choices
+once, as a sheet (`AssistantSetupSheet`): after the What's New sheet closes, or at launch when
+there's none. Only with AI on and no assistant beyond Apple's model, or sorting off; never for
+"Just mail", never after the new onboarding (it marks the offer as made), and never twice
+(`assistantSetup.offered.2026.12.1`). The + adds a tool at once; sorting and "From yesterday on" /
+"My whole inbox" apply on Done, so Not Now changes nothing. Remove it in a later release, with
+`isShowingAssistantSetup` and `offerAssistantSetupIfNeeded`.
+
 Each step has a small moving picture: rows of people, drawn like Margin's avatars (initials on
 their colour) with the odd VIP star and assistant sparkle, sliding past the app icon on the
 welcome (popping in from the icon with a little spring), a little window (a phone on iPhone) whose

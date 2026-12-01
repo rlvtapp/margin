@@ -1622,3 +1622,5 @@
 "From yesterday on" = "Tegnaptól";
 "Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Egyszer átnéz mindent, ami már ott van. Sok levélnél ez sokat használ az asszisztensedből.";
 "Mail from the last day, then everything new, even what arrives while you're away." = "Az elmúlt nap levelei, aztán minden új, az is, ami távollétedben érkezik.";
+"Deliveries and bookings on your calendar" = "Kiszállítások és foglalások a naptáradban";
+"Your assistant can now find orders, trips and appointments in your mail and keep them on your calendar. It needs an assistant, and sorting on." = "Az asszisztensed most már megtalálja a rendeléseket, utakat és időpontokat a leveleidben, és naprakészen tartja őket a naptáradban. Ehhez asszisztens kell, és bekapcsolt rendezés.";

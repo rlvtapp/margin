@@ -1622,3 +1622,5 @@
 "From yesterday on" = "昨日から";
 "Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "すでにあるものを一度すべて確認します。メールが多いと、アシスタントの利用量も多くなります。";
 "Mail from the last day, then everything new, even what arrives while you're away." = "過去1日のメールと、それ以降の新着すべて。留守中に届いたものも含みます。";
+"Deliveries and bookings on your calendar" = "配達や予約をカレンダーに";
+"Your assistant can now find orders, trips and appointments in your mail and keep them on your calendar. It needs an assistant, and sorting on." = "アシスタントがメールから注文、旅行、予約を見つけ、カレンダーで最新に保てるようになりました。アシスタントと振り分けのオンが必要です。";

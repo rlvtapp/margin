@@ -1622,3 +1622,5 @@
 "From yesterday on" = "Со вчерашнего дня";
 "Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "Один раз просматривает всё, что уже есть. При большом объёме почты это немало использования ассистента.";
 "Mail from the last day, then everything new, even what arrives while you're away." = "Почта за последние сутки, а затем всё новое, даже то, что придёт, пока вас нет.";
+"Deliveries and bookings on your calendar" = "Доставки и бронирования в календаре";
+"Your assistant can now find orders, trips and appointments in your mail and keep them on your calendar. It needs an assistant, and sorting on." = "Теперь ассистент может находить в почте заказы, поездки и записи и обновлять их в календаре. Для этого нужен ассистент и включённая сортировка.";

@@ -60,3 +60,41 @@ import Testing
         #expect(!model.inboxThreads(nil).contains(where: model.needsSorting))
     }
 }
+
+/// The one-off setup after updating to 2026.12.1 (remove with `AssistantSetupSheet`).
+@MainActor @Suite struct AssistantSetupOfferTests {
+    func updated() -> MailModel {
+        let model = MailModel(environment: .preview())
+        model.hasOnboarded = true
+        model.usesAI = true
+        return model
+    }
+
+    @Test func offeredOnceToPeopleWithoutSorting() {
+        let model = updated()
+        model.offerAssistantSetupIfNeeded()
+        #expect(model.isShowingAssistantSetup)
+        model.isShowingAssistantSetup = false
+        model.offerAssistantSetupIfNeeded()
+        #expect(!model.isShowingAssistantSetup)
+    }
+
+    @Test func notForJustMailOrAfterTheNewOnboarding() {
+        let justMail = updated()
+        justMail.usesAI = false
+        justMail.offerAssistantSetupIfNeeded()
+        #expect(!justMail.isShowingAssistantSetup)
+        let onboarded = updated()
+        onboarded.assistantSetupOffered = true
+        onboarded.offerAssistantSetupIfNeeded()
+        #expect(!onboarded.isShowingAssistantSetup)
+    }
+
+    @Test func notWhenAlreadySetUp() {
+        let model = updated()
+        model.addFoundAssistant(.claudeCode)
+        model.sortsNewMail = true
+        model.offerAssistantSetupIfNeeded()
+        #expect(!model.isShowingAssistantSetup)
+    }
+}

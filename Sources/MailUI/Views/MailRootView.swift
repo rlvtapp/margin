@@ -152,7 +152,9 @@ public struct MailRootView: View {
         }
         .sheet(isPresented: $model.isNewMeetingOpen) { NewMeetingView(model: model) }
         .sheet(isPresented: $model.isShowingOnboarding) { OnboardingView(model: model).interactiveDismissDisabled() }
-        .sheet(isPresented: $model.isShowingWhatsNew) { WhatsNewView(model: model) }
+        .sheet(isPresented: $model.isShowingWhatsNew, onDismiss: { model.offerAssistantSetupIfNeeded() }) { WhatsNewView(model: model) }
+        // One-off for 2026.12.1: remove in a later release.
+        .sheet(isPresented: $model.isShowingAssistantSetup) { AssistantSetupSheet(model: model) }
         .alert(Text("Margin quit unexpectedly"),
                isPresented: Binding(get: { model.pendingCrashReport != nil }, set: { if !$0 { model.pendingCrashReport = nil } })) {
             Button("Send Report…") { model.sendCrashReport() }

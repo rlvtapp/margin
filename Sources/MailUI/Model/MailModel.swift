@@ -359,6 +359,10 @@ public final class MailModel {
     public var isShowingOnboarding = false
     /// The new version's notes, open once after Margin updates (`Changelog`).
     public var isShowingWhatsNew = false
+    /// One-off for 2026.12.1: setting up an assistant and sorting, offered once to people who
+    /// had Margin before onboarding asked about them (`offerAssistantSetupIfNeeded`). Remove in a
+    /// later release, with `AssistantSetupSheet`.
+    public var isShowingAssistantSetup = false
     /// A crash report from the last time Margin quit unexpectedly, offered to send.
     public var pendingCrashReport: URL?
     /// The meeting shown on its own (one sent from here, with no message to open).
@@ -870,7 +874,11 @@ public final class MailModel {
             pictureStore.forgetMissing()
         }
         if !hasOnboarded && !environment.isPreview && !Self.hasNoWindow { isShowingOnboarding = true }
-        if !environment.isPreview && !Self.hasNoWindow { showChangelogIfUpdated() }
+        if !environment.isPreview && !Self.hasNoWindow {
+            showChangelogIfUpdated()
+            // After What's New when that opens (MailRootView), else now.
+            if !isShowingWhatsNew { offerAssistantSetupIfNeeded() }
+        }
         #if os(macOS)
         if !environment.isPreview && !Self.hasNoWindow { checkForCrash() }
         #endif

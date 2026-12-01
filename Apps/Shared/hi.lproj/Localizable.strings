@@ -1622,3 +1622,5 @@
 "From yesterday on" = "कल से";
 "Goes through everything already there, once. With a lot of mail, that's a lot of your assistant's use." = "जो पहले से है, उस सब को एक बार देखता है। बहुत मेल हो तो यह आपके सहायक का काफ़ी उपयोग करता है।";
 "Mail from the last day, then everything new, even what arrives while you're away." = "पिछले दिन का मेल, फिर सब कुछ नया, वह भी जो आपके दूर रहते आए।";
+"Deliveries and bookings on your calendar" = "आपके कैलेंडर पर डिलीवरी और बुकिंग";
+"Your assistant can now find orders, trips and appointments in your mail and keep them on your calendar. It needs an assistant, and sorting on." = "आपका सहायक अब मेल में ऑर्डर, यात्राएँ और अपॉइंटमेंट ढूँढकर उन्हें कैलेंडर पर बनाए रख सकता है। इसके लिए एक सहायक और छँटाई चालू होनी चाहिए।";

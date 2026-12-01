@@ -645,6 +645,8 @@ public struct OnboardingView: View {
 
     private func finish() {
         model.hasOnboarded = true
+        // Onboarding asked already: the one-off offer for people updating isn't for them.
+        model.assistantSetupOffered = true
         // "My whole inbox" was chosen: through it now, with its progress in Settings → Sorting.
         if model.sortsNewMail, model.sortsWholeInbox, model.isAssistantOn { model.sortNow() }
         dismiss()

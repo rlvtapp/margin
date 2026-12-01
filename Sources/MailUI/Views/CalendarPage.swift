@@ -426,7 +426,7 @@ private struct AgendaList: View {
         let upcoming = items.filter { $0.isAllDay || $0.end > now }
         let next = upcoming.first { !$0.isAllDay && $0.response != .declined }
         let reminders = model.dueReminders.filter { !$0.isDone || Calendar.current.isDateInToday($0.due) }
-        let days = Self.days(upcoming, reminders: reminders, cards: model.liveCards.filter { $0.end > now }, from: from, to: to)
+        let days = Self.days(upcoming, reminders: reminders, cards: model.shownLiveCards.filter { $0.end > now }, from: from, to: to)
         return VStack(alignment: .leading, spacing: 0) {
             if days.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {

@@ -175,7 +175,7 @@ struct MailCommand: Identifiable {
             .init(id: "help", title: "Help and feedback", symbol: "questionmark.circle", keys: [], needsThread: false) { $0.isShowingHelp = true },
             .init(id: "feedback", title: "Send feedback", symbol: "bubble.left.and.text.bubble.right", keys: [], needsThread: false) { $0.startFeedback() },
         ]
-        return commands.filter { !$0.needsAssistant || model.isAssistantOn }
+        return commands.filter { (!$0.needsAssistant || model.isAssistantOn) && ($0.id != "agent.cards" || model.makesLiveCards) }
     }
 
     /// Single-key commands, as typed (lowercase letters, symbols as themselves).

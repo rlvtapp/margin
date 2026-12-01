@@ -9,7 +9,7 @@ struct LiveCardsInMail: View {
     let thread: MailThread
 
     var body: some View {
-        let cards = model.liveCards.filter { $0.conversations.contains(thread.id) }
+        let cards = model.shownLiveCards.filter { $0.conversations.contains(thread.id) }
         if !cards.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("On your calendar")

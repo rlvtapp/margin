@@ -341,6 +341,11 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
 - **A card per arrival:** an order that comes in parts on different days is a card for each
   day, holding what arrives then. Putting one on takes off a card made earlier from the same mail
   that ran across several days with this one inside it (`LiveCardInput.superseded`).
+- **Switching them off:** Settings → AI → Calendar cards → "Put deliveries and bookings on your
+  calendar", on unless switched off (`makesLiveCards`). Off, no mail is looked at for cards, by
+  itself or with Find (which leaves ⌘K), the card tools are gone for the assistant and AI apps,
+  and the cards are hidden from the calendar and the mail but kept, back as they were when it's
+  switched on again.
 - **Made again when the instructions change:** each card notes which instructions made it
   (`LiveCard.format`, `currentFormat`). An older one that's still to come or from the last day is
   made again from its own mail in the background, three a pass, and marked at once so a failed one

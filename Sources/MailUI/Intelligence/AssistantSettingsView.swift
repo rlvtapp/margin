@@ -76,7 +76,7 @@ struct AssistantSettingsView: View {
             }
             if !added.isEmpty {
                 roles
-                LiveCardSettingsSection()
+                LiveCardSettingsSection(model: model)
             }
     }
 

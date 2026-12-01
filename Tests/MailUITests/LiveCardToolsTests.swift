@@ -120,3 +120,31 @@ import Testing
         #expect(card.shownTitle(.contents) == "Photo albums")
     }
 }
+
+/// Settings → AI → Calendar cards, switched off: nothing is looked for, the cards are hidden
+/// and kept, and the tools and Find are gone.
+@MainActor @Suite struct LiveCardSwitchTests {
+    @Test func switchedOffHidesAndStops() async throws {
+        let model = MailModel(environment: .preview())
+        await model.reload()
+        var settings = model.connectionSettings
+        settings.enabled = true
+        settings.allowChanges = true
+        model.connectionSettings = settings
+        #expect(model.makesLiveCards)
+        let thread = try #require(model.inboxThreads(nil).first)
+        let start = Date().addingTimeInterval(86_400)
+        _ = try await MailToolbox(model: model).call("put_card_on_calendar", arguments: [
+            "key": .string("shop 1"), "title": .string("Parcel"), "start": .string(MailModel.iso(start)),
+            "conversation_ids": .array([.string(thread.id)]),
+            "blocks": .array([.object(["type": .string("header"), "title": .string("Shop")])])])
+        #expect(model.liveCards(on: start).count == 1)
+        model.makesLiveCards = false
+        #expect(model.liveCards(on: start).isEmpty)
+        #expect(model.liveCards.count == 1)
+        #expect(!(await MailToolbox(model: model).tools()).contains { $0.name == "put_card_on_calendar" })
+        #expect(!MailCommand.all(for: model).contains { $0.id == "agent.cards" })
+        model.makesLiveCards = true
+        #expect(model.liveCards(on: start).count == 1)
+    }
+}

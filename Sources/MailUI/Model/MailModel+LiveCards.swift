@@ -8,6 +8,16 @@ import MailCore
 extension MailModel {
     private var liveCardFile: JSONFile<[LiveCard]> { JSONFile(url: environment.folder.appending(path: "live-cards.json")) }
 
+    /// Settings → AI → Calendar cards. On unless switched off; off, no mail is looked at for
+    /// cards (by itself or with Find) and the cards are hidden, kept for when it's on again.
+    public var makesLiveCards: Bool {
+        get { _ = actionSettingsRevision; return environment.defaults.object(forKey: "liveCards.on") as? Bool ?? true }
+        set { environment.defaults.set(newValue, forKey: "liveCards.on"); actionSettingsRevision += 1 }
+    }
+
+    /// The cards to show: none while they're switched off.
+    public var shownLiveCards: [LiveCard] { makesLiveCards ? liveCards : [] }
+
     /// Every card, soonest first.
     public var liveCards: [LiveCard] {
         if let liveCardStore { return liveCardStore }
@@ -26,7 +36,7 @@ extension MailModel {
     public func liveCards(on day: Date) -> [LiveCard] {
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
-        return liveCards.filter { $0.start < end && $0.end > start }
+        return shownLiveCards.filter { $0.start < end && $0.end > start }
     }
 
     public func removeLiveCard(_ card: LiveCard) {
@@ -47,6 +57,7 @@ extension MailModel {
     /// Asks the person's assistant to look through recent mail for deliveries, trips and
     /// bookings and put each on the calendar.
     public func findLiveCards() {
+        guard makesLiveCards else { return }
         // Apple's on-device model can't hold a card's blocks; a bigger one does it, or the run
         // says what to set up.
         startAgent(.cards, request: String(localized: "Find deliveries and bookings", table: "Calendar"),
@@ -117,6 +128,7 @@ extension MailModel {
     /// Only while the assistant is on and a model that can take actions is set up, never with
     /// Apple's on-device model, and never alongside another run.
     func refreshLiveCards() async {
+        guard makesLiveCards else { return }
         fillInLogos()
         guard liveCardRefresh == nil, agentTask == nil, canAskAgent, let choice = actionChoices().first, !choice.model.isCompact else { return }
         let recent = Date().addingTimeInterval(-14 * 86_400)

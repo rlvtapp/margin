@@ -116,7 +116,7 @@ struct MailToolbox: MCPToolbox {
         tools += RuleTools.tools(allowChanges: settings.allowChanges)
         tools += PeopleTools.tools()
         tools += CalendarTools.tools(allowChanges: settings.allowChanges)
-        tools += LiveCardTools.tools(allowChanges: settings.allowChanges)
+        if await model.makesLiveCards { tools += LiveCardTools.tools(allowChanges: settings.allowChanges) }
         if settings.allowChanges { tools += AgentTools.changing() }
         if settings.allowSettings { tools += AgentTools.settings() }
         if settings.allowSending {

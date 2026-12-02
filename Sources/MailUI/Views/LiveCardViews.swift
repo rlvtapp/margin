@@ -147,8 +147,14 @@ extension LiveCard {
 struct LiveCardMenu: View {
     let model: MailModel
     let card: LiveCard
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        // Tracking first: what's most often wanted, without opening the card.
+        if let track = card.trackingLink {
+            Button(String(localized: "Track Package", table: "Calendar")) { openURL(track.url) }
+            Divider()
+        }
         Text("Updated \(card.updated.formatted(.relative(presentation: .named)))", tableName: "Calendar")
         Divider()
         if !card.conversations.isEmpty {
@@ -203,8 +209,10 @@ struct LiveCardDetail: View {
     @ViewBuilder
     private var actions: some View {
         let card = current
-        let links = card.blocks.compactMap { block -> (label: String, url: URL)? in
-            if case .link(let label, let url) = block { (label, url) } else { nil }
+        // The tracking link leads, whatever order the assistant put them in.
+        let track = card.trackingLink
+        let links = (track.map { [$0] } ?? []) + card.blocks.compactMap { block -> (label: String, url: URL)? in
+            if case .link(let label, let url) = block, url != track?.url { (label, url) } else { nil }
         }
         if !links.isEmpty || !card.conversations.isEmpty || !inWindow {
             VStack(spacing: 8) {

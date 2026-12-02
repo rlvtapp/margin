@@ -138,3 +138,23 @@ extension LiveCard {
         }
     }
 }
+
+extension LiveCard {
+    /// Words a tracking link says what it is with, in its label or its address, in the
+    /// languages Margin speaks.
+    static let trackingWords = [
+        "track", "trace", "volg", "zending", "sendung", "verfolg", "suivi", "suivre", "seguimiento", "seguir", "rastre",
+        "traccia", "tracciamento", "śledź", "śledzen", "отслед", "spåra", "takip", "nyomon", "追踪", "追蹤", "追跡", "조회", "ट्रैक",
+    ]
+
+    /// The card's track-and-trace link, when it has one: by what its button says, or its address.
+    public var trackingLink: (label: String, url: URL)? {
+        let links = blocks.compactMap { block -> (label: String, url: URL)? in
+            if case .link(let label, let url) = block { (label, url) } else { nil }
+        }
+        return links.first { link in
+            let label = link.label.lowercased(), address = link.url.absoluteString.lowercased()
+            return Self.trackingWords.contains { label.contains($0) || address.contains($0) }
+        }
+    }
+}

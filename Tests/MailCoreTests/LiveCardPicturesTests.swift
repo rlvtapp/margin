@@ -37,6 +37,20 @@ import Testing
         #expect(LiveCardPictures.pictures(for: ["UGREEN 40Gbbps NVMe Gehäuse compa…"], in: [html]).first?.link == links["UGREEN 40Gbbps NVMe Gehäuse compa…"])
     }
 
+    /// The tracking link, by what its button says or where it goes, in the mail's language.
+    @Test func findsTheTrackingLink() throws {
+        func card(_ links: [(String, String)]) throws -> LiveCard {
+            let blocks: [MCPValue] = links.map { .object(["type": .string("link"), "label": .string($0.0), "url": .string($0.1)]) }
+            let source = links.map(\.1).joined(separator: " ")
+            return try LiveCardInput.card(["key": .string("k"), "title": .string("Parcel"), "start": .string("2026-12-07"), "blocks": .array(blocks)],
+                                          sourceText: source, conversations: ["c"], accountID: nil, asOf: Date()).card
+        }
+        let amazon = try card([("View order", "https://www.amazon.nl/orders/1"), ("Track package", "https://www.amazon.nl/progress-tracker/package/x")])
+        #expect(amazon.trackingLink?.label == "Track package")
+        #expect(try card([("Volg je pakket", "https://jouw.postnl.nl/x")]).trackingLink != nil)
+        #expect(try card([("Bestelling bekijken", "https://www.bol.com/nl/rnwy/account/bestellingen")]).trackingLink == nil)
+    }
+
     @Test func leavesOutPixelsRecommendationsAndPlainHTTP() {
         let images = LiveCardPictures.images(in: Self.html)
         #expect(!images.contains { $0.url.absoluteString.contains("pixel.gif") })

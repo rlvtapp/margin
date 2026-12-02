@@ -30,8 +30,27 @@ private struct LiveCardMailRow: View {
     let card: LiveCard
     @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.standard
     @State private var showsCard = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        HStack(spacing: 8) {
+            row
+            // Track straight from the mail.
+            if let track = card.trackingLink, !card.isCollapsed() {
+                Button(String(localized: "Track", table: "Calendar")) { openURL(track.url) }
+                    .buttonStyle(.plain)
+                    .font(TypeScale.label.weight(.semibold))
+                    .foregroundStyle(Ink.primary)
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(Fill.two, in: Capsule())
+                    .help(track.url.absoluteString)
+                    .contextMenu { CopyLinkButton(model: model, url: track.url) }
+            }
+        }
+    }
+
+    private var row: some View {
         Button { showsCard = true } label: {
             HStack(spacing: 10) {
                 LiveCardMark(card: card, size: 22, tint: Palette.account(model.account(card.accountID)?.colorIndex ?? 0))

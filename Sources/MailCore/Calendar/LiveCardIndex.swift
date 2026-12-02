@@ -82,78 +82,138 @@ extension LiveCard {
 }
 
 /// Small changes to a card, made by Margin itself rather than by putting the whole card again:
-/// a new status or stage, items cancelled, a new total or time, finished.
+/// a new status or stage, items cancelled or moving on, a new total or time, finished.
 public enum LiveCardEdit {
-    public static func apply(_ arguments: [String: MCPValue], to card: LiveCard, now: Date = Date()) throws -> (card: LiveCard, done: [String]) {
+    typealias Step = @Sendable (inout LiveCard, [String: MCPValue]) throws -> String?
+
+    /// `strict`, as the tool calls it: anything that doesn't fit the card is an error, said back
+    /// to the model. Not strict, as a replay applies it: the parts that fit are applied, the rest
+    /// passed over.
+    public static func apply(_ arguments: [String: MCPValue], to card: LiveCard, now: Date = Date(),
+                             strict: Bool = true) throws -> (card: LiveCard, done: [String]) {
         var card = card
         var done: [String] = []
-        if let status = LiveCardInput.clip(arguments["status"]?.string, 80) {
-            guard let index = card.blocks.firstIndex(where: { if case .header = $0 { true } else { false } }),
-                  case .header(let title, _, let subtitle) = card.blocks[index] else { throw LiveCardInput.Problem("The card has no header to put a status in.") }
-            card.blocks[index] = .header(title: title, status: status, subtitle: subtitle)
-            done.append("status")
-        }
-        if let current = arguments["progress"]?.int {
-            guard let index = card.blocks.firstIndex(where: { if case .progress = $0 { true } else { false } }),
-                  case .progress(let steps, _) = card.blocks[index] else { throw LiveCardInput.Problem("The card has no progress bar.") }
-            card.blocks[index] = .progress(steps: steps, current: max(0, min(current, steps.count - 1)))
-            done.append("progress")
-        }
-        let removing = (arguments["remove_items"]?.arrayValue ?? []).compactMap(\.string)
-            .map { $0.lowercased().trimmingCharacters(in: .whitespaces) }.filter { $0.count >= 3 }
-        if !removing.isEmpty {
-            var removed = 0
-            func keep(_ row: LiveRow) -> Bool {
-                let label = row.label.lowercased()
-                let gone = removing.contains { label.contains($0) || $0.contains(label) }
-                if gone { removed += 1 }
-                return !gone
-            }
-            card.blocks = card.blocks.compactMap { block in
-                switch block {
-                case .list(let title, let rows): return .list(title: title, rows: rows.filter(keep))
-                case .row(let row): return keep(row) ? block : nil
-                default: return block
+        for step in steps {
+            var changed = card
+            do {
+                if let what = try step(&changed, arguments) {
+                    card = changed
+                    done.append(what)
                 }
-            }
-            guard removed > 0 else {
-                let items = card.blocks.flatMap { block -> [String] in
-                    switch block {
-                    case .list(_, let rows): rows.map(\.label)
-                    case .row(let row): [row.label]
-                    default: []
-                    }
-                }
-                throw LiveCardInput.Problem("No item on the card matches. Its items: " + items.joined(separator: "; "))
-            }
-            card.blocks.removeAll { if case .list(_, let rows) = $0 { rows.isEmpty } else { false } }
-            done.append("removed \(removed) item\(removed == 1 ? "" : "s")")
+            } catch where !strict {}
         }
-        if let total = LiveCardInput.clip(arguments["total"]?.string, 40) {
-            guard let index = card.blocks.firstIndex(where: { if case .total = $0 { true } else { false } }),
-                  case .total(let label, _) = card.blocks[index] else { throw LiveCardInput.Problem("The card has no total.") }
-            card.blocks[index] = .total(label: label, value: total)
-            done.append("total")
+        guard !done.isEmpty else {
+            if strict { throw LiveCardInput.Problem("Nothing to change: give status, progress, remove_items, items, total, start or finished.") }
+            return (card, [])
         }
-        if let text = arguments["start"]?.string {
-            guard let start = LiveCardInput.date(text) else { throw LiveCardInput.Problem("“start” must be an ISO 8601 date or date and time.") }
-            let allDay = arguments["all_day"]?.bool ?? (text.count <= 10)
-            let length = card.end.timeIntervalSince(card.start)
-            var end = arguments["end"]?.string.flatMap(LiveCardInput.date)
-                ?? (allDay ? Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: start)) ?? start
-                           : start.addingTimeInterval(card.isAllDay ? 3600 : length))
-            if end <= start { end = start.addingTimeInterval(allDay ? 86_400 : 1800) }
-            guard end.timeIntervalSince(start) <= LiveCardInput.maxSpan else { throw LiveCardInput.Problem("A card can cover two weeks at most.") }
-            (card.start, card.end, card.isAllDay) = (start, end, allDay)
-            done.append("time")
-        }
-        if let finished = arguments["finished"]?.bool {
-            card.isFinished = finished
-            done.append(finished ? "finished" : "not finished")
-        }
-        guard !done.isEmpty else { throw LiveCardInput.Problem("Nothing to change: give status, progress, remove_items, total, start or finished.") }
         card.updated = now
         card.asOf = max(card.asOf, now)
         return (card, done)
+    }
+
+    static let steps: [Step] = [status, progress, removeItems, total, time, items, finished]
+
+    static func status(_ card: inout LiveCard, _ arguments: [String: MCPValue]) throws -> String? {
+        guard let status = LiveCardInput.clip(arguments["status"]?.string, 80) else { return nil }
+        guard let index = card.blocks.firstIndex(where: { if case .header = $0 { true } else { false } }),
+              case .header(let title, _, let subtitle) = card.blocks[index] else { throw LiveCardInput.Problem("The card has no header to put a status in.") }
+        card.blocks[index] = .header(title: title, status: status, subtitle: subtitle)
+        return "status"
+    }
+
+    static func progress(_ card: inout LiveCard, _ arguments: [String: MCPValue]) throws -> String? {
+        guard let current = arguments["progress"]?.int else { return nil }
+        guard let index = card.blocks.firstIndex(where: { if case .progress = $0 { true } else { false } }),
+              case .progress(let steps, _) = card.blocks[index] else { throw LiveCardInput.Problem("The card has no progress bar.") }
+        card.blocks[index] = .progress(steps: steps, current: max(0, min(current, steps.count - 1)))
+        return "progress"
+    }
+
+    static func removeItems(_ card: inout LiveCard, _ arguments: [String: MCPValue]) throws -> String? {
+        let removing = (arguments["remove_items"]?.arrayValue ?? []).compactMap(\.string)
+            .map { $0.lowercased().trimmingCharacters(in: .whitespaces) }.filter { $0.count >= 3 }
+        guard !removing.isEmpty else { return nil }
+        var removed = 0
+        func keep(_ row: LiveRow) -> Bool {
+            let gone = removing.contains { LiveItem.name(row.label, matches: $0) }
+            if gone { removed += 1 }
+            return !gone
+        }
+        let labels = card.blocks.flatMap { block -> [String] in
+            switch block {
+            case .list(_, let rows): rows.map(\.label)
+            case .row(let row): [row.label]
+            default: []
+            }
+        }
+        card.blocks = card.blocks.compactMap { block in
+            switch block {
+            case .list(let title, let rows): .list(title: title, rows: rows.filter(keep))
+            case .row(let row): keep(row) ? block : nil
+            default: block
+            }
+        }
+        // The data keeps them, marked cancelled: what was ordered doesn't change.
+        var marked = 0
+        if var items = card.items {
+            for index in items.indices where items[index].state != LiveItem.State.cancelled.rawValue && removing.contains(where: items[index].isNamed) {
+                items[index].state = LiveItem.State.cancelled.rawValue
+                marked += 1
+            }
+            card.items = items
+        }
+        guard removed > 0 || marked > 0 else {
+            throw LiveCardInput.Problem("No item on the card matches. Its items: " + labels.joined(separator: "; "))
+        }
+        card.blocks.removeAll { if case .list(_, let rows) = $0 { rows.isEmpty } else { false } }
+        let count = max(removed, marked)
+        return "removed \(count) item\(count == 1 ? "" : "s")"
+    }
+
+    static func total(_ card: inout LiveCard, _ arguments: [String: MCPValue]) throws -> String? {
+        guard let total = LiveCardInput.clip(arguments["total"]?.string, 40) else { return nil }
+        guard let index = card.blocks.firstIndex(where: { if case .total = $0 { true } else { false } }),
+              case .total(let label, _) = card.blocks[index] else { throw LiveCardInput.Problem("The card has no total.") }
+        card.blocks[index] = .total(label: label, value: total)
+        card.total = total
+        return "total"
+    }
+
+    static func time(_ card: inout LiveCard, _ arguments: [String: MCPValue]) throws -> String? {
+        guard let text = arguments["start"]?.string else { return nil }
+        guard let start = LiveCardInput.date(text) else { throw LiveCardInput.Problem("“start” must be an ISO 8601 date or date and time.") }
+        let allDay = arguments["all_day"]?.bool ?? (text.count <= 10)
+        let length = card.end.timeIntervalSince(card.start)
+        var end = arguments["end"]?.string.flatMap(LiveCardInput.date)
+            ?? (allDay ? Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: start)) ?? start
+                       : start.addingTimeInterval(card.isAllDay ? 3600 : length))
+        if end <= start { end = start.addingTimeInterval(allDay ? 86_400 : 1800) }
+        guard end.timeIntervalSince(start) <= LiveCardInput.maxSpan else { throw LiveCardInput.Problem("A card can cover two weeks at most.") }
+        (card.start, card.end, card.isAllDay) = (start, end, allDay)
+        return "time"
+    }
+
+    /// Items moving on by themselves: one dispatched, another delivered, a quantity changed.
+    static func items(_ card: inout LiveCard, _ arguments: [String: MCPValue]) throws -> String? {
+        let changes = (arguments["items"]?.arrayValue ?? []).compactMap(LiveItem.parse)
+        guard !changes.isEmpty else { return nil }
+        var items = card.items ?? []
+        for change in changes {
+            if let index = items.firstIndex(where: { $0.isNamed(change.name) }) {
+                items[index].state = change.state ?? items[index].state
+                items[index].quantity = change.quantity ?? items[index].quantity
+                items[index].price = change.price ?? items[index].price
+            } else {
+                items.append(change)
+            }
+        }
+        card.items = items
+        return "items"
+    }
+
+    static func finished(_ card: inout LiveCard, _ arguments: [String: MCPValue]) throws -> String? {
+        guard let finished = arguments["finished"]?.bool else { return nil }
+        card.isFinished = finished
+        return finished ? "finished" : "not finished"
     }
 }

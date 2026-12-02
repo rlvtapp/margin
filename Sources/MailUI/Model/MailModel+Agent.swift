@@ -170,9 +170,12 @@ extension MailModel {
         }
         let attribution = agent.attribution
         let tools = await toolbox.tools()
+        let runID = UUID().uuidString
         let perform: AgentToolRunner = { [weak self] call in
             guard let self else { return AgentToolResult(callID: call.id, name: call.name, text: "Margin closed.", isError: true) }
-            return await self.runAgentTool(call, toolbox: toolbox, attribution: attribution)
+            return await LiveCardRun.$by.withValue(attribution) {
+                await LiveCardRun.$id.withValue(runID) { await self.runAgentTool(call, toolbox: toolbox, attribution: attribution) }
+            }
         }
         return try await agent.run(instructions: instructions, request: task, tools: tools,
                                    maxSteps: kind == .request ? 25 : 40, perform: perform)

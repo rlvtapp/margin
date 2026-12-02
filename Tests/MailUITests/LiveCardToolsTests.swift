@@ -40,6 +40,37 @@ import Testing
         #expect(model.liveCards.isEmpty)
     }
 
+    /// Every change is an event, kept; the cards are what they come to, made again the same
+    /// way at any time without asking a model.
+    @Test func changesAreEventsAndReplay() async throws {
+        let model = await model(changes: true)
+        let toolbox = MailToolbox(model: model)
+        let thread = try #require(model.inboxThreads(nil).first)
+        let start = Date().addingTimeInterval(86_400)
+        var put = card(key: "Shop order 402-7935778-5594766", thread: thread.id, start: start)
+        put["reference"] = .string("402-7935778-5594766")
+        put["blocks"] = .array([
+            .object(["type": .string("header"), "title": .string("Shop"), "status": .string("has confirmed your order")]),
+            .object(["type": .string("list"), "rows": .array([.object(["label": .string("Photo album")]), .object(["label": .string("Label sheets")])])]),
+        ])
+        _ = try await toolbox.call("put_card_on_calendar", arguments: put)
+        _ = try await toolbox.call("edit_calendar_card", arguments: [
+            "reference": .string("402 7935778 5594766"), "remove_items": .array([.string("photo album")]),
+            "status": .string("has cancelled an item"), "conversation_ids": .array([.string(thread.id)]),
+        ])
+        #expect(model.liveCardEvents.map(\.action) == [.put, .edit])
+        #expect(model.liveCardHistory(of: "402-7935778-5594766").count == 2)
+        let shown = model.liveCards
+        model.replayLiveCards()
+        #expect(model.liveCards == shown)
+        #expect(shown.first?.blocks.contains(.header(title: "Shop", status: "has cancelled an item", subtitle: nil)) == true)
+        // Taken off by the person: an event too, and a replay doesn't bring it back.
+        model.removeLiveCard(try #require(shown.first))
+        model.replayLiveCards()
+        #expect(model.liveCards.isEmpty)
+        #expect(model.liveCardEvents.count == 3)
+    }
+
     /// An update from newer mail keeps the tracking link the first mail had, though the new mail
     /// doesn't contain it, and a link in neither is still dropped.
     @Test func updatesKeepLinksFromEarlierMail() async throws {

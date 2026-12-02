@@ -50,6 +50,8 @@ enum LiveCardTools {
                       "general_title":{"type":"string","description":"The same card named by who and what kind instead, in the mail's language, like 'Amazon delivery', 'KLM flight', 'Dentist appointment' (some people choose to see this). No day or date."},
                       "reference":{"type":"string","description":"The order, booking or reservation number as the mail writes it ('402-7935778-5594766', 'ABC12D'). Always give it when the mail has one: Margin finds the card by it when newer mail about that order comes."},
                       "kind":{"type":"string","enum":["delivery","pickup","flight","train","stay","table","appointment","ticket","rental","other"]},
+                      "items":{"type":"array","maxItems":200,"description":"What was ordered or booked, as data (the list block shows it): each with name, quantity, price as the mail writes it, and state.","items":{"type":"object","properties":{"name":{"type":"string"},"quantity":{"type":"integer"},"price":{"type":"string"},"state":{"type":"string","enum":["ordered","dispatched","out_for_delivery","delivered","cancelled","returned"]}},"required":["name"]}},
+                      "total":{"type":"string","description":"The total as the mail writes it."},
                       "symbol":{"type":"string","enum":["shippingbox","box.truck","airplane","tram","car","bed.double","fork.knife","ticket","bag","cross.case","wrench.and.screwdriver","doc.text","creditcard","calendar","star"]},
                       "start":{"type":"string","description":"ISO 8601 with offset; a date alone (2026-12-01) only when the mail gives no time. When it gives a window ('between 6 pm and 10 pm'), start is the window's start and end its end, not a whole day. The date or time the mail gives for the thing itself (delivery window, departure, booking), never when the mail was sent. When the mail gives none, don't put a card on."},
                       "end":{"type":"string","description":"ISO 8601; the end of the window. Defaults to an hour after start."},
@@ -84,6 +86,7 @@ enum LiveCardTools {
                       "status":{"type":"string","description":"The header's status, like 'has dispatched your order'."},
                       "progress":{"type":"integer","description":"The progress bar's current step, from 0."},
                       "remove_items":{"type":"array","items":{"type":"string"},"description":"Items to take off (cancelled), by their name on the card."},
+                      "items":{"type":"array","description":"Items whose state, quantity or price changed (one dispatched, another delivered), by name.","items":{"type":"object","properties":{"name":{"type":"string"},"quantity":{"type":"integer"},"price":{"type":"string"},"state":{"type":"string","enum":["ordered","dispatched","out_for_delivery","delivered","cancelled","returned"]}},"required":["name"]}},
                       "total":{"type":"string","description":"The new total, as the mail writes it."},
                       "start":{"type":"string"},"end":{"type":"string"},"all_day":{"type":"boolean"},
                       "finished":{"type":"boolean"},
@@ -92,7 +95,7 @@ enum LiveCardTools {
                     """#),
             MCPTool(name: "remove_calendar_card",
                     description: "Takes a live card off the calendar, by its key from list_calendar_cards.",
-                    inputSchema: #"{"type":"object","properties":{"key":{"type":"string"}},"required":["key"],"additionalProperties":false}"#),
+                    inputSchema: #"{"type":"object","properties":{"key":{"type":"string"},"conversation_ids":{"type":"array","items":{"type":"string"},"description":"The mail that says so (a cancellation), for when it happened."}},"required":["key"],"additionalProperties":false}"#),
         ]
         return tools
     }
@@ -110,12 +113,18 @@ extension MailModel {
             return json(liveCards.matching(query).map(Self.cardJSON))
         case "edit_calendar_card":
             let card = try cardToEdit(arguments)
+            let source = await cardEventMail(arguments)
             do {
-                var edited = try LiveCardEdit.apply(arguments, to: card)
-                let added = (arguments["conversation_ids"]?.arrayValue ?? []).compactMap(\.string).filter { !card.conversations.contains($0) }
-                edited.card.conversations += added.prefix(10 - min(10, card.conversations.count))
-                saveLiveCards(liveCards.map { $0.id == card.id ? edited.card : $0 })
-                return "Changed “\(edited.card.title)” (\(edited.card.start.formatted(date: .abbreviated, time: .omitted))): " + edited.done.joined(separator: ", ") + "."
+                // Checked against the card as it is now, so a change that doesn't fit is said at once.
+                let edited = try LiveCardEdit.apply(arguments, to: card)
+                recordLiveCardEvent(LiveCardEvent(action: .edit, mailDate: source.date, sequence: 0, target: card.key,
+                                                  conversations: source.conversations, messages: source.messages,
+                                                  references: card.allReferences, input: .object(arguments)))
+                var answer = "Changed “\(edited.card.title)” (\(edited.card.start.formatted(date: .abbreviated, time: .omitted))): " + edited.done.joined(separator: ", ") + "."
+                if let later = liveCardEvents.last(where: { $0.replacedBy == nil && $0.mailDate > source.date && $0.target.map(LiveCard.normalized) == LiveCard.normalized(card.key) }) {
+                    answer += " Newer mail (\(later.mailDate.formatted())) changed it after this, so that still shows."
+                }
+                return answer
             } catch let problem as LiveCardInput.Problem {
                 throw MCPToolError(problem.message)
             }
@@ -154,11 +163,17 @@ extension MailModel {
                                                       return thread.messages.map(\.from.address).filter { !mine.contains($0.lowercased()) }
                                                   },
                                                   accountID: threads.first?.accountID ?? existing?.accountID, asOf: newest)
-                let result = LiveCardInput.merge(made.card, into: liveCards)
-                if result.isStale { return "A card with that key already shows newer mail (\(result.kept.asOf.formatted())); nothing changed." }
-                let replaced = LiveCardInput.superseded(by: result.kept, in: result.cards)
-                saveLiveCards(result.cards.filter { card in !replaced.contains { $0.id == card.id } })
-                var answer = "On the calendar: “\(result.kept.title)”, \(result.kept.start.formatted())."
+                let before = liveCards
+                let preview = LiveCardInput.merge(made.card, into: before)
+                let replaced = LiveCardInput.superseded(by: preview.kept, in: preview.cards)
+                // Kept whatever its date: mail older than the card's goes in its place among the
+                // card's events, and the newer ones are applied after it again.
+                recordLiveCardEvent(LiveCardEvent(action: .put, mailDate: newest, sequence: 0, conversations: threads.map(\.id),
+                                                  messages: threads.flatMap { $0.messages.map(\.id) },
+                                                  references: made.card.allReferences, input: .object(arguments), card: made.card))
+                let shown = liveCards.first { $0.isSameThing(as: made.card) } ?? made.card
+                var answer = "On the calendar: “\(shown.title)”, \(shown.start.formatted())."
+                if preview.isStale { answer += " Newer mail about it (\(preview.kept.asOf.formatted())) was applied after this one, so the card shows that." }
                 if !replaced.isEmpty { answer += " Took off the combined card " + replaced.map { "“\($0.title)”" }.joined(separator: ", ") + ": each arrival is its own card." }
                 if !made.dropped.isEmpty { answer += " Left out links not found in the mail: " + made.dropped.joined(separator: ", ") }
                 return answer
@@ -167,14 +182,33 @@ extension MailModel {
             }
         case "remove_calendar_card":
             let key = LiveCard.normalized(arguments["key"]?.string ?? "")
-            guard liveCards.contains(where: { LiveCard.normalized($0.key) == key }) else {
+            guard let card = liveCards.first(where: { LiveCard.normalized($0.key) == key }) else {
                 throw MCPToolError("No card with that key. Use list_calendar_cards.")
             }
-            saveLiveCards(liveCards.filter { LiveCard.normalized($0.key) != key })
+            let source = await cardEventMail(arguments)
+            recordLiveCardEvent(LiveCardEvent(action: .remove, mailDate: source.date, sequence: 0, target: card.key,
+                                              conversations: source.conversations, messages: source.messages,
+                                              references: card.allReferences, input: .object(arguments)))
             return "Removed."
         default:
             return nil
         }
+    }
+
+    /// The mail a change comes from, for its place in the card's events: its newest message's
+    /// date, or now when none is named.
+    func cardEventMail(_ arguments: [String: MCPValue]) async -> (date: Date, conversations: [String], messages: [String]) {
+        var threads: [MailThread] = []
+        for id in (arguments["conversation_ids"]?.arrayValue ?? []).compactMap(\.string).prefix(10) {
+            if let thread = try? await toolThread(id) { threads.append(thread) }
+        }
+        let messages = threads.flatMap(\.messages)
+        // The mail this change is from: the messages not read into events before (a shop's
+        // updates often share a thread), or, when it's all been read, the lot.
+        let read = LiveCardLedger.readMessages(liveCardEvents)
+        let fresh = messages.filter { !read.contains($0.id) }
+        let from = fresh.isEmpty ? messages : fresh
+        return (from.map(\.date).max() ?? Date(), threads.map(\.id), from.map(\.id))
     }
 
     /// The card an edit is for: by key, or by order number and, for an order over several days, the day.
@@ -201,6 +235,13 @@ extension MailModel {
                 "end": ISO8601DateFormatter().string(from: card.end), "all_day": card.isAllDay, "finished": card.isFinished,
                 "conversation_ids": card.conversations, "watch_senders": card.watchSenders, "watch_words": card.watchWords,
                 "references": card.allReferences, "kind": card.kind ?? "", "company": card.logoDomain ?? "",
+                "items": (card.items ?? []).map { item -> [String: Any] in
+                    var row: [String: Any] = ["name": item.name]
+                    if let quantity = item.quantity { row["quantity"] = quantity }
+                    if let price = item.price { row["price"] = price }
+                    if let state = item.state { row["state"] = state }
+                    return row
+                }, "total": card.total ?? "",
                 "blocks": blocks]
     }
 }

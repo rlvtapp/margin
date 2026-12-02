@@ -689,6 +689,7 @@ public final class MailModel {
     var calendarStore: [CalendarEntry]?
     /// Live cards on the calendar, loaded on first use.
     var liveCardStore: [LiveCard]?
+    var liveCardEventStore: [LiveCardEvent]?
     /// Orders and Travel mail already looked at for a new card, loaded on first use.
     var liveCardSeenStore: [String: Date]?
     var liveCardRefresh: Task<Void, Never>?

@@ -320,11 +320,30 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   in ⌘K, starts an assistant run that may only search and read mail and put cards on the calendar
   (like Sort my mail, it needs no switch in Settings). With "Allow changes" on, anything typed to
   the assistant ("put my Albert Heijn delivery on the calendar") and AI apps over MCP can use the
-  same tools: `list_calendar_cards`, `put_card_on_calendar`, `remove_calendar_card`. The Find run
+  same tools: `list_calendar_cards`, `put_card_on_calendar`, `edit_calendar_card`, `remove_calendar_card`. The Find run
   also puts on what's already over from the last 30 days, marked finished, so past days show
   them (and it can be tried on mail that's already arrived); cards from sorting are only for
-  what's still to come. It also makes the cards already there again from their mail, so cards
-  made under older instructions (or from text read wrongly then) come out as a new card would.
+  what's still to come. Cards made under older instructions are made again from their own
+  mail by Margin itself, a few at a time (`LiveCard.currentFormat`).
+- **Kept as events, replayed:** nothing changes a card directly. Every `put_card_on_calendar`,
+  `edit_calendar_card` and `remove_calendar_card` (and taking one off by hand) is saved as an
+  event in `live-card-events.json`: the model's input exactly as sent, the card as made then
+  (links checked, company read), the conversations and message ids it was read from, the mail's
+  date, the order or booking numbers, who made it (`by`, the run), the instructions version and
+  when (`LiveCardEvent`). The cards are what the events come to, applied in the order the mail
+  was sent, the order they were saved in breaking ties (`LiveCardLedger.project`). A mail found
+  late is read once and lands in its place; everything around it is replayed on the Mac, never
+  asked again. Reading a mail again (a rebuild) replaces that reading's events from an earlier
+  run and keeps the old ones, marked `replacedBy`; nothing is deleted. Cards from before the
+  events become one event each. Find deliveries and bookings replays first and only reads what
+  isn't a card's mail yet. `liveCardHistory(of:)` gives an order's events, oldest first.
+- **Found by order number:** each card keeps its order, booking or tracking numbers
+  (`references`, also read from its header on older cards), its kind, its company, and what was
+  ordered as data (`items`: name, quantity, price, state, with a cancelled item kept and marked)
+  and the total. `LiveCardQuery` and `list_calendar_cards` filter by them. New mail naming an
+  order number goes only to that order's cards, all its days in one job, and small news is an
+  `edit_calendar_card` (status, stage, items cancelled or moving on, total, time, finished).
+  The same order on the same day is one card.
 - **Only things arranged ahead:** a card needs a date or time the mail gives for the thing
   itself (a delivery window, a departure, a booking), never when the mail was sent. Receipts
   for something bought and handed over on the spot (a meal or takeaway, a shop purchase) get no

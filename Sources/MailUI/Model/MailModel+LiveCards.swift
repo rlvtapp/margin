@@ -18,18 +18,92 @@ extension MailModel {
     /// The cards to show: none while they're switched off.
     public var shownLiveCards: [LiveCard] { makesLiveCards ? liveCards : [] }
 
-    /// Every card, soonest first.
+    /// Every card, soonest first: what the events come to (`replayLiveCards`), with what this
+    /// Mac noted on them since (mail looked at, logos).
     public var liveCards: [LiveCard] {
         if let liveCardStore { return liveCardStore }
         let loaded = environment.isPreview ? [] : LiveCardInput.collapsed(liveCardFile.load() ?? []).sorted { $0.start < $1.start }
         liveCardStore = loaded
-        return loaded
+        if !environment.isPreview, !liveCardEvents.isEmpty { replayLiveCards() }
+        return liveCardStore ?? loaded
     }
 
     func saveLiveCards(_ cards: [LiveCard]) {
         let sorted = cards.sorted { $0.start < $1.start }
         liveCardStore = sorted
         if !environment.isPreview { liveCardFile.save(sorted) }
+    }
+
+    // MARK: Events
+
+    private var liveCardEventFile: JSONFile<[LiveCardEvent]> { JSONFile(url: environment.folder.appending(path: "live-card-events.json")) }
+
+    /// Everything the assistant and AI apps made of mail for cards, kept for good, in the
+    /// order it was saved (`LiveCardEvent`). Cards from before there were events become events
+    /// the first time, so nothing is lost.
+    public var liveCardEvents: [LiveCardEvent] {
+        if let liveCardEventStore { return liveCardEventStore }
+        guard !environment.isPreview else { return [] }
+        var loaded = loadLiveCardEvents()
+        if loaded == nil {
+            let cards = liveCardStore ?? LiveCardInput.collapsed(liveCardFile.load() ?? [])
+            loaded = LiveCardLedger.events(from: cards)
+            if !(loaded ?? []).isEmpty { liveCardEventFile.save(loaded ?? []) }
+        }
+        liveCardEventStore = loaded ?? []
+        return liveCardEventStore ?? []
+    }
+
+    /// The saved events; nil only when there's no file yet. Events this version can't read (a
+    /// newer version's, or a damaged file) are left out, and the file as it was is copied aside
+    /// first, so saving never loses them.
+    private func loadLiveCardEvents() -> [LiveCardEvent]? {
+        let url = liveCardEventFile.url
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let entries = (try? decoder.decode([LossyLiveCardEvent].self, from: data)) ?? []
+        let events = entries.compactMap(\.event)
+        if events.count != entries.count || (entries.isEmpty && data.count > 2) {
+            let stamp = Int(Date().timeIntervalSince1970)
+            try? data.write(to: url.deletingLastPathComponent().appending(path: "live-card-events.unread-\(stamp).json"), options: .withoutOverwriting)
+        }
+        return events
+    }
+
+    /// Saves what was made of some mail and brings the cards up to date from all events.
+    func recordLiveCardEvent(_ event: LiveCardEvent) {
+        var event = event
+        event.sequence = (liveCardEvents.map(\.sequence).max() ?? -1) + 1
+        event.by = event.by ?? LiveCardRun.by
+        event.run = event.run ?? LiveCardRun.id
+        let events = LiveCardLedger.adding(event, to: liveCardEvents)
+        liveCardEventStore = events
+        if !environment.isPreview { liveCardEventFile.save(events) }
+        replayLiveCards()
+    }
+
+    /// The cards made again from their events, in the order the mail was sent, on this Mac:
+    /// no model is asked. What this Mac noted on a card (mail looked at, its logo, a rebuild
+    /// done) stays.
+    public func replayLiveCards() {
+        let earlier = liveCardStore ?? []
+        let before = Dictionary(earlier.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byKey = Dictionary(earlier.map { (LiveCard.normalized($0.key), $0) }, uniquingKeysWith: { first, _ in first })
+        let cards = LiveCardLedger.project(liveCardEvents).map { card -> LiveCard in
+            guard let old = before[card.id] ?? byKey[LiveCard.normalized(card.key)] else { return card }
+            var card = card
+            if let checked = old.checkedUntil, checked > (card.checkedUntil ?? .distantPast) { card.checkedUntil = checked }
+            card.format = max(card.format ?? 0, old.format ?? 0)
+            card.logoDomain = card.logoDomain ?? old.logoDomain
+            return card
+        }
+        saveLiveCards(cards)
+    }
+
+    /// An order's or booking's events, oldest first: how it changed, mail by mail.
+    public func liveCardHistory(of reference: String) -> [LiveCardEvent] {
+        LiveCardLedger.history(of: reference, in: liveCardEvents)
     }
 
     /// The cards on a day: ones that touch it, timed or all day.
@@ -39,8 +113,12 @@ extension MailModel {
         return shownLiveCards.filter { $0.start < end && $0.end > start }
     }
 
+    /// Taken off by the person: an event like any other, so a replay doesn't bring it back
+    /// (newer mail about it still can).
     public func removeLiveCard(_ card: LiveCard) {
-        saveLiveCards(liveCards.filter { $0.id != card.id })
+        recordLiveCardEvent(LiveCardEvent(action: .remove, mailDate: max(Date(), card.asOf), sequence: 0, target: card.key,
+                                          conversations: [], messages: [], references: card.allReferences,
+                                          input: .object(["key": .string(card.key)]), by: "you"))
     }
 
     /// The conversation a card came from, opened in the mail.
@@ -58,6 +136,8 @@ extension MailModel {
     /// bookings and put each on the calendar.
     public func findLiveCards() {
         guard makesLiveCards else { return }
+        // What was read before is applied again first, on this Mac; the run only reads what's new.
+        replayLiveCards()
         // Apple's on-device model can't hold a card's blocks; a bigger one does it, or the run
         // says what to set up.
         startAgent(.cards, request: String(localized: "Find deliveries and bookings", table: "Calendar"),
@@ -69,9 +149,11 @@ extension MailModel {
         Look through the last 30 days of mail for things that happen at a set time but aren't meetings: deliveries \
         and orders, flights and trains, hotel and restaurant bookings, appointments, pickups, tickets. Include ones \
         already over in those 30 days, at the time they happened, with finished set, so the calendar shows them too. \
-        Call list_calendar_cards first. Cards already there may have been made before these instructions: read each \
-        one's conversations again and put it again with the same key, built as asked here (the progress bar, prices as \
-        the mail writes them), not copied from the old card; take off any whose whole order or booking was cancelled, and leave cancelled items off the others. Search with words like order, delivery, shipped, booking, reservation, flight, \
+        Call list_calendar_cards first. Margin keeps what was read before: a conversation already in a card's \
+        conversation_ids needs reading again only for messages newer than the card. \
+        Margin remakes cards made with older instructions by itself. For mail about a card that changes it (a new stage, \
+        items cancelled, a new time), use edit_calendar_card with the conversation ids; take off a card whose whole order \
+        or booking was cancelled. Search with words like order, delivery, shipped, booking, reservation, flight, \
         ticket (in the mail's languages too). Read each one and call put_card_on_calendar, with the same key as an \
         existing card when it's the same thing. An order arriving in parts is a card per arrival day; if an existing card \
         lumps several arrivals together, remove it with remove_calendar_card. Only things arranged ahead for a later time: skip receipts for \
@@ -114,12 +196,15 @@ extension MailModel {
         let names = Self.cardGroupNames
         let known = Set(liveCards.flatMap(\.conversations))
         let seen = liveCardSeen
+        // Read into events before: replayed, never sent again.
+        let read = LiveCardLedger.readMessages(liveCardEvents)
         return inboxThreads(nil).filter { thread in
             thread.date > now.addingTimeInterval(-14 * 86_400) && isVisible(thread)
                 && names.contains(group(of: thread)?.name ?? "") && !known.contains(thread.id)
                 // A real invitation is an event already, not a card.
                 && invite(in: thread) == nil
                 && thread.date > seen[thread.id] ?? .distantPast
+                && !thread.messages.allSatisfy { read.contains($0.id) }
         }
     }
 
@@ -195,9 +280,12 @@ extension MailModel {
                 guard let self, !Task.isCancelled else { break }
                 let toolbox = MailToolbox(model: self, permissions: permissions, only: job.tools)
                 let tools = await toolbox.tools()
+                let runID = UUID().uuidString
                 let perform: AgentToolRunner = { [weak self] call in
                     do {
-                        let text = try await toolbox.call(call.name, arguments: call.arguments)
+                        let text = try await LiveCardRun.$by.withValue(attribution) {
+                            try await LiveCardRun.$id.withValue(runID) { try await toolbox.call(call.name, arguments: call.arguments) }
+                        }
                         await self?.noteActivity(call.name, by: attribution)
                         return AgentToolResult(callID: call.id, name: call.name, text: text)
                     } catch {
@@ -259,7 +347,7 @@ extension MailModel {
         This live card on the person's calendar was made with older instructions: key "\(card.key)", conversations \
         \(card.conversations.joined(separator: ", ")). Read them with read_conversation and call put_card_on_calendar \
         once with the same key and those conversation ids, built afresh as the tool describes now (title and \
-        general_title, the header's name and status, the progress bar, prices as the mail writes them), not copied \
+        general_title, the header's name and status, the progress bar, prices as the mail writes them, the order or booking number as reference, kind, items and total), not copied \
         from the old card. If the mail says all of it was cancelled, call remove_calendar_card with its key instead; items cancelled on their own are left off the card, with the total lowered.
         """
     }

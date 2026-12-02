@@ -59,6 +59,11 @@ public enum LiveCardInput {
             .compactMap { clip($0, 60) }.filter { LiveCard.isReference(LiveCard.normalized($0)) }
         if !given.isEmpty { card.references = Array(given.prefix(5)) }
         card.kind = arguments["kind"]?.string.flatMap(LiveCardKind.init(rawValue:))?.rawValue
+        let items = (arguments["items"]?.arrayValue ?? []).prefix(maxRows).compactMap(LiveItem.parse)
+        if !items.isEmpty { card.items = Array(items) }
+        card.total = clip(arguments["total"]?.string, 40) ?? blocks.lazy.compactMap { block -> String? in
+            if case .total(_, let value) = block { value } else { nil }
+        }.first
         card.placeInWindow(calendar: calendar)
         return (card, dropped)
     }
@@ -140,6 +145,8 @@ public enum LiveCardInput {
         merged.format = max(card.format ?? 0, old.format ?? 0)
         merged.generalTitle = card.generalTitle ?? old.generalTitle
         merged.kind = card.kind ?? old.kind
+        merged.items = card.items ?? old.items
+        merged.total = card.total ?? old.total
         let references = (card.references ?? []) + (old.references ?? []).filter { mine in
             !(card.references ?? []).contains { LiveCard.normalized($0) == LiveCard.normalized(mine) }
         }

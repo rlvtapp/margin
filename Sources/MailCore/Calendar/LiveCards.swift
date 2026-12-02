@@ -20,7 +20,7 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     public var format: Int?
 
     /// Raise when the instructions change what a card holds (titles, header, progress…).
-    public static let currentFormat = 2
+    public static let currentFormat = 3
     /// An SF Symbol from `LiveCard.symbols`, so mail can't choose what's drawn.
     public var symbol: String
     public var start: Date
@@ -50,6 +50,12 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     public var references: [String]?
     /// What it is (`LiveCardKind`), as a raw value, so a kind added later doesn't break older apps.
     public var kind: String?
+    /// What was ordered, as data rather than as rows to show: each item's name, quantity, price
+    /// and where it is (`LiveItem.State`). A cancelled item stays here, marked so, while it
+    /// leaves the card's rows; how it got there is in the card's events (`LiveCardLedger`).
+    public var items: [LiveItem]?
+    /// The total as the mail writes it ("€11.99").
+    public var total: String?
 
     public static let symbols: Set<String> = [
         "shippingbox", "box.truck", "airplane", "tram", "car", "bed.double", "fork.knife", "ticket",

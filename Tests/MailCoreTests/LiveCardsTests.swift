@@ -56,6 +56,48 @@ import Testing
         #expect(made.card.isAllDay)
     }
 
+    /// A whole day whose card shows a delivery window sits in that window on the calendar.
+    @Test func aWindowOnTheCardSetsItsTime() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
+        var arguments = Self.arguments(start: "2026-12-07").merging(["end": .null]) { $1 }
+        arguments["blocks"] = MCPValue([["type": "facts", "rows": [["label": "Day", "value": "Monday"], ["label": "Window", "value": "6 pm - 10 pm"]]]] as [Any])
+        let card = try LiveCardInput.card(arguments, sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date(), calendar: calendar).card
+        #expect(!card.isAllDay)
+        #expect(calendar.component(.hour, from: card.start) == 18)
+        #expect(calendar.component(.hour, from: card.end) == 22)
+        #expect(calendar.component(.day, from: card.start) == 7)
+    }
+
+    /// Cards made before this was read move into their window on the device.
+    @Test func anOlderAllDayCardMovesIntoItsWindow() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
+        var card = try LiveCardInput.card(Self.arguments(start: "2026-12-07").merging(["end": .null]) { $1 },
+                                          sourceText: "", conversations: ["t1"], accountID: nil, asOf: Date(), calendar: calendar).card
+        #expect(card.isAllDay)
+        card.blocks.append(.facts([LiveRow(label: "Window", value: "18:00 - 22:00", detail: nil)]))
+        let moved = card.placeInWindow(calendar: calendar)
+        #expect(moved)
+        #expect(!card.isAllDay && calendar.component(.hour, from: card.start) == 18)
+        let movedAgain = card.placeInWindow(calendar: calendar)
+        #expect(!movedAgain)
+    }
+
+    @Test func readsTimeWindows() {
+        #expect(LiveCardInput.timeWindow(in: "6 pm - 10 pm")! == (18 * 60, 22 * 60))
+        #expect(LiveCardInput.timeWindow(in: "between 18:00 and 22:00") == nil)
+        #expect(LiveCardInput.timeWindow(in: "18:00–22:00")! == (18 * 60, 22 * 60))
+        #expect(LiveCardInput.timeWindow(in: "6–10pm")! == (18 * 60, 22 * 60))
+        #expect(LiveCardInput.timeWindow(in: "11 am - 2 pm")! == (11 * 60, 14 * 60))
+        #expect(LiveCardInput.timeWindow(in: "11-2 pm")! == (11 * 60, 14 * 60))
+        #expect(LiveCardInput.timeWindow(in: "7.30 - 9.30")! == (7 * 60 + 30, 9 * 60 + 30))
+        // Not times.
+        #expect(LiveCardInput.timeWindow(in: "406-1784934-2534727") == nil)
+        #expect(LiveCardInput.timeWindow(in: "2-3 days") == nil)
+        #expect(LiveCardInput.timeWindow(in: "18–20") == nil)
+    }
+
     /// Newer mail moves the card on and keeps its id; older mail can't take it back.
     @Test func mergesByKeyAndKeepsTheNewest() throws {
         let early = Date(timeIntervalSince1970: 1_000)

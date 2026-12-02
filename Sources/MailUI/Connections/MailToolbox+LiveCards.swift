@@ -5,13 +5,21 @@ import MailCore
 /// at a time but aren't meetings, drawn from blocks the assistant picks. Listing is reading;
 /// putting a card on or taking it off needs "Allow changes", or a "Find on calendar" run.
 enum LiveCardTools {
-    static let names: Set<String> = ["list_calendar_cards", "put_card_on_calendar", "remove_calendar_card"]
+    static let names: Set<String> = ["list_calendar_cards", "put_card_on_calendar", "edit_calendar_card", "remove_calendar_card"]
 
     static func tools(allowChanges: Bool) -> [MCPTool] {
         var tools = [
             MCPTool(name: "list_calendar_cards",
-                    description: "The live cards on Margin's calendar (deliveries, trips, bookings and the like, not meetings): key, title, when, whether finished, and the blocks they show. Check here before putting a card on, so an existing one is updated (same key) rather than doubled.",
-                    inputSchema: #"{"type":"object","properties":{},"additionalProperties":false}"#),
+                    description: "The live cards on Margin's calendar (deliveries, trips, bookings and the like, not meetings): key, title, when, whether finished, order or booking numbers, kind, company, and the blocks they show. Check here before putting a card on, so an existing one is updated (same key) rather than doubled. Filter by an order or booking number to get every card for it (an order arriving over several days has one per day).",
+                    inputSchema: #"""
+                    {"type":"object","properties":{
+                      "reference":{"type":"string","description":"An order, booking or tracking number, as the mail writes it."},
+                      "company":{"type":"string","description":"Like 'amazon' or 'ah.nl'."},
+                      "kind":{"type":"string","enum":["delivery","pickup","flight","train","stay","table","appointment","ticket","rental","other"]},
+                      "from":{"type":"string","description":"ISO 8601; cards ending after this."},
+                      "to":{"type":"string","description":"ISO 8601; cards starting before this."}},
+                     "additionalProperties":false}
+                    """#),
         ]
         guard allowChanges else { return tools }
         tools += [
@@ -40,8 +48,10 @@ enum LiveCardTools {
                       "key":{"type":"string","description":"What it's about, stable across mails: sender plus order or booking number, like 'albert heijn order 4821'."},
                       "title":{"type":"string","description":"What it is, in two to four words, for the calendar grid: what's coming or happening, not who sends it (the company's logo shows that), like 'Photo albums & stickers', 'Groceries', 'Flight to Lisbon', 'Dentist check-up'. When the items share a kind, name it ('Photo albums & stickers', 'Stamp supplies'); when they're too mixed to sum up, the same as general_title ('Amazon delivery'), since 'Delivery' alone says nothing. No day or date: the card already sits on its day."},
                       "general_title":{"type":"string","description":"The same card named by who and what kind instead, in the mail's language, like 'Amazon delivery', 'KLM flight', 'Dentist appointment' (some people choose to see this). No day or date."},
+                      "reference":{"type":"string","description":"The order, booking or reservation number as the mail writes it ('402-7935778-5594766', 'ABC12D'). Always give it when the mail has one: Margin finds the card by it when newer mail about that order comes."},
+                      "kind":{"type":"string","enum":["delivery","pickup","flight","train","stay","table","appointment","ticket","rental","other"]},
                       "symbol":{"type":"string","enum":["shippingbox","box.truck","airplane","tram","car","bed.double","fork.knife","ticket","bag","cross.case","wrench.and.screwdriver","doc.text","creditcard","calendar","star"]},
-                      "start":{"type":"string","description":"ISO 8601 with offset; a date alone (2026-12-01) for a whole day. The date or time the mail gives for the thing itself (delivery window, departure, booking), never when the mail was sent. When the mail gives none, don't put a card on."},
+                      "start":{"type":"string","description":"ISO 8601 with offset; a date alone (2026-12-01) only when the mail gives no time. When it gives a window ('between 6 pm and 10 pm'), start is the window's start and end its end, not a whole day. The date or time the mail gives for the thing itself (delivery window, departure, booking), never when the mail was sent. When the mail gives none, don't put a card on."},
                       "end":{"type":"string","description":"ISO 8601; the end of the window. Defaults to an hour after start."},
                       "all_day":{"type":"boolean"},
                       "conversation_ids":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":10,"description":"The conversations it comes from (from search_mail). Links must appear in them."},
@@ -64,6 +74,22 @@ enum LiveCardTools {
                         "required":["type"]}}},
                      "required":["key","title","start","conversation_ids","blocks"],"additionalProperties":false}
                     """#),
+            MCPTool(name: "edit_calendar_card",
+                    description: "Changes part of a live card in place, for small news: a new status or stage, items cancelled, a new total or time, finished. Pick the card by key, or by order or booking number (with day when the order has a card on several days). Use put_card_on_calendar only when the card needs remaking.",
+                    inputSchema: #"""
+                    {"type":"object","properties":{
+                      "key":{"type":"string"},
+                      "reference":{"type":"string","description":"An order or booking number, instead of key."},
+                      "day":{"type":"string","description":"YYYY-MM-DD: which of an order's cards, when it has several."},
+                      "status":{"type":"string","description":"The header's status, like 'has dispatched your order'."},
+                      "progress":{"type":"integer","description":"The progress bar's current step, from 0."},
+                      "remove_items":{"type":"array","items":{"type":"string"},"description":"Items to take off (cancelled), by their name on the card."},
+                      "total":{"type":"string","description":"The new total, as the mail writes it."},
+                      "start":{"type":"string"},"end":{"type":"string"},"all_day":{"type":"boolean"},
+                      "finished":{"type":"boolean"},
+                      "conversation_ids":{"type":"array","items":{"type":"string"},"description":"The mail the change comes from: added to the card's mail."}},
+                     "additionalProperties":false}
+                    """#),
             MCPTool(name: "remove_calendar_card",
                     description: "Takes a live card off the calendar, by its key from list_calendar_cards.",
                     inputSchema: #"{"type":"object","properties":{"key":{"type":"string"}},"required":["key"],"additionalProperties":false}"#),
@@ -76,7 +102,23 @@ extension MailModel {
     func runLiveCardTool(_ name: String, _ arguments: [String: MCPValue]) async throws -> String? {
         switch name {
         case "list_calendar_cards":
-            return json(liveCards.filter { $0.end > Date().addingTimeInterval(-7 * 86_400) }.map(Self.cardJSON))
+            var query = LiveCardQuery(reference: arguments["reference"]?.string, company: arguments["company"]?.string,
+                                      kind: arguments["kind"]?.string.flatMap(LiveCardKind.init(rawValue:)),
+                                      from: arguments["from"]?.string.flatMap(LiveCardInput.date), to: arguments["to"]?.string.flatMap(LiveCardInput.date))
+            // Without a number or dates: what's coming and the last week, as before.
+            if query.reference == nil, query.from == nil, query.to == nil { query.from = Date().addingTimeInterval(-7 * 86_400) }
+            return json(liveCards.matching(query).map(Self.cardJSON))
+        case "edit_calendar_card":
+            let card = try cardToEdit(arguments)
+            do {
+                var edited = try LiveCardEdit.apply(arguments, to: card)
+                let added = (arguments["conversation_ids"]?.arrayValue ?? []).compactMap(\.string).filter { !card.conversations.contains($0) }
+                edited.card.conversations += added.prefix(10 - min(10, card.conversations.count))
+                saveLiveCards(liveCards.map { $0.id == card.id ? edited.card : $0 })
+                return "Changed “\(edited.card.title)” (\(edited.card.start.formatted(date: .abbreviated, time: .omitted))): " + edited.done.joined(separator: ", ") + "."
+            } catch let problem as LiveCardInput.Problem {
+                throw MCPToolError(problem.message)
+            }
         case "put_card_on_calendar":
             let ids = (arguments["conversation_ids"].flatMap { value -> [String]? in
                 if case .array(let values) = value { values.compactMap(\.string) } else { nil }
@@ -135,11 +177,30 @@ extension MailModel {
         }
     }
 
+    /// The card an edit is for: by key, or by order number and, for an order over several days, the day.
+    func cardToEdit(_ arguments: [String: MCPValue]) throws -> LiveCard {
+        if let key = arguments["key"]?.string.map(LiveCard.normalized), !key.isEmpty {
+            guard let card = liveCards.first(where: { LiveCard.normalized($0.key) == key }) else { throw MCPToolError("No card with that key. Use list_calendar_cards.") }
+            return card
+        }
+        guard let reference = arguments["reference"]?.string else { throw MCPToolError("Give the card's key, or its order or booking number.") }
+        var cards = liveCards.matching(LiveCardQuery(reference: reference))
+        if let day = arguments["day"]?.string.flatMap(LiveCardInput.date) {
+            cards = cards.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
+        }
+        guard !cards.isEmpty else { throw MCPToolError("No card with that number\(arguments["day"] == nil ? "" : " on that day"). Use list_calendar_cards.") }
+        guard cards.count == 1 else {
+            throw MCPToolError("That order has a card on several days: " + cards.map { "\($0.start.formatted(.iso8601.year().month().day())) (key “\($0.key)”)" }.joined(separator: ", ") + ". Give day or key.")
+        }
+        return cards[0]
+    }
+
     static func cardJSON(_ card: LiveCard) -> [String: Any] {
         let blocks = (try? JSONEncoder().encode(card.blocks)).flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? []
         return ["key": card.key, "title": card.title, "general_title": card.generalTitle ?? "", "start": ISO8601DateFormatter().string(from: card.start),
                 "end": ISO8601DateFormatter().string(from: card.end), "all_day": card.isAllDay, "finished": card.isFinished,
                 "conversation_ids": card.conversations, "watch_senders": card.watchSenders, "watch_words": card.watchWords,
+                "references": card.allReferences, "kind": card.kind ?? "", "company": card.logoDomain ?? "",
                 "blocks": blocks]
     }
 }

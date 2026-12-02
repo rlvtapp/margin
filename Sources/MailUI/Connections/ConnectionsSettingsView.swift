@@ -217,6 +217,7 @@ struct ConnectionsSettingsView: View {
         case "create_event": String(localized: "Added an event", table: "Settings")
         case "list_calendar_cards": String(localized: "Looked at your calendar cards", table: "Settings")
         case "put_card_on_calendar": String(localized: "Put a card on your calendar", table: "Settings")
+        case "edit_calendar_card": String(localized: "Changed a card on your calendar", table: "Settings")
         case "remove_calendar_card": String(localized: "Took a card off your calendar", table: "Settings")
         case "move_event": String(localized: "Moved an event", table: "Settings")
         case "update_event": String(localized: "Changed an event", table: "Settings")

@@ -692,6 +692,11 @@ public final class MailModel {
     /// Orders and Travel mail already looked at for a new card, loaded on first use.
     var liveCardSeenStore: [String: Date]?
     var liveCardRefresh: Task<Void, Never>?
+    /// New mail came while cards were being looked at: looked at again right after.
+    var liveCardsAgain = false
+    /// Sorting and card-making for mail that just arrived (`handleArrivedMail`).
+    var arrivalTask: Task<Void, Never>?
+    var arrivalAgain = false
     var contactStore: [Contact]?
     /// What went wrong with each contact source, keyed like `ContactSourceKey`.
     public internal(set) var contactProblems: [String: String] = [:]
@@ -1051,6 +1056,7 @@ public final class MailModel {
         lastUpdated = Date()
         applyInboxRules()
         judgeThenNotify()
+        handleArrivedMail()
         // What just arrived is read ahead, so it opens at once.
         startReadingAhead()
         if selectedThread == nil { selectedThreadID = firstConversation }
@@ -1081,6 +1087,7 @@ public final class MailModel {
         applyInboxRules()
         correspondents = await environment.cache.correspondents(of: Set(accounts.flatMap(\.sendAddresses).map { $0.address.lowercased() }))
         judgeThenNotify()
+        handleArrivedMail()
         // The top of the list is read ahead, so those conversations open instantly.
         startReadingAhead()
         #if os(iOS) && canImport(WatchConnectivity)

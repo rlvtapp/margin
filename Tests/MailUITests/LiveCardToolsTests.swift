@@ -75,7 +75,7 @@ import Testing
 
     /// "Find deliveries and bookings" may put cards on with changes off, and do nothing else.
     @Test func aFindRunOnlyGetsMailAndCards() async throws {
-        #expect(MailModel.liveCardRunTools == ["search_mail", "read_conversation", "list_calendar_cards", "put_card_on_calendar", "remove_calendar_card"])
+        #expect(MailModel.liveCardRunTools == ["search_mail", "read_conversation", "list_calendar_cards", "put_card_on_calendar", "edit_calendar_card", "remove_calendar_card"])
         let model = await model(changes: false)
         let thread = try #require(model.inboxThreads(nil).first)
         let agent = ScriptedMailAgent(first: [

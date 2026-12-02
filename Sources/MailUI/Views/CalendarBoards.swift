@@ -278,7 +278,10 @@ struct CalendarTimeline: View {
                         ReminderChip(model: model, reminder: reminder)
                     }
                     if total > room {
-                        Text("\(total - room) more", tableName: "Calendar").font(TypeScale.caption).foregroundStyle(Ink.tertiary).padding(.leading, 4)
+                        AllDayMore(model: model, day: day, count: total - room,
+                                   cards: Array(cards.dropFirst(room)),
+                                   events: Array(events.dropFirst(max(0, room - cards.count))),
+                                   reminders: Array(reminders.dropFirst(max(0, room - events.count - cards.count))))
                     }
                 }
                 .padding(.horizontal, 2)
@@ -1410,4 +1413,40 @@ private struct RollingContent<Content: View, Gutter: View>: View {
 final class ScrollMetrics {
     var y: CGFloat = 0
     var height: CGFloat = 600
+}
+
+/// "3 more" under a day's all-day row: opens what didn't fit, each as it shows on the calendar
+/// (a card or event opens from there as usual).
+private struct AllDayMore: View {
+    let model: MailModel
+    let day: Date
+    let count: Int
+    let cards: [LiveCard]
+    let events: [AgendaItem]
+    let reminders: [DueReminder]
+    @State private var isShowing = false
+
+    var body: some View {
+        Button { isShowing = true } label: {
+            Text("\(count) more", tableName: "Calendar")
+                .font(TypeScale.caption)
+                .foregroundStyle(isShowing ? Ink.secondary : Ink.tertiary)
+                .padding(.leading, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $isShowing, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .font(.system(size: Look.size(11), weight: .semibold))
+                    .foregroundStyle(Ink.tertiary)
+                    .padding(.bottom, 4)
+                ForEach(cards) { card in LiveCardChip(model: model, card: card) }
+                ForEach(events) { item in AllDayChip(model: model, item: item) }
+                ForEach(reminders) { reminder in ReminderChip(model: model, reminder: reminder) }
+            }
+            .padding(12)
+            .frame(width: 240, alignment: .leading)
+        }
+    }
 }

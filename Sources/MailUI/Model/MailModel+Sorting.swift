@@ -225,17 +225,39 @@ extension MailModel {
     /// New mail goes into its group as it arrives, when that's on, and so does everything in the
     /// inbox not sorted yet since `sortsFrom`: a batch a pass, newest first, so mail that came
     /// while the Mac was asleep or Margin was closed gets there too. What was looked at is remembered (`sortingChecked`) and never sent again.
-    func sortNewMail(_ threads: [MailThread]) async {
-        guard sortsNewMail, sortingTask == nil, agentTask == nil else { return }
+    /// Whether there was a batch to sort.
+    @discardableResult
+    func sortNewMail(_ threads: [MailThread]) async -> Bool {
+        guard sortsNewMail, sortingTask == nil, agentTask == nil else { return false }
         let size = sortIntelligence?.sortingBatchSize ?? 20
         // On from before there was a start: from the day before, never the whole inbox unasked.
         if sortsFrom == nil { sortsFrom = Date().addingTimeInterval(-86_400) }
         let from = sortsFrom ?? Date()
         let todo = Array(threads.lazy.filter { $0.date >= from && self.needsSorting($0) }.prefix(size))
-        guard !todo.isEmpty else { return }
+        guard !todo.isEmpty else { return false }
         let picked = await Self.pickGroups(for: todo, among: emailGroups, using: sortIntelligence)
         // Sort Now may have started, or the person sorted some by hand, in the meantime.
         _ = file(todo.filter(needsSorting), into: picked)
+        return true
+    }
+
+    /// Mail just came in: it's sorted now, batch after batch, and then what landed in Orders,
+    /// Travel or Meetings is looked at for calendar cards, without waiting for a clock. More mail
+    /// arriving meanwhile is taken in a pass right after.
+    func handleArrivedMail() {
+        guard !environment.isPreview else { return }
+        guard arrivalTask == nil else { arrivalAgain = true; return }
+        arrivalTask = Task { [weak self] in
+            repeat {
+                guard let self else { return }
+                self.arrivalAgain = false
+                // Each batch is remembered as looked at, so this ends; capped all the same.
+                var batches = 0
+                while batches < 20, await self.sortNewMail(self.inboxThreads(nil)) { batches += 1 }
+                await self.refreshLiveCards()
+            } while self?.arrivalAgain == true
+            self?.arrivalTask = nil
+        }
     }
 
     // MARK: Home

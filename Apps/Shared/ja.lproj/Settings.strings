@@ -579,6 +579,7 @@
 "sentences of about %lld words" = "1 文あたり約 %lld 語";
 "Looked at your calendar cards" = "カレンダーカードを確認しました";
 "Put a card on your calendar" = "カレンダーにカードを追加しました";
+"Changed a card on your calendar" = "カレンダーのカードを変更しました";
 "Took a card off your calendar" = "カレンダーからカードを削除しました";
 "Card titles" = "カードのタイトル";
 "What's coming" = "届くもの";

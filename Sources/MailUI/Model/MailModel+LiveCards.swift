@@ -71,12 +71,13 @@ extension MailModel {
         already over in those 30 days, at the time they happened, with finished set, so the calendar shows them too. \
         Call list_calendar_cards first. Cards already there may have been made before these instructions: read each \
         one's conversations again and put it again with the same key, built as asked here (the progress bar, prices as \
-        the mail writes them), not copied from the old card; take off any for something cancelled. Search with words like order, delivery, shipped, booking, reservation, flight, \
+        the mail writes them), not copied from the old card; take off any whose whole order or booking was cancelled, and leave cancelled items off the others. Search with words like order, delivery, shipped, booking, reservation, flight, \
         ticket (in the mail's languages too). Read each one and call put_card_on_calendar, with the same key as an \
         existing card when it's the same thing. An order arriving in parts is a card per arrival day; if an existing card \
         lumps several arrivals together, remove it with remove_calendar_card. Only things arranged ahead for a later time: skip receipts for \
-        something bought and handed over there and then (a meal or takeaway, a shop purchase, a ride or parking \
-        already paid), since there was nothing to wait for, and mail that gives no date or time for the thing itself \
+        something bought and handed over there and then (a meal eaten out or a takeaway, a shop purchase, a ride or parking \
+        already paid), since there was nothing to wait for (a meal kit, grocery box or food order delivered on a later day \
+        is a delivery, not a meal), and mail that gives no date or time for the thing itself \
         (when the mail was sent doesn't count). Skip newsletters and adverts.
         """
     }
@@ -130,11 +131,15 @@ extension MailModel {
     func refreshLiveCards() async {
         guard makesLiveCards else { return }
         fillInLogos()
-        guard liveCardRefresh == nil, agentTask == nil, canAskAgent, let choice = actionChoices().first, !choice.model.isCompact else { return }
+        if liveCardRefresh != nil { liveCardsAgain = true; return }
+        guard agentTask == nil, canAskAgent, let choice = actionChoices().first, !choice.model.isCompact else { return }
         let recent = Date().addingTimeInterval(-14 * 86_400)
         let threads = inboxThreads(nil).filter { $0.date > recent && isVisible($0) }
         var jobs: [(request: String, tools: Set<String>)] = []
         var cards = liveCards
+        // New mail about cards, by order: an order over several days goes as one job with all
+        // its cards, so a cancelled item comes off the day it was on and the others are left.
+        var orders: [(cards: [Int], threads: [MailThread])] = []
         for index in cards.indices where !cards[index].isFinished && cards[index].end > Date().addingTimeInterval(-86_400) {
             let card = cards[index]
             let matching = threads.flatMap { thread in
@@ -142,26 +147,40 @@ extension MailModel {
                     .map { (thread, $0.date) }
             }
             guard let newest = matching.map(\.1).max() else { continue }
-            // Looked at once: whatever the assistant makes of it, this mail isn't sent again.
-            cards[index].checkedUntil = newest
             var fresh: [MailThread] = []
             for (thread, _) in matching where !fresh.contains(where: { $0.id == thread.id }) { fresh.append(thread) }
-            jobs.append((Self.updateRequest(card, conversations: fresh.prefix(3).map(\.id)), ["read_conversation", "put_card_on_calendar", "remove_calendar_card"]))
-            if jobs.count == 3 { break }
+            let references = Set(card.allReferences)
+            if !references.isEmpty, let order = orders.firstIndex(where: { order in
+                order.cards.contains { !references.isDisjoint(with: cards[$0].allReferences) }
+            }) {
+                orders[order].cards.append(index)
+                for thread in fresh where !orders[order].threads.contains(where: { $0.id == thread.id }) { orders[order].threads.append(thread) }
+            } else {
+                // More orders than a pass takes: the rest go in the pass right after.
+                guard orders.count < 3 else { liveCardsAgain = true; continue }
+                orders.append(([index], fresh))
+            }
+            // Looked at once: whatever the assistant makes of it, this mail isn't sent again.
+            cards[index].checkedUntil = newest
+        }
+        for order in orders {
+            jobs.append((Self.updateRequest(order.cards.map { cards[$0] }, conversations: order.threads.prefix(3).map(\.id)),
+                         ["read_conversation", "edit_calendar_card", "put_card_on_calendar", "remove_calendar_card"]))
         }
         // Cards made with older instructions, made again from their own mail: still to come or
         // from the last day, a few a pass. Marked at once, so a failed one isn't sent again.
         for index in cards.indices where jobs.count < 3 && (cards[index].format ?? 0) < LiveCard.currentFormat
             && cards[index].end > Date().addingTimeInterval(-86_400) {
             cards[index].format = LiveCard.currentFormat
-            jobs.append((Self.rebuildRequest(cards[index]), ["read_conversation", "put_card_on_calendar", "remove_calendar_card"]))
+            jobs.append((Self.rebuildRequest(cards[index]), ["read_conversation", "put_card_on_calendar", "edit_calendar_card", "remove_calendar_card"]))
         }
         if !jobs.isEmpty { saveLiveCards(cards) }
         let candidates = Array(cardCandidates().prefix(3))
+        // Marked as looked at only once the run gets through, so mail a failed run (signed out,
+        // timed out, busy) didn't get to is tried again on the next pass.
+        var newCardJob: Int?
         if !candidates.isEmpty {
-            var seen = liveCardSeen
-            for thread in candidates { seen[thread.id] = thread.date }
-            liveCardSeen = seen
+            newCardJob = jobs.count
             jobs.append((Self.newCardRequest(candidates.map(\.id)), ["read_conversation", "list_calendar_cards", "put_card_on_calendar"]))
         }
         guard !jobs.isEmpty else { return }
@@ -172,9 +191,8 @@ extension MailModel {
         let instructions = Self.agentInstructions(compact: false, canChange: true, canSend: false)
         let attribution = choice.model.attribution
         liveCardRefresh = Task { [weak self] in
-            defer { self?.liveCardRefresh = nil }
-            for job in jobs {
-                guard let self, !Task.isCancelled else { return }
+            for (number, job) in jobs.enumerated() {
+                guard let self, !Task.isCancelled else { break }
                 let toolbox = MailToolbox(model: self, permissions: permissions, only: job.tools)
                 let tools = await toolbox.tools()
                 let perform: AgentToolRunner = { [weak self] call in
@@ -186,17 +204,32 @@ extension MailModel {
                         return AgentToolResult(callID: call.id, name: call.name, text: error.localizedDescription, isError: true)
                     }
                 }
-                _ = try? await choice.model.run(instructions: instructions, request: job.request, tools: tools, maxSteps: 8, perform: perform)
+                let finished = (try? await choice.model.run(instructions: instructions, request: job.request, tools: tools, maxSteps: 8, perform: perform)) != nil
+                if finished, number == newCardJob { self.markCardCandidatesSeen(candidates) }
+            }
+            self?.liveCardRefresh = nil
+            // Mail that came in while this ran is looked at now, not at some later pass.
+            if self?.liveCardsAgain == true, !Task.isCancelled {
+                self?.liveCardsAgain = false
+                await self?.refreshLiveCards()
             }
         }
     }
 
+    func markCardCandidatesSeen(_ threads: [MailThread]) {
+        var seen = liveCardSeen
+        for thread in threads { seen[thread.id] = thread.date }
+        liveCardSeen = seen
+    }
+
     /// Cards made before they had a company (or whose mail wasn't loaded then) get one from
-    /// their mail's senders, on the device: no model is asked.
+    /// their mail's senders, and all-day ones showing a time window move into it, on the
+    /// device: no model is asked.
     func fillInLogos() {
         let loaded = inboxThreads(nil) + folder + visibleThreads
         var cards = liveCards
         var changed = false
+        for index in cards.indices where cards[index].placeInWindow() { changed = true }
         for index in cards.indices where cards[index].logoDomain == nil {
             let senders = loaded.filter { cards[index].conversations.contains($0.id) }.flatMap { thread in
                 let mine = myAddresses(for: thread)
@@ -214,7 +247,8 @@ extension MailModel {
         Mail just sorted into Orders, Travel or Meetings: conversations \(conversations.joined(separator: ", ")). Read each with \
         read_conversation. For each one about a delivery, trip, booking, appointment or pickup that is still to come or \
         under way, call put_card_on_calendar. Call list_calendar_cards first and reuse a card's key when it's the same \
-        thing. Skip receipts for things already done or bought on the spot (a meal or takeaway, a shop purchase), \
+        thing. Skip receipts for things already done or bought on the spot (a meal eaten out or a takeaway, a shop purchase; \
+        a meal kit, grocery box or food order coming on a later day is a delivery and gets a card), \
         adverts, anything already over, and meetings or calls with people (those are calendar events, not cards); \
         do nothing for those.
         """
@@ -226,22 +260,25 @@ extension MailModel {
         \(card.conversations.joined(separator: ", ")). Read them with read_conversation and call put_card_on_calendar \
         once with the same key and those conversation ids, built afresh as the tool describes now (title and \
         general_title, the header's name and status, the progress bar, prices as the mail writes them), not copied \
-        from the old card. If the mail says it was cancelled, call remove_calendar_card with its key instead.
+        from the old card. If the mail says all of it was cancelled, call remove_calendar_card with its key instead; items cancelled on their own are left off the card, with the total lowered.
         """
     }
 
-    static func updateRequest(_ card: LiveCard, conversations: [String]) -> String {
-        let current = (try? JSONSerialization.data(withJSONObject: cardJSON(card), options: [.sortedKeys]))
+    static func updateRequest(_ cards: [LiveCard], conversations: [String]) -> String {
+        let current = (try? JSONSerialization.data(withJSONObject: cards.map(cardJSON), options: [.sortedKeys]))
             .map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let these = cards.count == 1 ? "This live card is" : "These live cards, one order or booking on several days, are"
         return """
-        This live card is on the person's calendar:
+        \(these) on the person's calendar:
         \(current)
         Newer mail may be about it: conversations \(conversations.joined(separator: ", ")). Read them with read_conversation. \
-        If it's cancelled now, call remove_calendar_card with its key. If one is about the same thing and changes it \
-        (a new stage, a new time, items changed, delivered), \
-        call put_card_on_calendar once with the same key and the whole updated card, with those conversation ids, \
-        keeping every block it has (its progress steps too, moving current on). \
-        If none is about it, do nothing and say so.
+        Mail about another order or booking (another order number, items not on a card) leaves the cards alone. \
+        For a small change use edit_calendar_card on the card it's about, by key, with the conversation ids: a new status \
+        or stage, a new time, delivered (finished), or items cancelled (remove_items, and the total lowered by what the mail \
+        says was cancelled or refunded; only on the card those items are on, the order's other days stay as they are). \
+        If everything on a card is cancelled, call remove_calendar_card with its key. Only when a card needs remaking \
+        (items added, a whole new shape), call put_card_on_calendar with the same key and the whole card, keeping every \
+        block it has. If none is about them, do nothing and say so.
         """
     }
 }

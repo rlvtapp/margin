@@ -579,6 +579,7 @@
 "sentences of about %lld words" = "每句約 %lld 個詞";
 "Looked at your calendar cards" = "查看了你的行事曆卡片";
 "Put a card on your calendar" = "在你的行事曆加入了一張卡片";
+"Changed a card on your calendar" = "更改了行事曆上的一張卡片";
 "Took a card off your calendar" = "從你的行事曆移除了一張卡片";
 "Card titles" = "卡片標題";
 "What's coming" = "送來的東西";

@@ -44,6 +44,12 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     /// The company the mail came from ("ah.nl"), taken from the senders' addresses on the
     /// device, not from the assistant: its logo stands in for `symbol` when it has one.
     public var logoDomain: String?
+    /// Order, booking and tracking numbers as the mail writes them ("402-7935778-5594766"): what
+    /// Margin finds it by (`LiveCardQuery`), so new mail and edits reach exactly this card.
+    /// `allReferences` adds the ones older cards only had in their words or header.
+    public var references: [String]?
+    /// What it is (`LiveCardKind`), as a raw value, so a kind added later doesn't break older apps.
+    public var kind: String?
 
     public static let symbols: Set<String> = [
         "shippingbox", "box.truck", "airplane", "tram", "car", "bed.double", "fork.knife", "ticket",
@@ -58,8 +64,7 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     public func isSameThing(as other: LiveCard, calendar: Calendar = .current) -> Bool {
         if Self.normalized(key) == Self.normalized(other.key) { return true }
         guard calendar.isDate(start, inSameDayAs: other.start) else { return false }
-        let mine = Set(watchWords.map(Self.normalized).filter(Self.isReference))
-        return !mine.isDisjoint(with: other.watchWords.map(Self.normalized).filter(Self.isReference))
+        return !Set(allReferences).isDisjoint(with: other.allReferences)
     }
 
     /// An order, booking or tracking number rather than a plain word: five or more letters and
@@ -102,6 +107,11 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     /// one of its words in the subject or preview. Only then is the assistant asked.
     public func watches(from address: String, subject: String, snippet: String, date: Date) -> Bool {
         guard !isFinished, date > max(asOf, checkedUntil ?? asOf) else { return false }
+        // Mail naming an order number is about the card with that number, and only that one:
+        // a shop's mail about another order leaves this card alone.
+        let named = Self.references(in: subject + " " + snippet)
+        let mine = allReferences
+        if !named.isEmpty, !mine.isEmpty { return !Set(named).isDisjoint(with: mine) }
         let domain = address.split(separator: "@").last.map { $0.lowercased() } ?? ""
         if watchSenders.contains(where: { domain == $0 || domain.hasSuffix("." + $0) }) { return true }
         let text = (subject + " " + snippet).lowercased()

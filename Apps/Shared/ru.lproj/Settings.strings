@@ -579,6 +579,7 @@
 "sentences of about %lld words" = "предложения примерно по %lld слов";
 "Looked at your calendar cards" = "Просмотрел ваши карточки в календаре";
 "Put a card on your calendar" = "Добавил карточку в ваш календарь";
+"Changed a card on your calendar" = "Изменил карточку в календаре";
 "Took a card off your calendar" = "Убрал карточку из вашего календаря";
 "Card titles" = "Названия карточек";
 "What's coming" = "Что придёт";

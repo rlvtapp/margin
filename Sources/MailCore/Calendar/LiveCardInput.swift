@@ -55,7 +55,56 @@ public enum LiveCardInput {
         card.logoDomain = LiveCard.company(of: senders)
         card.format = LiveCard.currentFormat
         card.generalTitle = clip(arguments["general_title"]?.string.map { withoutTrailingDay($0, calendar: calendar) }, 80)
+        let given = ([arguments["reference"]?.string].compactMap { $0 } + (arguments["references"]?.arrayValue ?? []).compactMap(\.string))
+            .compactMap { clip($0, 60) }.filter { LiveCard.isReference(LiveCard.normalized($0)) }
+        if !given.isEmpty { card.references = Array(given.prefix(5)) }
+        card.kind = arguments["kind"]?.string.flatMap(LiveCardKind.init(rawValue:))?.rawValue
+        card.placeInWindow(calendar: calendar)
         return (card, dropped)
+    }
+
+    /// A time range written in a block's facts or rows, like "6 pm - 10 pm", "6–10pm" or
+    /// "18:00 - 22:00", as minutes after midnight. Needs minutes or am/pm on a side, so an order
+    /// number or "2-3 days" isn't read as one.
+    static func timeWindow(in block: LiveBlock) -> (from: Int, to: Int)? {
+        let texts: [String]
+        switch block {
+        case .facts(let rows), .list(_, let rows): texts = rows.flatMap { [$0.value, $0.detail].compactMap { $0 } }
+        case .row(let row): texts = [row.value, row.detail].compactMap { $0 }
+        default: return nil
+        }
+        for text in texts {
+            if let window = timeWindow(in: text) { return window }
+        }
+        return nil
+    }
+
+    private static let windowPattern = try! NSRegularExpression(
+        pattern: #"(?<![\d:.])(\d{1,2})(?:[:.](\d{2}))?\s*([ap]\.?m\.?)?\s*(?:-|–|—|to|tot|bis|à|a)\s*(\d{1,2})(?:[:.](\d{2}))?\s*([ap]\.?m\.?)?(?![\d:.])"#,
+        options: [.caseInsensitive])
+
+    static func timeWindow(in text: String) -> (from: Int, to: Int)? {
+        let range = NSRange(text.startIndex..., in: text)
+        guard let match = windowPattern.firstMatch(in: text, range: range) else { return nil }
+        func part(_ index: Int) -> String? {
+            Range(match.range(at: index), in: text).map { String(text[$0]).lowercased() }
+        }
+        guard let h1 = part(1).flatMap(Int.init), let h2 = part(4).flatMap(Int.init) else { return nil }
+        let m1 = part(2).flatMap(Int.init) ?? 0, m2 = part(5).flatMap(Int.init) ?? 0
+        let suffix2 = part(6), suffix1 = part(3) ?? suffix2
+        guard part(2) != nil || part(5) != nil || suffix1 != nil || suffix2 != nil else { return nil }
+        func minutes(_ hour: Int, _ minute: Int, _ suffix: String?) -> Int? {
+            guard minute < 60 else { return nil }
+            guard let suffix else { return hour < 24 ? hour * 60 + minute : nil }
+            guard (1...12).contains(hour) else { return nil }
+            let pm = suffix.hasPrefix("p")
+            return ((hour % 12) + (pm ? 12 : 0)) * 60 + minute
+        }
+        guard var from = minutes(h1, m1, suffix1), let to = minutes(h2, m2, suffix2) else { return nil }
+        // "11-2 pm": the first side is the morning.
+        if from >= to, part(3) == nil, suffix2 != nil, from >= 12 * 60 { from -= 12 * 60 }
+        guard to > from else { return nil }
+        return (from, to)
     }
 
     /// Puts a card in: one with the same key is replaced, keeping its id (so an open card stays
@@ -90,6 +139,11 @@ public enum LiveCardInput {
         merged.logoDomain = card.logoDomain ?? old.logoDomain
         merged.format = max(card.format ?? 0, old.format ?? 0)
         merged.generalTitle = card.generalTitle ?? old.generalTitle
+        merged.kind = card.kind ?? old.kind
+        let references = (card.references ?? []) + (old.references ?? []).filter { mine in
+            !(card.references ?? []).contains { LiveCard.normalized($0) == LiveCard.normalized(mine) }
+        }
+        merged.references = references.isEmpty ? nil : Array(references.prefix(5))
         cards[index] = merged
         return (cards, merged, false)
     }
@@ -209,7 +263,7 @@ public enum LiveCardInput {
         return text.count > limit ? String(text.prefix(limit - 1)) + "…" : text
     }
 
-    static func date(_ text: String) -> Date? {
+    public static func date(_ text: String) -> Date? {
         if let date = ISO8601DateFormatter().date(from: text) { return date }
         // "2026-11-30T18:00", without seconds: as the calendar tools take it, not as midnight.
         if text.count == 16, text.dropFirst(10).first == "T" { return date(text + ":00") }
@@ -224,5 +278,20 @@ public enum LiveCardInput {
 }
 
 extension MCPValue {
-    var arrayValue: [MCPValue]? { if case .array(let values) = self { values } else { nil } }
+    public var arrayValue: [MCPValue]? { if case .array(let values) = self { values } else { nil } }
+}
+
+extension LiveCard {
+    /// A whole day whose card shows a time window ("Window: 6 pm - 10 pm") moves into that
+    /// window. Whether it moved.
+    @discardableResult
+    public mutating func placeInWindow(calendar: Calendar = .current) -> Bool {
+        guard isAllDay, calendar.dateComponents([.day], from: start, to: end).day ?? 0 <= 1,
+              let window = blocks.lazy.compactMap({ LiveCardInput.timeWindow(in: $0) }).first else { return false }
+        let day = calendar.startOfDay(for: start)
+        guard let from = calendar.date(byAdding: .minute, value: window.from, to: day),
+              let to = calendar.date(byAdding: .minute, value: window.to, to: day), to > from else { return false }
+        (start, end, isAllDay) = (from, to, false)
+        return true
+    }
 }

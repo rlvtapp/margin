@@ -579,6 +579,7 @@
 "sentences of about %lld words" = "문장당 약 %lld단어";
 "Looked at your calendar cards" = "캘린더 카드를 확인함";
 "Put a card on your calendar" = "캘린더에 카드를 추가함";
+"Changed a card on your calendar" = "캘린더의 카드를 변경함";
 "Took a card off your calendar" = "캘린더에서 카드를 제거함";
 "Card titles" = "카드 제목";
 "What's coming" = "오는 것";

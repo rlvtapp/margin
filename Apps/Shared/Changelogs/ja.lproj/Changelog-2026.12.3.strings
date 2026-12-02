@@ -1,0 +1,7 @@
+/* Margin 2026.12.3 release titles and descriptions. */
+"Deliveries keep moving" = "配送状況が進むように";
+"Pressing Send twice no longer sends your message twice." = "送信を2回押しても、メッセージが二重に送られなくなりました。";
+"Replies keep the conversation" = "返信に元のメッセージ";
+"Sent just once" = "送信は一度だけ";
+"Shipping mails with a tracking number now update the right card, from dispatched to delivered." = "追跡番号付きの発送メールが正しいカードを更新し、発送済みから配達済みまで進みます。";
+"Your reply now carries the message you're answering underneath, so the other person sees what you mean. You can also leave it out." = "返信の下に返信先のメッセージが付くようになり、相手が何への返事か分かります。外すこともできます。";

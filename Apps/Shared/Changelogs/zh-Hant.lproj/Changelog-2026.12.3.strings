@@ -1,0 +1,7 @@
+/* Margin 2026.12.3 release titles and descriptions. */
+"Deliveries keep moving" = "物流狀態持續更新";
+"Pressing Send twice no longer sends your message twice." = "連按兩次「傳送」不會再把郵件寄出兩次。";
+"Replies keep the conversation" = "回覆附上原郵件";
+"Sent just once" = "只寄出一次";
+"Shipping mails with a tracking number now update the right card, from dispatched to delivered." = "附有追蹤編號的出貨郵件現在會更新正確的卡片，從已出貨到已送達。";
+"Your reply now carries the message you're answering underneath, so the other person sees what you mean. You can also leave it out." = "回覆下方現在會附上你所回覆的郵件，讓對方知道你在回覆什麼。也可以把它移除。";

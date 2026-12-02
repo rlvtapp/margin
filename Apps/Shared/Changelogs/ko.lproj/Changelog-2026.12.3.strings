@@ -1,0 +1,7 @@
+/* Margin 2026.12.3 release titles and descriptions. */
+"Deliveries keep moving" = "배송 상태가 계속 업데이트됩니다";
+"Pressing Send twice no longer sends your message twice." = "보내기를 두 번 눌러도 이제 메시지가 두 번 전송되지 않습니다.";
+"Replies keep the conversation" = "답장에 원래 메시지 포함";
+"Sent just once" = "한 번만 보내기";
+"Shipping mails with a tracking number now update the right card, from dispatched to delivered." = "운송장 번호가 있는 배송 메일이 이제 올바른 카드를 업데이트해 발송부터 배송 완료까지 이어집니다.";
+"Your reply now carries the message you're answering underneath, so the other person sees what you mean. You can also leave it out." = "이제 답장 아래에 답하는 메시지가 함께 가서 상대방이 무엇에 대한 답인지 알 수 있습니다. 빼고 보낼 수도 있습니다.";

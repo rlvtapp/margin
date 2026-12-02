@@ -327,7 +327,9 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   mail by Margin itself, a few at a time (`LiveCard.currentFormat`).
 - **Kept as events, replayed:** nothing changes a card directly. Every `put_card_on_calendar`,
   `edit_calendar_card` and `remove_calendar_card` (and taking one off by hand) is saved as an
-  event in `live-card-events.json`: the model's input exactly as sent, the card as made then
+  event in its own SQLite file, `live-cards.sqlite` (`LiveCardEventStore`; backed up, unlike
+  `mail.sqlite`, which can all be downloaded again): one row per event, written once, with
+  tables of order numbers and message ids to find events by. An event keeps the model's input exactly as sent, the card as made then
   (links checked, company read), the conversations and message ids it was read from, the mail's
   date, the order or booking numbers, who made it (`by`, the run), the instructions version and
   when (`LiveCardEvent`). The cards are what the events come to, applied in the order the mail
@@ -337,6 +339,17 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   run and keeps the old ones, marked `replacedBy`; nothing is deleted. Cards from before the
   events become one event each. Find deliveries and bookings replays first and only reads what
   isn't a card's mail yet. `liveCardHistory(of:)` gives an order's events, oldest first.
+  Events a build before the database kept in `live-card-events.json` are imported once and the
+  file renamed, not deleted; a row a newer version wrote is passed over, never written over.
+- **Details:** a card's Details button (and its menu) opens it in its own window
+  (`LiveCardPage`): pictures of what's coming on the left, the card in the middle, and every
+  email about it (its own and any its events were read from) with what changed, mail by mail,
+  on the right. Pictures are found on the device in the card's mail, each item's by the image
+  described with its name (`LiveCardPictures`; trackers and recommendations match no item),
+  and load only from senders whose pictures are allowed, or after Load.
+- **Done with, out of the way:** a card that's delivered (finished) or two days past is drawn
+  faded with a tick in the all-day strip, and comes after the ones still to come, so a full day
+  hides those first under "N more" (`LiveCard.isCollapsed`).
 - **Found by order number:** each card keeps its order, booking or tracking numbers
   (`references`, also read from its header on older cards), its kind, its company, and what was
   ordered as data (`items`: name, quantity, price, state, with a cancelled item kept and marked)

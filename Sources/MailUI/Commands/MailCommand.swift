@@ -10,12 +10,15 @@ struct MailCommand: Identifiable {
     let keys: [String]
     let needsThread: Bool
     var needsAssistant = false
+    /// Other words people look for it by ("orders", "parcels"), so it's found without its exact title.
+    var keywords: [String] = []
     let run: @MainActor (MailModel) -> Void
 
     init(id: String, title: String.LocalizationValue, symbol: String, keys: [String], needsThread: Bool, needsAssistant: Bool = false,
-         run: @escaping @MainActor (MailModel) -> Void) {
+         keywords: [String] = [], run: @escaping @MainActor (MailModel) -> Void) {
         self.id = id
         self.title = String(localized: title)
+        self.keywords = keywords
         self.symbol = symbol
         self.keys = keys
         self.needsThread = needsThread
@@ -43,7 +46,9 @@ struct MailCommand: Identifiable {
             .init(id: "agent.sort", title: "Sort my mail", symbol: "wand.and.stars", keys: [], needsThread: false, needsAssistant: true) {
                 $0.sortMailWithAssistant()
             },
-            .init(id: "agent.cards", title: "Find deliveries and bookings", symbol: "shippingbox", keys: [], needsThread: false, needsAssistant: true) {
+            .init(id: "agent.cards", title: "Find deliveries and bookings", symbol: "shippingbox", keys: [], needsThread: false, needsAssistant: true,
+                  keywords: ["orders", "packages", "parcels", "shipments", "tracking", "calendar cards", "trips", "flights", "reservations",
+                             "appointments", "refresh cards", "bestellingen", "pakketjes", "bezorging"]) {
                 $0.findLiveCards()
             },
             .init(id: "agent.ask", title: "Ask Margin to…", symbol: "sparkles", keys: [], needsThread: false, needsAssistant: true) { model in

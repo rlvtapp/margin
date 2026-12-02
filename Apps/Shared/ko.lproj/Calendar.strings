@@ -157,3 +157,12 @@
 "Updated %@" = "%@ 업데이트됨";
 "Show fewer" = "간략히 보기";
 "Show %lld more" = "%lld개 더 보기";
+"Details" = "세부 정보";
+"Emails" = "이메일";
+"History" = "기록";
+"Added" = "추가됨";
+"Removed" = "제거됨";
+"Delivered" = "배송 완료";
+"Items cancelled" = "상품 취소됨";
+"Updated" = "업데이트됨";
+"This card isn't on your calendar anymore." = "이 카드는 더 이상 캘린더에 없습니다.";

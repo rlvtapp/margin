@@ -363,6 +363,8 @@ public final class MailModel {
     /// had Margin before onboarding asked about them (`offerAssistantSetupIfNeeded`). Remove in a
     /// later release, with `AssistantSetupSheet`.
     public var isShowingAssistantSetup = false
+    /// The live card open in its own window, with its pictures, all its mail and its history.
+    public var openedLiveCardID: String?
     /// A crash report from the last time Margin quit unexpectedly, offered to send.
     public var pendingCrashReport: URL?
     /// The meeting shown on its own (one sent from here, with no message to open).
@@ -690,6 +692,7 @@ public final class MailModel {
     /// Live cards on the calendar, loaded on first use.
     var liveCardStore: [LiveCard]?
     var liveCardEventStore: [LiveCardEvent]?
+    var liveCardDatabaseStore: LiveCardEventStore?
     /// Orders and Travel mail already looked at for a new card, loaded on first use.
     var liveCardSeenStore: [String: Date]?
     var liveCardRefresh: Task<Void, Never>?

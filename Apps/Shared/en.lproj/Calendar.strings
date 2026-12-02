@@ -157,3 +157,12 @@
 "Updated %@" = "Updated %@";
 "Show fewer" = "Show fewer";
 "Show %lld more" = "Show %lld more";
+"Details" = "Details";
+"Emails" = "Emails";
+"History" = "History";
+"Added" = "Added";
+"Removed" = "Removed";
+"Delivered" = "Delivered";
+"Items cancelled" = "Items cancelled";
+"Updated" = "Updated";
+"This card isn't on your calendar anymore." = "This card isn't on your calendar anymore.";

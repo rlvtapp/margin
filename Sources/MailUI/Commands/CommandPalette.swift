@@ -14,7 +14,7 @@ struct CommandPalette: View {
         guard !trimmed.isEmpty else { return all }
         // Best fit first: the title's start, then a word's start, then anywhere, then initials.
         let matches = all.enumerated()
-            .compactMap { index, command in Self.score(command.title, trimmed).map { (command, $0, index) } }
+            .compactMap { index, command in Self.score(command, trimmed).map { (command, $0, index) } }
             .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 < $1.2 }
             .map(\.0)
         let search = MailCommand(id: "searchFor", title: "Search mail for “\(query)”", symbol: "magnifyingglass", keys: ["↩"], needsThread: false) { [query] model in
@@ -124,6 +124,21 @@ struct CommandPalette: View {
 
     static func matches(_ text: String, _ query: String) -> Bool { score(text, query) != nil }
 
+    /// A command's fit: by its title, or a little lower by one of its other words.
+    static func score(_ command: MailCommand, _ typed: String) -> Int? {
+        let byTitle = score(command.title, typed)
+        let byWord = command.keywords.compactMap { score($0, typed) }.max().map { $0 - 150 }
+        return [byTitle, byWord].compactMap { $0 }.max()
+    }
+
+    /// A typed word starts a title's word, allowing for another ending: "delivery" finds
+    /// "deliveries", "booking" finds "bookings".
+    static func starts(_ word: String, with part: String) -> Bool {
+        if word.hasPrefix(part) { return true }
+        guard part.count >= 5 else { return false }
+        return word.hasPrefix(String(part.dropLast()))
+    }
+
     /// How well a title fits what's typed, higher is better; nil when it doesn't. The start of
     /// the title, the start of a word, every typed word starting a word, anywhere in it, the
     /// words' initials ("md" for Mark done), and last letters in order close together ("mkd").
@@ -138,6 +153,7 @@ struct CommandPalette: View {
         if let index = words.firstIndex(where: { $0.hasPrefix(query) }) { return 800 - min(index, 50) }
         let parts = query.split(separator: " ").map(String.init)
         if parts.count > 1, parts.allSatisfy({ part in words.contains { $0.hasPrefix(part) } }) { return 700 }
+        if parts.allSatisfy({ part in words.contains { starts($0, with: part) } }) { return 650 }
         if query.count >= 3, text.contains(query) { return 600 }
         if query.count >= 2, !query.contains(" "), String(words.compactMap(\.first)).hasPrefix(query) { return 500 }
         // Letters in order, starting a word and close together.

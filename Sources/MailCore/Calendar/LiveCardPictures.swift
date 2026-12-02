@@ -1,0 +1,86 @@
+import Foundation
+
+/// Pictures of what's on a card, found on the device in the card's own mail: a shop's mail
+/// shows each item with an image whose description (`alt`) is the item's name ("UGREEN 40Gbbps
+/// NVMe Gehäuse compatible with…"), so a picture belongs to an item when the names agree. No
+/// model is asked and nothing is stored: older cards get pictures too. Recommendations and
+/// trackers in the same mail match no item and are left out.
+public enum LiveCardPictures {
+    public struct Picture: Hashable, Sendable {
+        public let name: String
+        public let url: URL
+    }
+
+    private static let tag = try! NSRegularExpression(pattern: #"<img\b[^>]*>"#, options: [.caseInsensitive])
+    private static func attribute(_ name: String, in tag: String) -> String? {
+        let pattern = try? NSRegularExpression(pattern: name + #"\s*=\s*(?:"([^"]*)"|'([^']*)')"#, options: [.caseInsensitive])
+        guard let match = pattern?.firstMatch(in: tag, range: NSRange(tag.startIndex..., in: tag)) else { return nil }
+        for group in [1, 2] { if let range = Range(match.range(at: group), in: tag) { return String(tag[range]) } }
+        return nil
+    }
+
+    /// Every web image in the HTML with a description, in order.
+    public static func images(in html: String) -> [(alt: String, url: URL)] {
+        tag.matches(in: html, range: NSRange(html.startIndex..., in: html)).compactMap { match -> (alt: String, url: URL)? in
+            guard let range = Range(match.range, in: html) else { return nil }
+            let tag = String(html[range])
+            guard let src = attribute("src", in: tag).map(HTMLText.decodeEntities), let url = URL(string: src), url.scheme == "https",
+                  let alt = attribute("alt", in: tag).map(HTMLText.decodeEntities)?.trimmingCharacters(in: .whitespaces), alt.count >= 6 else { return nil }
+            // A pixel isn't a picture.
+            if let width = attribute("width", in: tag).flatMap({ Int($0) }), width < 24 { return nil }
+            return (alt, url)
+        }
+    }
+
+    /// A picture for each name that has one, in the names' order.
+    public static func pictures(for names: [String], in htmls: [String]) -> [Picture] {
+        let images = htmls.flatMap(images(in:))
+        var used = Set<URL>()
+        return names.compactMap { name in
+            guard let image = images.first(where: { !used.contains($0.url) && matches(name, $0.alt) }) else { return nil }
+            used.insert(image.url)
+            return Picture(name: name, url: larger(image.url))
+        }
+    }
+
+    /// The same item: one name the start of the other, as both are cut short in different places
+    /// ("Japanese label sheets 4…" and "Japanese label sheets 4 pack"), or every word of the
+    /// shorter among the longer's.
+    static func matches(_ name: String, _ alt: String) -> Bool {
+        func plain(_ text: String) -> String {
+            text.lowercased().replacingOccurrences(of: "…", with: "").replacingOccurrences(of: "...", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let a = plain(name), b = plain(alt)
+        let (short, long) = a.count <= b.count ? (a, b) : (b, a)
+        guard short.count >= 8 else { return false }
+        return long.hasPrefix(short) || LiveItem.name(long, matches: short)
+    }
+
+    /// Shops send small thumbnails; Amazon's address says the size, so a bigger one is asked
+    /// of the same server.
+    static func larger(_ url: URL) -> URL {
+        guard url.host()?.hasSuffix("media-amazon.com") == true else { return url }
+        let text = url.absoluteString.replacingOccurrences(of: #"\._[A-Z]{2}[0-9,_]*_\."#, with: "._SL500_.", options: .regularExpression)
+        return URL(string: text) ?? url
+    }
+}
+
+extension LiveCard {
+    /// Done with: delivered (finished), or over for two days. Shown small and out of the way.
+    public func isCollapsed(now: Date = Date()) -> Bool {
+        isFinished || end < now.addingTimeInterval(-2 * 86_400)
+    }
+
+    /// What's on it, by name: its items, or on older cards the rows of its lists.
+    public var itemNames: [String] {
+        if let items, !items.isEmpty { return items.filter { $0.state != LiveItem.State.cancelled.rawValue }.map(\.name) }
+        return blocks.flatMap { block -> [String] in
+            switch block {
+            case .list(_, let rows): rows.map(\.label)
+            case .row(let row): [row.label]
+            default: []
+            }
+        }
+    }
+}

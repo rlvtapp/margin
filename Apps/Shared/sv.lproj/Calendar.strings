@@ -157,3 +157,12 @@
 "Updated %@" = "Uppdaterad %@";
 "Show fewer" = "Visa färre";
 "Show %lld more" = "Visa %lld till";
+"Details" = "Detaljer";
+"Emails" = "E-post";
+"History" = "Historik";
+"Added" = "Tillagt";
+"Removed" = "Borttaget";
+"Delivered" = "Levererat";
+"Items cancelled" = "Artiklar avbeställda";
+"Updated" = "Uppdaterat";
+"This card isn't on your calendar anymore." = "Det här kortet finns inte längre i din kalender.";

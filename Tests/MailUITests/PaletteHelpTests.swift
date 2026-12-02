@@ -32,4 +32,18 @@ import Testing
         #expect(CommandPalette.score("Move to Trash", "trash")! > CommandPalette.score("Archive everything from Trashy", "rash") ?? 0)
         #expect(found("zzqx").isEmpty)
     }
+
+    /// Another ending, or another word for it, still finds a command.
+    @Test func findsDeliveriesByWhatPeopleType() async {
+        let model = MailModel(environment: .preview())
+        await model.reload()
+        model.applyAssistant(AssistantSettings(provider: .claudeCode, model: ""), apiKey: nil)
+        let cards = try? #require(MailCommand.all(for: model).first { $0.id == "agent.cards" })
+        for query in ["find deliveries", "find delivery", "delivery", "bookings", "booking", "orders", "parcels", "calendar cards"] {
+            #expect(cards.flatMap { CommandPalette.score($0, query) } != nil, "\(query)")
+        }
+        #expect(CommandPalette.score("Find deliveries and bookings", "find delivery")! < CommandPalette.score("Find deliveries and bookings", "find deliveries")!)
+        // Short words stay exact: "new" doesn't find "news".
+        #expect(!CommandPalette.starts("news", with: "nex"))
+    }
 }

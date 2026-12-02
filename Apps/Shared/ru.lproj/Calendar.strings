@@ -157,3 +157,12 @@
 "Updated %@" = "Обновлено %@";
 "Show fewer" = "Показать меньше";
 "Show %lld more" = "Показать ещё %lld";
+"Details" = "Подробнее";
+"Emails" = "Письма";
+"History" = "История";
+"Added" = "Добавлено";
+"Removed" = "Удалено";
+"Delivered" = "Доставлено";
+"Items cancelled" = "Товары отменены";
+"Updated" = "Обновлено";
+"This card isn't on your calendar anymore." = "Этой карточки больше нет в календаре.";

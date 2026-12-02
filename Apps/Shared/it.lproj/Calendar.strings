@@ -157,3 +157,12 @@
 "Updated %@" = "Aggiornato %@";
 "Show fewer" = "Mostra meno";
 "Show %lld more" = "Mostra altri %lld";
+"Details" = "Dettagli";
+"Emails" = "Email";
+"History" = "Cronologia";
+"Added" = "Aggiunta";
+"Removed" = "Rimossa";
+"Delivered" = "Consegnato";
+"Items cancelled" = "Articoli annullati";
+"Updated" = "Aggiornata";
+"This card isn't on your calendar anymore." = "Questa scheda non è più nel tuo calendario.";

@@ -60,6 +60,10 @@ import Testing
         ])
         #expect(model.liveCardEvents.map(\.action) == [.put, .edit])
         #expect(model.liveCardHistory(of: "402-7935778-5594766").count == 2)
+        let made = try #require(model.liveCards.first)
+        #expect(model.liveCardHistory(of: made).map(\.action) == [.put, .edit])
+        #expect(model.liveCardConversationIDs(made) == [thread.id])
+        #expect(LiveCardPage.describe(model.liveCardHistory(of: made)[1]) == "has cancelled an item")
         let shown = model.liveCards
         model.replayLiveCards()
         #expect(model.liveCards == shown)

@@ -157,3 +157,12 @@
 "Updated %@" = "Bijgewerkt %@";
 "Show fewer" = "Minder tonen";
 "Show %lld more" = "Nog %lld tonen";
+"Details" = "Details";
+"Emails" = "E-mails";
+"History" = "Geschiedenis";
+"Added" = "Toegevoegd";
+"Removed" = "Verwijderd";
+"Delivered" = "Bezorgd";
+"Items cancelled" = "Artikelen geannuleerd";
+"Updated" = "Bijgewerkt";
+"This card isn't on your calendar anymore." = "Deze kaart staat niet meer in je agenda.";

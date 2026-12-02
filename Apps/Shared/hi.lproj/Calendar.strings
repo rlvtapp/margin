@@ -157,3 +157,12 @@
 "Updated %@" = "%@ अपडेट किया गया";
 "Show fewer" = "कम दिखाएँ";
 "Show %lld more" = "%lld और दिखाएँ";
+"Details" = "विवरण";
+"Emails" = "ईमेल";
+"History" = "इतिहास";
+"Added" = "जोड़ा गया";
+"Removed" = "हटाया गया";
+"Delivered" = "डिलीवर हुआ";
+"Items cancelled" = "आइटम रद्द हुए";
+"Updated" = "अपडेट हुआ";
+"This card isn't on your calendar anymore." = "यह कार्ड अब आपके कैलेंडर पर नहीं है।";

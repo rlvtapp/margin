@@ -157,3 +157,12 @@
 "Updated %@" = "Güncellendi: %@";
 "Show fewer" = "Daha az göster";
 "Show %lld more" = "%lld tane daha göster";
+"Details" = "Ayrıntılar";
+"Emails" = "E-postalar";
+"History" = "Geçmiş";
+"Added" = "Eklendi";
+"Removed" = "Kaldırıldı";
+"Delivered" = "Teslim edildi";
+"Items cancelled" = "Ürünler iptal edildi";
+"Updated" = "Güncellendi";
+"This card isn't on your calendar anymore." = "Bu kart artık takviminde değil.";

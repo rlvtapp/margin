@@ -17,7 +17,7 @@ struct LiveCardBar: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: Self.width / 2, style: .continuous)
-            .fill(tint.opacity(card.isFinished ? 0.35 : 0.9))
+            .fill(tint.opacity(card.isCollapsed() ? 0.35 : 0.9))
             .overlay {
                 Stripes(spacing: 5).stroke(Paper.panel.opacity(0.22), lineWidth: 1.5)
                     .clipShape(RoundedRectangle(cornerRadius: Self.width / 2, style: .continuous))
@@ -48,14 +48,19 @@ struct LiveCardChip: View {
     var body: some View {
         Button { showsCard = true } label: {
             Label { Text(verbatim: card.shownTitle(titles)) } icon: {
-                LiveCardMark(card: card, size: Look.size(14), tint: Ink.primary, plain: true)
+                // Done with: a tick instead of the logo, the card faded, out of the way.
+                if card.isCollapsed() {
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: Look.size(12))).foregroundStyle(Ink.tertiary)
+                } else {
+                    LiveCardMark(card: card, size: Look.size(14), tint: Ink.primary, plain: true)
+                }
             }
-                .font(.system(size: Look.size(11.5), weight: .semibold))
-                .foregroundStyle(Ink.primary)
+                .font(.system(size: Look.size(11.5), weight: card.isCollapsed() ? .medium : .semibold))
+                .foregroundStyle(card.isCollapsed() ? Ink.tertiary : Ink.primary)
                 .lineLimit(1)
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: Look.gap(19), alignment: .leading)
-                .background(Palette.account(model.account(card.accountID)?.colorIndex ?? 0).opacity(0.17),
+                .background(Palette.account(model.account(card.accountID)?.colorIndex ?? 0).opacity(card.isCollapsed() ? 0.07 : 0.17),
                             in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                 .contentShape(Rectangle())
         }
@@ -83,6 +88,7 @@ struct LiveCardRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .opacity(card.isCollapsed() ? 0.55 : 1)
         .contentShape(Rectangle())
         .onTapGesture { showsCard = true }
         .contextMenu { LiveCardMenu(model: model, card: card) }
@@ -148,6 +154,7 @@ struct LiveCardMenu: View {
         if !card.conversations.isEmpty {
             Button(String(localized: "Show Email", table: "Calendar")) { model.openLiveCardMail(card) }
         }
+        Button(String(localized: "Details", table: "Calendar")) { model.openLiveCardDetails(card) }
         Button(String(localized: "Remove from Calendar", table: "Calendar"), role: .destructive) { model.removeLiveCard(card) }
     }
 }
@@ -159,6 +166,8 @@ struct LiveCardMenu: View {
 struct LiveCardDetail: View {
     let model: MailModel
     let card: LiveCard
+    /// In its own window (`LiveCardPage`): no Details button, and Show Email leaves the window.
+    var inWindow = false
     @State private var openLists: Set<Int> = []
 
     static let width: CGFloat = 340
@@ -194,7 +203,7 @@ struct LiveCardDetail: View {
         let links = card.blocks.compactMap { block -> (label: String, url: URL)? in
             if case .link(let label, let url) = block { (label, url) } else { nil }
         }
-        if !links.isEmpty || !card.conversations.isEmpty {
+        if !links.isEmpty || !card.conversations.isEmpty || !inWindow {
             VStack(spacing: 8) {
                 ForEach(Array(links.enumerated()), id: \.offset) { index, link in
                     Link(destination: link.url) {
@@ -203,14 +212,25 @@ struct LiveCardDetail: View {
                     .buttonStyle(.plain)
                     .help(link.url.absoluteString)
                 }
-                if !card.conversations.isEmpty {
-                    Button {
-                        dismiss()
-                        model.openLiveCardMail(card)
-                    } label: {
-                        Self.button(String(localized: "Show Email", table: "Calendar"), symbol: "envelope", primary: links.isEmpty)
+                HStack(spacing: 8) {
+                    if !card.conversations.isEmpty {
+                        Button {
+                            dismiss()
+                            model.openLiveCardMail(card)
+                        } label: {
+                            Self.button(String(localized: "Show Email", table: "Calendar"), symbol: "envelope", primary: links.isEmpty)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    if !inWindow {
+                        Button {
+                            dismiss()
+                            model.openLiveCardDetails(card)
+                        } label: {
+                            Self.button(String(localized: "Details", table: "Calendar"), symbol: "rectangle.split.3x1", primary: false)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
             .padding(.horizontal, 20)

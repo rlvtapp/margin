@@ -157,3 +157,12 @@
 "Updated %@" = "Frissítve: %@";
 "Show fewer" = "Kevesebb mutatása";
 "Show %lld more" = "További %lld mutatása";
+"Details" = "Részletek";
+"Emails" = "E-mailek";
+"History" = "Előzmények";
+"Added" = "Hozzáadva";
+"Removed" = "Eltávolítva";
+"Delivered" = "Kézbesítve";
+"Items cancelled" = "Tételek lemondva";
+"Updated" = "Frissítve";
+"This card isn't on your calendar anymore." = "Ez a kártya már nincs a naptáradban.";

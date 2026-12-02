@@ -24,7 +24,7 @@ extension MailModel {
         if let liveCardStore { return liveCardStore }
         let loaded = environment.isPreview ? [] : LiveCardInput.collapsed(liveCardFile.load() ?? []).sorted { $0.start < $1.start }
         liveCardStore = loaded
-        if !environment.isPreview, !liveCardEvents.isEmpty { replayLiveCards() }
+        if !liveCardEvents.isEmpty { replayLiveCards() }
         return liveCardStore ?? loaded
     }
 
@@ -36,38 +36,39 @@ extension MailModel {
 
     // MARK: Events
 
-    private var liveCardEventFile: JSONFile<[LiveCardEvent]> { JSONFile(url: environment.folder.appending(path: "live-card-events.json")) }
-
-    /// Everything the assistant and AI apps made of mail for cards, kept for good, in the
-    /// order it was saved (`LiveCardEvent`). Cards from before there were events become events
-    /// the first time, so nothing is lost.
-    public var liveCardEvents: [LiveCardEvent] {
-        if let liveCardEventStore { return liveCardEventStore }
-        guard !environment.isPreview else { return [] }
-        var loaded = loadLiveCardEvents()
-        if loaded == nil {
-            let cards = liveCardStore ?? LiveCardInput.collapsed(liveCardFile.load() ?? [])
-            loaded = LiveCardLedger.events(from: cards)
-            if !(loaded ?? []).isEmpty { liveCardEventFile.save(loaded ?? []) }
-        }
-        liveCardEventStore = loaded ?? []
-        return liveCardEventStore ?? []
+    /// The events' own database, `live-cards.sqlite` (in memory for previews and tests).
+    var liveCardDatabase: LiveCardEventStore {
+        if let liveCardDatabaseStore { return liveCardDatabaseStore }
+        let store = LiveCardEventStore(url: environment.isPreview ? nil : environment.folder.appending(path: "live-cards.sqlite"))
+        liveCardDatabaseStore = store
+        return store
     }
 
-    /// The saved events; nil only when there's no file yet. Events this version can't read (a
-    /// newer version's, or a damaged file) are left out, and the file as it was is copied aside
-    /// first, so saving never loses them.
-    private func loadLiveCardEvents() -> [LiveCardEvent]? {
-        let url = liveCardEventFile.url
+    /// Everything the assistant and AI apps made of mail for cards, kept for good, in the
+    /// order it was saved (`LiveCardEvent`). The first time, the events come from the JSON file
+    /// a build before the database kept them in, or else from the cards there are, so nothing
+    /// is lost.
+    public var liveCardEvents: [LiveCardEvent] {
+        if let liveCardEventStore { return liveCardEventStore }
+        let database = liveCardDatabase
+        if database.isEmpty, !environment.isPreview {
+            database.add(importedLiveCardEvents() ?? LiveCardLedger.events(from: liveCardStore ?? LiveCardInput.collapsed(liveCardFile.load() ?? [])))
+        }
+        let loaded = database.all()
+        liveCardEventStore = loaded
+        return loaded
+    }
+
+    /// The events a build before the database kept in `live-card-events.json`, once: the file
+    /// is then renamed, not deleted. Nil when there's none.
+    private func importedLiveCardEvents() -> [LiveCardEvent]? {
+        let url = environment.folder.appending(path: "live-card-events.json")
         guard let data = try? Data(contentsOf: url) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let entries = (try? decoder.decode([LossyLiveCardEvent].self, from: data)) ?? []
-        let events = entries.compactMap(\.event)
-        if events.count != entries.count || (entries.isEmpty && data.count > 2) {
-            let stamp = Int(Date().timeIntervalSince1970)
-            try? data.write(to: url.deletingLastPathComponent().appending(path: "live-card-events.unread-\(stamp).json"), options: .withoutOverwriting)
-        }
+        let events = ((try? decoder.decode([LossyLiveCardEvent].self, from: data)) ?? []).compactMap(\.event)
+        let stamp = Int(Date().timeIntervalSince1970)
+        try? FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appending(path: "live-card-events.imported-\(stamp).json"))
         return events
     }
 
@@ -78,8 +79,12 @@ extension MailModel {
         event.by = event.by ?? LiveCardRun.by
         event.run = event.run ?? LiveCardRun.id
         let events = LiveCardLedger.adding(event, to: liveCardEvents)
+        guard let added = events.last else { return }
+        // Written once; of the earlier ones only which reading replaced them changes.
+        liveCardDatabase.add([added])
+        let replaced = zip(liveCardEvents, events).filter { $0.replacedBy == nil && $1.replacedBy == added.id }.map(\.0.id)
+        liveCardDatabase.markReplaced(replaced, by: added.id)
         liveCardEventStore = events
-        if !environment.isPreview { liveCardEventFile.save(events) }
         replayLiveCards()
     }
 
@@ -106,11 +111,36 @@ extension MailModel {
         LiveCardLedger.history(of: reference, in: liveCardEvents)
     }
 
-    /// The cards on a day: ones that touch it, timed or all day.
+    /// What happened to a card, oldest first: the events about it, by its key or its order
+    /// numbers (an order's other days too, as a cancellation can be about any of them).
+    public func liveCardHistory(of card: LiveCard) -> [LiveCardEvent] {
+        let key = LiveCard.normalized(card.key)
+        let references = Set(card.allReferences)
+        return LiveCardLedger.ordered(liveCardEvents).filter { event in
+            event.target.map(LiveCard.normalized) == key || event.card.map { LiveCard.normalized($0.key) == key } == true
+                || (!references.isEmpty && !references.isDisjoint(with: event.references + (event.card?.allReferences ?? [])))
+        }
+    }
+
+    /// Every conversation about a card: its own, and any its events were read from, newest last.
+    public func liveCardConversationIDs(_ card: LiveCard) -> [String] {
+        var ids: [String] = []
+        for id in liveCardHistory(of: card).flatMap(\.conversations) + card.conversations where !ids.contains(id) { ids.append(id) }
+        return ids
+    }
+
+    public func openLiveCardDetails(_ card: LiveCard) {
+        openedLiveCardID = card.id
+    }
+
+    /// The cards on a day: ones that touch it, timed or all day. Ones still to come first, those
+    /// done with (delivered, or long past) after, so a full day shows what's still to come.
     public func liveCards(on day: Date) -> [LiveCard] {
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
-        return shownLiveCards.filter { $0.start < end && $0.end > start }
+        let now = Date()
+        let cards = shownLiveCards.filter { $0.start < end && $0.end > start }
+        return cards.filter { !$0.isCollapsed(now: now) } + cards.filter { $0.isCollapsed(now: now) }
     }
 
     /// Taken off by the person: an event like any other, so a replay doesn't bring it back

@@ -157,3 +157,12 @@
 "Updated %@" = "%@更新";
 "Show fewer" = "显示更少";
 "Show %lld more" = "再显示 %lld 项";
+"Details" = "详情";
+"Emails" = "邮件";
+"History" = "历史";
+"Added" = "已添加";
+"Removed" = "已移除";
+"Delivered" = "已送达";
+"Items cancelled" = "商品已取消";
+"Updated" = "已更新";
+"This card isn't on your calendar anymore." = "这张卡片已不在你的日历上。";

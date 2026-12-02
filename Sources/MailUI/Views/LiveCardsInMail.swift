@@ -37,7 +37,7 @@ private struct LiveCardMailRow: View {
                 LiveCardMark(card: card, size: 22, tint: Palette.account(model.account(card.accountID)?.colorIndex ?? 0))
                 Text(verbatim: card.shownTitle(titles))
                     .font(TypeScale.rowStrong)
-                    .foregroundStyle(card.isFinished ? Ink.secondary : Ink.primary)
+                    .foregroundStyle(card.isCollapsed() ? Ink.secondary : Ink.primary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 Text(verbatim: Self.day(card))
@@ -48,6 +48,7 @@ private struct LiveCardMailRow: View {
                     .foregroundStyle(Ink.tertiary)
                     .accessibilityHidden(true)
             }
+            .opacity(card.isCollapsed() ? 0.6 : 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

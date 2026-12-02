@@ -155,6 +155,9 @@ public struct MailRootView: View {
         .sheet(isPresented: $model.isShowingWhatsNew, onDismiss: { model.offerAssistantSetupIfNeeded() }) { WhatsNewView(model: model) }
         // One-off for 2026.12.1: remove in a later release.
         .sheet(isPresented: $model.isShowingAssistantSetup) { AssistantSetupSheet(model: model) }
+        .sheet(isPresented: Binding(get: { model.openedLiveCardID != nil }, set: { if !$0 { model.openedLiveCardID = nil } })) {
+            if let id = model.openedLiveCardID { LiveCardPage(model: model, cardID: id) }
+        }
         .alert(Text("Margin quit unexpectedly"),
                isPresented: Binding(get: { model.pendingCrashReport != nil }, set: { if !$0 { model.pendingCrashReport = nil } })) {
             Button("Send Report…") { model.sendCrashReport() }

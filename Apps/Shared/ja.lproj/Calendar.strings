@@ -157,3 +157,12 @@
 "Updated %@" = "%@に更新";
 "Show fewer" = "表示を減らす";
 "Show %lld more" = "さらに%lld件を表示";
+"Details" = "詳細";
+"Emails" = "メール";
+"History" = "履歴";
+"Added" = "追加";
+"Removed" = "削除";
+"Delivered" = "配達済み";
+"Items cancelled" = "商品がキャンセルされました";
+"Updated" = "更新";
+"This card isn't on your calendar anymore." = "このカードはもうカレンダーにありません。";

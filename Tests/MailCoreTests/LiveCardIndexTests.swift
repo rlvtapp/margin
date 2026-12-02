@@ -54,6 +54,12 @@ import Testing
         #expect(card.watches(from: "x@amazon.nl", subject: "Item cancelled", snippet: "Order # 406-1784934-2534727", date: later))
         // No number in it: the sender still counts.
         #expect(card.watches(from: "x@amazon.nl", subject: "Your package was dispatched", snippet: "", date: later))
+        // A dispatch mail with only a tracking number, which no card has: the sender decides.
+        let known: Set<String> = [LiveCard.normalized("406-1784934-2534727"), LiveCard.normalized("402-7935778-5594766")]
+        #expect(card.watches(from: "shipment-tracking@amazon.nl", subject: "Dispatched: 'Tsukinko stamp'",
+                             snippet: "Tracking ID: TBA312345678901", date: later, known: known))
+        // Another card's order number: not this card.
+        #expect(!card.watches(from: "x@amazon.nl", subject: "Dispatched", snippet: "Order # 402-7935778-5594766", date: later, known: known))
     }
 
     @Test func editsTakeOffCancelledItemsAndMoveOn() throws {

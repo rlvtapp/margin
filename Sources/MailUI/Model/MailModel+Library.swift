@@ -154,6 +154,7 @@ extension MailModel {
         guard state.hasContent, let account = account(state.accountID), let provider = try? provider(for: account) else { return }
         // A forwarded email is kept with it, as it would be sent.
         var draft = state.forwarded.map { $0.appended(to: state.draft) } ?? state.draft
+        if let quoted = state.quoted { draft = quoted.appended(to: draft) }
         draft.to = EmailAddress.parseList(state.to) ?? []
         draft.cc = EmailAddress.parseList(state.cc) ?? []
         draft.bcc = EmailAddress.parseList(state.bcc) ?? []

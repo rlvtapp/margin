@@ -111,13 +111,19 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
 
     /// Whether a new message may be about this card: from a watched sender's domain, or with
     /// one of its words in the subject or preview. Only then is the assistant asked.
-    public func watches(from address: String, subject: String, snippet: String, date: Date) -> Bool {
+    ///
+    /// `known` are the numbers of all the cards there are: mail naming one of them is about that
+    /// card, and only that one, so a shop's mail about another order leaves this card alone.
+    /// Numbers no card has (a dispatch mail's tracking number) say nothing either way, and the
+    /// sender decides.
+    public func watches(from address: String, subject: String, snippet: String, date: Date, known: Set<String> = []) -> Bool {
         guard !isFinished, date > max(asOf, checkedUntil ?? asOf) else { return false }
-        // Mail naming an order number is about the card with that number, and only that one:
-        // a shop's mail about another order leaves this card alone.
-        let named = Self.references(in: subject + " " + snippet)
         let mine = allReferences
-        if !named.isEmpty, !mine.isEmpty { return !Set(named).isDisjoint(with: mine) }
+        // Amazon's order numbers (402-7935778-5594766) are always orders, with a card or not.
+        let named = Set(Self.references(in: subject + " " + snippet)).filter { number in
+            known.contains(number) || mine.contains(number) || (number.count == 17 && number.allSatisfy(\.isNumber))
+        }
+        if !named.isEmpty, !mine.isEmpty { return !named.isDisjoint(with: mine) }
         let domain = address.split(separator: "@").last.map { $0.lowercased() } ?? ""
         if watchSenders.contains(where: { domain == $0 || domain.hasSuffix("." + $0) }) { return true }
         let text = (subject + " " + snippet).lowercased()

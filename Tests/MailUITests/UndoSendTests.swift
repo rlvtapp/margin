@@ -140,6 +140,26 @@ import AppKit
         #expect(model.compose == nil)
     }
 
+    /// Send pressed twice while it lagged: the message goes out once.
+    @Test func pressingSendTwiceSendsOnce() async throws {
+        let model = await model()
+        model.startCompose()
+        var state = try #require(model.compose)
+        state.to = "sam@kettle.example"
+        state.draft.subject = "Only once"
+        state.draft.text = "Hello"
+        model.sendChecking(state, isReply: false) {}
+        model.sendChecking(state, isReply: false) {}
+        model.queueSend(state, isReply: false)
+        model.queueSend(state, isReply: false)
+        try await waitFor { model.notice?.isSent == true }
+        try await Task.sleep(for: .milliseconds(300))
+        model.go(to: .combined(.sent))
+        try await waitFor { model.visibleThreads.contains { $0.subject == "Only once" } }
+        let sent = model.visibleThreads.filter { $0.subject == "Only once" }.reduce(0) { $0 + $1.messages.count }
+        #expect(sent == 1)
+    }
+
     @Test func aMessageFromAnAliasSaysTheAlias() async throws {
         let model = await model()
         model.startCompose()

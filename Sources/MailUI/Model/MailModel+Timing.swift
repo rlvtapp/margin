@@ -67,6 +67,8 @@ extension MailModel {
     /// Undo; once the ring is full Undo goes, and when the message is out the same notice
     /// turns into where it was sent from (see `NoticeBar`).
     public func queueSend(_ state: ComposeState, isReply: Bool) {
+        // The very same message already on its way (Send pressed twice while it lagged): once is enough.
+        if pendingSend?.state == state { return }
         do { _ = try state.validated() } catch { show(error); return }
         if isReply { reply = nil } else { compose = nil }
         focusRequest += 1

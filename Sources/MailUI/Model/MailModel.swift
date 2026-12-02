@@ -493,6 +493,9 @@ public final class MailModel {
     @ObservationIgnored var colleagueRange: ClosedRange<Date>?
     public internal(set) var waitingCount = 0
     var pendingSend: PendingSend? { didSet { keepUnsent() } }
+    /// Send pressed and its attachment check still running, for the reply bar (`true`) or the
+    /// composer (`false`): pressing Send again meanwhile does nothing, so it can't go twice.
+    @ObservationIgnored var checkingSend: Set<Bool> = []
     var lastSnoozed: [String] = []
 
     // Newsletters: which issues were opened, and which lists to stop suggesting

@@ -122,6 +122,9 @@ struct ReplyEditor: View {
                 // Bigger, the text takes all the room the reply gets.
                 .frame(minHeight: 120, maxHeight: isExpanded ? .infinity : nil)
                 .focused($focused)
+            if let quoted = state.quoted {
+                QuotedPreview(quoted: quoted) { state.quoted = nil }
+            }
             ComposeAttachments(state: $state)
             ReplyAssistantBar(model: model, hasText: !state.draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             #if os(iOS)
@@ -317,6 +320,11 @@ struct ComposeSheet: View {
 
             if let forwarded = state.forwarded {
                 ForwardedPreview(forwarded: forwarded) { state.forwardAsText() }
+                    .padding(.horizontal, inset)
+                    .padding(.bottom, Space.s)
+            }
+            if let quoted = state.quoted {
+                QuotedPreview(quoted: quoted) { state.quoted = nil }
                     .padding(.horizontal, inset)
                     .padding(.bottom, Space.s)
             }
@@ -691,6 +699,52 @@ struct ForwardedPreview: View {
                 .frame(maxHeight: 260)
                 .background(Paper.panel, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Line.edge))
+            }
+        }
+    }
+}
+
+/// The earlier mail a reply carries underneath, folded behind "···" as other mail apps do.
+/// Opened, it shows as it'll go out, with a way to leave it off.
+struct QuotedPreview: View {
+    let quoted: QuotedOriginal
+    let remove: () -> Void
+    @State private var isOpen = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Button { withAnimation(Motion.quick) { isOpen.toggle() } } label: {
+                    Text(verbatim: "•••")
+                        .font(.system(size: Look.size(9), weight: .bold))
+                        .foregroundStyle(Ink.secondary)
+                        .padding(.horizontal, 7)
+                        .frame(height: 16)
+                        .background(isOpen ? Fill.two : Fill.one, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .tip(isOpen ? String(localized: "Hide the earlier mail", table: "Composer")
+                            : String(localized: "Show the earlier mail sent along with this reply", table: "Composer"))
+                .accessibilityLabel(Text("Earlier mail", tableName: "Composer"))
+                if isOpen {
+                    Spacer(minLength: 0)
+                    Button(String(localized: "Leave Out", table: "Composer"), action: remove)
+                        .buttonStyle(.borderless)
+                        .font(TypeScale.label)
+                        .help(Text("Send the reply without the earlier mail", tableName: "Composer"))
+                }
+            }
+            if isOpen {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: quoted.attribution).font(TypeScale.label).foregroundStyle(Ink.tertiary)
+                    ScrollView {
+                        HTMLMessageView(html: HTMLSanitizer.sanitize(quoted.html, blockTrackers: true), allowsRemote: false)
+                    }
+                    .frame(maxHeight: 260)
+                    .padding(.leading, 8)
+                    .overlay(alignment: .leading) { Rectangle().fill(Line.edge).frame(width: 2) }
+                }
             }
         }
     }

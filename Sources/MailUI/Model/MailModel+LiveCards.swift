@@ -150,8 +150,16 @@ extension MailModel {
     public func liveCards(on day: Date) -> [LiveCard] {
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
+        return liveCards(on: day, among: calendarItems(from: start, to: end))
+    }
+
+    /// The same, given the calendar's items already read for a range that covers the day, so
+    /// a week doesn't build the whole agenda again for each of its days.
+    public func liveCards(on day: Date, among items: [AgendaItem]) -> [LiveCard] {
+        let start = Calendar.current.startOfDay(for: day)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
         let now = Date()
-        let events = calendarItems(from: start, to: end)
+        let events = items.filter { $0.end > start && $0.start < end }
         let cards = shownLiveCards.filter { $0.start < end && $0.end > start && Self.event(for: $0, among: events) == nil }
         return cards.filter { !$0.isCollapsed(now: now) } + cards.filter { $0.isCollapsed(now: now) }
     }
@@ -275,10 +283,11 @@ extension MailModel {
         // New mail about cards, by order: an order over several days goes as one job with all
         // its cards, so a cancelled item comes off the day it was on and the others are left.
         var orders: [(cards: [Int], threads: [MailThread])] = []
+        let known = Set(cards.flatMap(\.allReferences))
         for index in cards.indices where !cards[index].isFinished && cards[index].end > Date().addingTimeInterval(-86_400) {
             let card = cards[index]
             let matching = threads.flatMap { thread in
-                thread.messages.filter { card.watches(from: $0.from.address, subject: $0.subject, snippet: $0.snippet, date: $0.date) }
+                thread.messages.filter { card.watches(from: $0.from.address, subject: $0.subject, snippet: $0.snippet, date: $0.date, known: known) }
                     .map { (thread, $0.date) }
             }
             guard let newest = matching.map(\.1).max() else { continue }

@@ -255,8 +255,12 @@ extension MailModel {
     public func startReply(all: Bool = false) {
         guard let thread = selectedThread, let account = account(thread.accountID) else { return }
         // Mail sent to an alias is answered from that alias.
-        reply = withSentFrom(ComposeState(account: account, draft: Draft.reply(to: withoutReactions(thread), from: account.replyAddress(for: thread), all: all),
-                                          isReply: true))
+        var state = ComposeState(account: account, draft: Draft.reply(to: withoutReactions(thread), from: account.replyAddress(for: thread), all: all),
+                                 isReply: true)
+        // The message answered goes along underneath, as other mail apps do.
+        let answered = thread.messages.last { $0.messageID != nil && $0.messageID == state.draft.inReplyTo } ?? thread.latest
+        state.quoted = QuotedOriginal(message: answered, body: body(of: answered, in: thread))
+        reply = withSentFrom(state)
     }
 
     /// A reply to one message of the open conversation, not necessarily the latest.
@@ -266,6 +270,7 @@ extension MailModel {
                                  draft: Draft.reply(to: message, in: thread, from: account.replyAddress(for: thread), all: all),
                                  isReply: true)
         state.answersOneMessage = true
+        state.quoted = QuotedOriginal(message: message, body: body(of: message, in: thread))
         reply = withSentFrom(state)
     }
 
@@ -324,6 +329,7 @@ extension MailModel {
                                                     pictures: used.pictures ?? [], after: state.sentFrom)
             }
             if let forwarded = state.forwarded { draft = forwarded.appended(to: draft) }
+            if let quoted = state.quoted { draft = quoted.appended(to: draft) }
             sending = draft
             try await provider(for: account).send(withSenderName(draft, account: account))
             noteSent(draft, account: account)
@@ -383,6 +389,8 @@ public struct ComposeState: Equatable {
     public var remindAfterDays: Int?
     /// A forwarded email carried underneath with its formatting; nil once it's made text.
     public var forwarded: ForwardedOriginal?
+    /// In a reply, the message answered, quoted underneath when it goes; nil once removed.
+    public var quoted: QuotedOriginal?
     /// Started from one message's own Reply: the reply box opens under that message.
     public var answersOneMessage = false
     /// Files that couldn't be attached, and why, shown under the attachments until the next try.
@@ -490,6 +498,7 @@ public struct ComposeState: Equatable {
     func validated(includingForward: Bool = true) throws -> Draft {
         var draft = self.draft
         if includingForward, let forwarded { draft = forwarded.appended(to: draft) }
+        if includingForward, let quoted { draft = quoted.appended(to: draft) }
         guard let to = EmailAddress.parseList(to) else { throw MailError.invalidAddress(self.to) }
         guard let cc = EmailAddress.parseList(cc) else { throw MailError.invalidAddress(self.cc) }
         guard let bcc = EmailAddress.parseList(bcc) else { throw MailError.invalidAddress(self.bcc) }
@@ -534,9 +543,14 @@ extension MailModel {
     }
 
     /// Sends, or asks first when a file seems forgotten (`forgotAttachment`).
+    /// The composer stays open while that check runs (up to a few seconds), so a second press
+    /// in that time is ignored rather than sending the message twice.
     public func sendChecking(_ state: ComposeState, isReply: Bool, warn: @escaping @MainActor () -> Void) {
+        guard checkingSend.insert(isReply).inserted else { return }
         Task {
-            if await forgotAttachment(state) { warn() } else { queueSend(state, isReply: isReply) }
+            let forgot = await forgotAttachment(state)
+            checkingSend.remove(isReply)
+            if forgot { warn() } else { queueSend(state, isReply: isReply) }
         }
     }
 }

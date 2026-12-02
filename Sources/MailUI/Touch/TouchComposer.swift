@@ -19,7 +19,6 @@ struct TouchComposer: View {
     @State private var picksFiles = false
     @State private var picksDate = false
     @State private var warnsAboutAttachment = false
-    @State private var showsQuoted = false
 
     enum Field { case subject, body }
 
@@ -72,6 +71,11 @@ struct TouchComposer: View {
                             .padding(.horizontal, Space.l)
                             .padding(.bottom, Space.s)
                     }
+                    if let quoted = state.quoted {
+                        QuotedPreview(quoted: quoted) { state.quoted = nil }
+                            .padding(.horizontal, Space.l)
+                            .padding(.bottom, Space.s)
+                    }
                     if isReply {
                         ReplyAssistantBar(model: model, hasText: !state.draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .padding(.horizontal, Space.l)
@@ -80,7 +84,6 @@ struct TouchComposer: View {
                     ComposeAttachments(state: $state)
                         .padding(.horizontal, Space.l)
                         .padding(.bottom, Space.s)
-                    if isReply, let message = answered { quoted(message) }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -140,41 +143,6 @@ struct TouchComposer: View {
         SignatureMenu(model: model, state: $state)
         ReplyReminderMenu(state: $state)
         TemplatesMenu(model: model, state: $state)
-    }
-
-    /// The newest message of the conversation being answered.
-    private var answered: MailMessage? {
-        model.selectedThread?.latest
-    }
-
-    /// "On Tue 16:28, Noor Haddad wrote:", folded until tapped; it isn't added to what you send.
-    private func quoted(_ message: MailMessage) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Button { withAnimation(Motion.quick) { showsQuoted.toggle() } } label: {
-                HStack(spacing: Space.s) {
-                    Image(systemName: showsQuoted ? "chevron.down" : "chevron.right")
-                        .font(.system(size: Look.size(11), weight: .semibold))
-                    Text("\(message.from.displayName) wrote \(RowDate.long(message.date))", tableName: "Composer")
-                    Spacer()
-                }
-                .font(TypeScale.label)
-                .foregroundStyle(Ink.tertiary)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if showsQuoted, let thread = model.selectedThread {
-                Text(model.body(of: message, in: thread)?.text ?? message.snippet)
-                    .font(TypeScale.row)
-                    .foregroundStyle(Ink.secondary)
-                    .textSelection(.enabled)
-                    .padding(.leading, Space.m)
-                    .overlay(alignment: .leading) { Rectangle().fill(Line.edge).frame(width: 2) }
-            }
-        }
-        .padding(.horizontal, Space.l)
-        .padding(.top, Space.m)
-        .padding(.bottom, Space.xl)
-        .overlay(alignment: .top) { Rectangle().fill(Line.hairline).frame(height: 1) }
     }
 
     private func line<Content: View>(_ label: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {

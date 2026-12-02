@@ -169,3 +169,5 @@
 "Cancelled: %@" = "İptal edildi: %@";
 "Made again from its mail" = "E-postasından yeniden oluşturuldu";
 "Show Less" = "Daha az göster";
+"Copy Link" = "Bağlantıyı kopyala";
+"Link copied" = "Bağlantı kopyalandı";

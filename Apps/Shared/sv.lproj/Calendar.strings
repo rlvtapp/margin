@@ -169,3 +169,5 @@
 "Cancelled: %@" = "Avbeställt: %@";
 "Made again from its mail" = "Gjort på nytt från sin e-post";
 "Show Less" = "Visa mindre";
+"Copy Link" = "Kopiera länk";
+"Link copied" = "Länken har kopierats";

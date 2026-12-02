@@ -93,6 +93,7 @@ struct LiveCardPage: View {
                             Link(destination: link) { tile.contentShape(Rectangle()) }
                                 .buttonStyle(.plain)
                                 .help(link.absoluteString)
+                                .contextMenu { CopyLinkButton(model: model, url: link) }
                         } else {
                             tile
                         }

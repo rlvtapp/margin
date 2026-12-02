@@ -169,3 +169,5 @@
 "Cancelled: %@" = "취소됨: %@";
 "Made again from its mail" = "메일에서 다시 만듦";
 "Show Less" = "간단히 보기";
+"Copy Link" = "링크 복사";
+"Link copied" = "링크 복사됨";

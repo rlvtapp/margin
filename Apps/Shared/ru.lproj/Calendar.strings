@@ -169,3 +169,5 @@
 "Cancelled: %@" = "Отменено: %@";
 "Made again from its mail" = "Пересоздано по письмам";
 "Show Less" = "Свернуть";
+"Copy Link" = "Скопировать ссылку";
+"Link copied" = "Ссылка скопирована";

@@ -214,6 +214,7 @@ struct LiveCardDetail: View {
                     }
                     .buttonStyle(.plain)
                     .help(link.url.absoluteString)
+                    .contextMenu { CopyLinkButton(model: model, url: link.url) }
                 }
                 HStack(spacing: 8) {
                     if !card.conversations.isEmpty {
@@ -363,6 +364,7 @@ struct LiveCardDetail: View {
             Link(destination: url) { Self.row(row, opens: true) }
                 .buttonStyle(.plain)
                 .help(url.absoluteString)
+                .contextMenu { CopyLinkButton(model: model, url: url) }
         } else {
             Self.row(row)
         }
@@ -453,5 +455,18 @@ struct LiveProgress: View {
             }
         }
         .frame(height: (alternate ? label + gap : 0) + dot + gap + label)
+    }
+}
+
+/// "Copy Link" in a card's link's menu: a product, a tracking page.
+struct CopyLinkButton: View {
+    let model: MailModel
+    let url: URL
+
+    var body: some View {
+        Button(String(localized: "Copy Link", table: "Calendar")) {
+            MailModel.putOnPasteboard(url.absoluteString)
+            model.notice = Notice(text: String(localized: "Link copied", table: "Calendar"))
+        }
     }
 }

@@ -169,3 +169,5 @@
 "Cancelled: %@" = "キャンセル: %@";
 "Made again from its mail" = "メールから作り直しました";
 "Show Less" = "表示を減らす";
+"Copy Link" = "リンクをコピー";
+"Link copied" = "リンクをコピーしました";

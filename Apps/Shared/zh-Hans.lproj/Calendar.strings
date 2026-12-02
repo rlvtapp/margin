@@ -169,3 +169,5 @@
 "Cancelled: %@" = "已取消：%@";
 "Made again from its mail" = "已根据邮件重新生成";
 "Show Less" = "收起";
+"Copy Link" = "拷贝链接";
+"Link copied" = "链接已拷贝";

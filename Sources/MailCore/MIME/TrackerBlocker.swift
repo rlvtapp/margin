@@ -98,6 +98,23 @@ public enum TrackerBlocker {
         return link
     }
 
+    /// Where a link really goes, for opening a product from a card: the web address any
+    /// redirect carries in its query (`u=`, `url=`, `redirect=`, Amazon's `/gp/r.html?U=`…),
+    /// followed through redirects inside redirects, without tracking. A redirect whose target is
+    /// a code only its server knows stays as it is: it still gets there.
+    public static func destination(of link: String) -> String {
+        var current = HTMLText.decodeEntities(link)
+        for _ in 0..<4 {
+            guard let components = URLComponents(string: current),
+                  let target = components.queryItems?.first(where: { item in
+                      destinationParameters.contains(item.name.lowercased())
+                          && (item.value.flatMap(URL.init(string:))?.scheme.map { ["http", "https"].contains($0.lowercased()) } ?? false)
+                  })?.value else { break }
+            current = target
+        }
+        return cleanLink(current)
+    }
+
     private static func shortHost(_ host: String) -> String {
         let parts = host.split(separator: ".")
         return parts.count > 2 ? parts.suffix(2).joined(separator: ".") : host

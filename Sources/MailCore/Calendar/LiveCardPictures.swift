@@ -9,6 +9,9 @@ public enum LiveCardPictures {
     public struct Picture: Hashable, Sendable {
         public let name: String
         public let url: URL
+        /// The product's page, as the mail links the picture: where it really goes
+        /// (`TrackerBlocker.destination`).
+        public var link: URL?
     }
 
     private static let tag = try! NSRegularExpression(pattern: #"<img\b[^>]*>"#, options: [.caseInsensitive])
@@ -19,28 +22,65 @@ public enum LiveCardPictures {
         return nil
     }
 
+    private static let anchor = try! NSRegularExpression(pattern: #"<a\b([^>]*)>(.*?)</a>"#, options: [.caseInsensitive, .dotMatchesLineSeparators])
+
+    /// Every link in the HTML: where it goes (unwrapped), its text, and where it is.
+    static func links(in html: String) -> [(range: Range<String.Index>, text: String, url: URL)] {
+        anchor.matches(in: html, range: NSRange(html.startIndex..., in: html)).compactMap { match -> (Range<String.Index>, String, URL)? in
+            guard let range = Range(match.range, in: html), let open = Range(match.range(at: 1), in: html),
+                  let inner = Range(match.range(at: 2), in: html),
+                  let href = attribute("href", in: "<a " + html[open] + ">"),
+                  let url = URL(string: TrackerBlocker.destination(of: href)), url.scheme == "https" else { return nil }
+            let text = HTMLText.decodeEntities(html[inner].replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression))
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return (range, text, url)
+        }
+    }
+
     /// Every web image in the HTML with a description, in order.
     public static func images(in html: String) -> [(alt: String, url: URL)] {
-        tag.matches(in: html, range: NSRange(html.startIndex..., in: html)).compactMap { match -> (alt: String, url: URL)? in
+        imagesWithLinks(in: html).map { ($0.alt, $0.url) }
+    }
+
+    /// The same, with the link each sits in.
+    static func imagesWithLinks(in html: String) -> [(alt: String, url: URL, link: URL?)] {
+        let links = links(in: html)
+        return tag.matches(in: html, range: NSRange(html.startIndex..., in: html)).compactMap { match -> (alt: String, url: URL, link: URL?)? in
             guard let range = Range(match.range, in: html) else { return nil }
             let tag = String(html[range])
             guard let src = attribute("src", in: tag).map(HTMLText.decodeEntities), let url = URL(string: src), url.scheme == "https",
                   let alt = attribute("alt", in: tag).map(HTMLText.decodeEntities)?.trimmingCharacters(in: .whitespaces), alt.count >= 6 else { return nil }
             // A pixel isn't a picture.
             if let width = attribute("width", in: tag).flatMap({ Int($0) }), width < 24 { return nil }
-            return (alt, url)
+            return (alt, url, links.first { $0.range.contains(range.lowerBound) }?.url)
         }
     }
 
     /// A picture for each name that has one, in the names' order.
     public static func pictures(for names: [String], in htmls: [String]) -> [Picture] {
-        let images = htmls.flatMap(images(in:))
+        let images = htmls.flatMap(imagesWithLinks(in:))
+        let pages = productLinks(for: names, in: htmls)
         var used = Set<URL>()
         return names.compactMap { name in
             guard let image = images.first(where: { !used.contains($0.url) && matches(name, $0.alt) }) else { return nil }
             used.insert(image.url)
-            return Picture(name: name, url: larger(image.url))
+            return Picture(name: name, url: larger(image.url), link: image.link ?? pages[name])
         }
+    }
+
+    /// Each item's page, by its name: the link around its picture, or a link whose text is its
+    /// name. Only links in the mail, unwrapped.
+    public static func productLinks(for names: [String], in htmls: [String]) -> [String: URL] {
+        let images = htmls.flatMap(imagesWithLinks(in:))
+        let links = htmls.flatMap(links(in:))
+        var found: [String: URL] = [:]
+        for name in names {
+            if let link = images.first(where: { $0.link != nil && matches(name, $0.alt) })?.link
+                ?? links.first(where: { matches(name, $0.text) })?.url {
+                found[name] = link
+            }
+        }
+        return found
     }
 
     /// The same item: one name the start of the other, as both are cut short in different places
@@ -84,7 +124,12 @@ extension LiveCard {
     /// What's on it, by name: its items, or on older cards the rows of its lists.
     public var itemNames: [String] {
         if let items, !items.isEmpty { return items.filter { $0.state != LiveItem.State.cancelled.rawValue }.map(\.name) }
-        return blocks.flatMap { block -> [String] in
+        return rowLabels
+    }
+
+    /// The labels of its rows and lists, as the card shows them.
+    public var rowLabels: [String] {
+        blocks.flatMap { block -> [String] in
             switch block {
             case .list(_, let rows): rows.map(\.label)
             case .row(let row): [row.label]

@@ -346,7 +346,11 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   email about it (its own and any its events were read from) with what changed, mail by mail,
   on the right. Pictures are found on the device in the card's mail, each item's by the image
   described with its name (`LiveCardPictures`; trackers and recommendations match no item),
-  and load only from senders whose pictures are allowed, or after Load.
+  and load only from senders whose pictures are allowed, or after Load. A picture, and an item
+  on the card, opens the product's page when the mail links it: the link around its picture or
+  one whose text is its name, unwrapped to where it really goes when the redirect carries it
+  (`u=`, `url=`, Amazon's `U=`…; `TrackerBlocker.destination`) and without tracking; a redirect
+  with only a code in it is opened as the mail has it. Only links in the mail are used.
 - **Done with, out of the way:** a card that's delivered (finished) or two days past is drawn
   faded with a tick in the all-day strip, and comes after the ones still to come, so a full day
   hides those first under "N more" (`LiveCard.isCollapsed`).

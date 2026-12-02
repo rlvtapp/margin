@@ -168,6 +168,9 @@ struct LiveCardDetail: View {
     let card: LiveCard
     /// In its own window (`LiveCardPage`): no Details button, and Show Email leaves the window.
     var inWindow = false
+    /// Items' pages, by name, found in the card's mail (`LiveCardPictures.productLinks`): those
+    /// items open their page.
+    var productLinks: [String: URL] = [:]
     @State private var openLists: Set<Int> = []
 
     static let width: CGFloat = 340
@@ -297,7 +300,7 @@ struct LiveCardDetail: View {
                 .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: steps[reached]))
         case .row(let row):
-            Self.row(row)
+            linked(row)
         case .facts(let rows):
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -316,7 +319,7 @@ struct LiveCardDetail: View {
                 if let title {
                     Text(verbatim: title).font(.system(size: Look.size(11), weight: .medium)).foregroundStyle(Ink.tertiary)
                 }
-                ForEach(Array(rows.prefix(open ? rows.count : 3).enumerated()), id: \.offset) { _, row in Self.row(row) }
+                ForEach(Array(rows.prefix(open ? rows.count : 3).enumerated()), id: \.offset) { _, row in linked(row) }
                 if rows.count > 3 {
                     Button {
                         withAnimation(.snappy(duration: 0.2)) { if open { openLists.remove(index) } else { openLists.insert(index) } }
@@ -353,10 +356,30 @@ struct LiveCardDetail: View {
         }
     }
 
-    private static func row(_ row: LiveRow) -> some View {
+    /// A row that opens its product's page when the mail links one.
+    @ViewBuilder
+    private func linked(_ row: LiveRow) -> some View {
+        if let url = productLinks[row.label] {
+            Link(destination: url) { Self.row(row, opens: true) }
+                .buttonStyle(.plain)
+                .help(url.absoluteString)
+        } else {
+            Self.row(row)
+        }
+    }
+
+    private static func row(_ row: LiveRow, opens: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text(verbatim: row.label).lineLimit(1).truncationMode(.tail)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(verbatim: row.label).lineLimit(1).truncationMode(.tail)
+                    if opens {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: Look.size(9), weight: .semibold))
+                            .foregroundStyle(Ink.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                }
                 Spacer(minLength: 0)
                 if let value = row.value { Text(verbatim: value).monospacedDigit().layoutPriority(1) }
             }

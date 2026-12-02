@@ -21,6 +21,22 @@ import Testing
         #expect(pictures.first?.url.absoluteString == "https://m.media-amazon.com/images/I/613mLb1mXRL._SL500_.jpg")
     }
 
+    /// A picture and a name open the product: the page the shop's redirect carries, not the redirect.
+    @Test func linksGoStraightToTheProduct() {
+        let html = """
+        <a href="https://www.amazon.nl/gp/r.html?C=3TUB&amp;K=6GSL&amp;U=https%3A%2F%2Fwww.amazon.nl%2Fdp%2FB0CXYZ%3Fref_%3Dpe%26utm_source%3Dmail&amp;H=x">
+        <img src="https://m.media-amazon.com/images/I/613mLb1mXRL._SS90_.jpg" alt="UGREEN 40Gbbps NVMe Gehäuse compatible with Thunderbolt 4 bi"></a>
+        <a href="https://click.shop.example/c?url=https%3A%2F%2Fshop.example%2Fp%2Flabel-sheets%3Futm_campaign%3Dx">Japanese label sheets</a>
+        <a href="https://news.example/ls/click?upn=opaque-code">Photo album with cover</a>
+        """
+        let links = LiveCardPictures.productLinks(for: ["UGREEN 40Gbbps NVMe Gehäuse compa…", "Japanese label sheets", "Photo album with cover"], in: [html])
+        #expect(links["UGREEN 40Gbbps NVMe Gehäuse compa…"]?.absoluteString == "https://www.amazon.nl/dp/B0CXYZ?ref_=pe")
+        #expect(links["Japanese label sheets"]?.absoluteString == "https://shop.example/p/label-sheets")
+        // A code only the server knows: the link as the mail has it, which still gets there.
+        #expect(links["Photo album with cover"]?.host() == "news.example")
+        #expect(LiveCardPictures.pictures(for: ["UGREEN 40Gbbps NVMe Gehäuse compa…"], in: [html]).first?.link == links["UGREEN 40Gbbps NVMe Gehäuse compa…"])
+    }
+
     @Test func leavesOutPixelsRecommendationsAndPlainHTTP() {
         let images = LiveCardPictures.images(in: Self.html)
         #expect(!images.contains { $0.url.absoluteString.contains("pixel.gif") })

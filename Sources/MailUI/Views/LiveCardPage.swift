@@ -14,6 +14,7 @@ struct LiveCardPage: View {
     @State private var showsOtherMail = false
     @State private var showsHistory = false
     @State private var ownIDs: Set<String> = []
+    @State private var productLinks: [String: URL] = [:]
     @Environment(\.dismiss) private var dismiss
 
     private var card: LiveCard? { model.liveCards.first { $0.id == cardID } }
@@ -34,7 +35,7 @@ struct LiveCardPage: View {
                         picturesColumn(card).frame(width: 250)
                         Rectangle().fill(Line.hairline).frame(width: 1)
                     }
-                    LiveCardDetail(model: model, card: card, inWindow: true)
+                    LiveCardDetail(model: model, card: card, inWindow: true, productLinks: productLinks)
                     Rectangle().fill(Line.hairline).frame(width: 1)
                     mailColumn(card).frame(width: 290)
                 }
@@ -80,12 +81,20 @@ struct LiveCardPage: View {
                         .tip("Loading pictures from the web tells \(card.logoDomain ?? card.title) that you opened this.")
                     }
                     ForEach(pictures, id: \.self) { picture in
-                        VStack(alignment: .leading, spacing: 6) {
+                        let tile = VStack(alignment: .leading, spacing: 6) {
                             productImage(picture, allowed: allowsPictures(card))
                             Text(verbatim: picture.name)
                                 .font(TypeScale.caption)
                                 .foregroundStyle(Ink.secondary)
                                 .lineLimit(2)
+                        }
+                        // The picture opens the product, as it does in the mail.
+                        if let link = picture.link {
+                            Link(destination: link) { tile.contentShape(Rectangle()) }
+                                .buttonStyle(.plain)
+                                .help(link.absoluteString)
+                        } else {
+                            tile
                         }
                     }
                 }
@@ -223,5 +232,7 @@ struct LiveCardPage: View {
         for thread in found { await model.loadAllBodies(of: thread) }
         let htmls = found.flatMap { thread in thread.messages.compactMap { model.body(of: $0, in: thread)?.html } }
         pictures = LiveCardPictures.pictures(for: card.itemNames, in: htmls)
+        // By the names the rows show, which can differ a little from the items' own.
+        productLinks = LiveCardPictures.productLinks(for: card.rowLabels, in: htmls)
     }
 }

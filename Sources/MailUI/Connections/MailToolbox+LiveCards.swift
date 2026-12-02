@@ -163,6 +163,12 @@ extension MailModel {
                                                       return thread.messages.map(\.from.address).filter { !mine.contains($0.lowercased()) }
                                                   },
                                                   accountID: threads.first?.accountID ?? existing?.accountID, asOf: newest)
+                // Already an event in the person's calendar (a lesson, an appointment): it shows
+                // there, so a card would be the same thing twice.
+                let day = Calendar.current.startOfDay(for: made.card.start)
+                if let event = Self.event(for: made.card, among: calendarItems(from: day, to: day.addingTimeInterval(2 * 86_400))) {
+                    return "Not put on: it's in the calendar already, as “\(event.title)” at \(event.start.formatted(date: .omitted, time: .shortened))."
+                }
                 let before = liveCards
                 let preview = LiveCardInput.merge(made.card, into: before)
                 let replaced = LiveCardInput.superseded(by: preview.kept, in: preview.cards)

@@ -129,6 +129,18 @@ extension MailModel {
         return ids
     }
 
+    /// The conversations about this card itself, not its order's other days: its own mail and
+    /// what its own events (by its key) were read from.
+    public func liveCardOwnConversationIDs(_ card: LiveCard) -> [String] {
+        let key = LiveCard.normalized(card.key)
+        let own = liveCardHistory(of: card).filter { event in
+            event.target.map(LiveCard.normalized) == key || event.card.map { LiveCard.normalized($0.key) == key } == true
+        }
+        var ids: [String] = []
+        for id in own.flatMap(\.conversations) + card.conversations where !ids.contains(id) { ids.append(id) }
+        return ids
+    }
+
     public func openLiveCardDetails(_ card: LiveCard) {
         openedLiveCardID = card.id
     }
@@ -139,8 +151,16 @@ extension MailModel {
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
         let now = Date()
-        let cards = shownLiveCards.filter { $0.start < end && $0.end > start }
+        let events = calendarItems(from: start, to: end)
+        let cards = shownLiveCards.filter { $0.start < end && $0.end > start && Self.event(for: $0, among: events) == nil }
         return cards.filter { !$0.isCollapsed(now: now) } + cards.filter { $0.isCollapsed(now: now) }
+    }
+
+    /// The calendar event a card is the same as: a lesson or appointment the person's calendar
+    /// already has, starting within a quarter of an hour of it. The event shows; the card doesn't.
+    static func event(for card: LiveCard, among events: [AgendaItem]) -> AgendaItem? {
+        guard card.canBeAnEvent else { return nil }
+        return events.first { !$0.isAllDay && abs($0.start.timeIntervalSince(card.start)) <= 15 * 60 && $0.end > card.start }
     }
 
     /// Taken off by the person: an event like any other, so a replay doesn't bring it back

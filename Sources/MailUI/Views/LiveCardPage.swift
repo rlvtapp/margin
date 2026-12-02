@@ -11,6 +11,9 @@ struct LiveCardPage: View {
     @State private var threads: [MailThread] = []
     @State private var pictures: [LiveCardPictures.Picture] = []
     @State private var loadsPictures = false
+    @State private var showsOtherMail = false
+    @State private var showsHistory = false
+    @State private var ownIDs: Set<String> = []
     @Environment(\.dismiss) private var dismiss
 
     private var card: LiveCard? { model.liveCards.first { $0.id == cardID } }
@@ -26,8 +29,11 @@ struct LiveCardPage: View {
             .overlay(alignment: .bottom) { Rectangle().fill(Line.hairline).frame(height: 1) }
             if let card {
                 HStack(alignment: .top, spacing: 0) {
-                    picturesColumn(card).frame(width: 250)
-                    Rectangle().fill(Line.hairline).frame(width: 1)
+                    // Pictures only when the mail has some: no empty column with a logo in it.
+                    if !pictures.isEmpty {
+                        picturesColumn(card).frame(width: 250)
+                        Rectangle().fill(Line.hairline).frame(width: 1)
+                    }
                     LiveCardDetail(model: model, card: card, inWindow: true)
                     Rectangle().fill(Line.hairline).frame(width: 1)
                     mailColumn(card).frame(width: 290)
@@ -38,7 +44,7 @@ struct LiveCardPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .frame(width: 250 + LiveCardDetail.width + 290 + 2, height: 600)
+        .frame(width: (pictures.isEmpty ? 0 : 251) + LiveCardDetail.width + 290 + 1, height: 600)
         .background(Paper.panel)
         .task(id: cardID) { await load() }
     }
@@ -115,7 +121,12 @@ struct LiveCardPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Emails", tableName: "Calendar").font(TypeScale.label.weight(.semibold)).foregroundStyle(Ink.tertiary)
-                ForEach(threads.sorted { $0.date > $1.date }) { thread in
+                // This card's own mail first; the rest of its order (other days, the order as a
+                // whole) on asking.
+                let sorted = threads.sorted { $0.date > $1.date }
+                let own = sorted.filter { ownIDs.contains($0.id) }
+                let others = sorted.filter { !ownIDs.contains($0.id) }
+                ForEach(own.isEmpty || showsOtherMail ? sorted : own) { thread in
                     Button {
                         dismiss()
                         model.showInvitation(threadID: thread.id, title: thread.subject)
@@ -136,15 +147,43 @@ struct LiveCardPage: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if !own.isEmpty, !others.isEmpty {
+                    Button(showsOtherMail ? String(localized: "Show Less", table: "Calendar")
+                                          : String(localized: "Show \(others.count) more", table: "Calendar")) {
+                        showsOtherMail.toggle()
+                    }
+                    .buttonStyle(.plain)
+                    .font(TypeScale.caption.weight(.medium))
+                    .foregroundStyle(Ink.secondary)
+                    .padding(.leading, 2)
+                }
                 let history = model.liveCardHistory(of: card)
                 if !history.isEmpty {
-                    Text("History", tableName: "Calendar").font(TypeScale.label.weight(.semibold)).foregroundStyle(Ink.tertiary).padding(.top, 14)
-                    ForEach(history) { event in
+                    Button {
+                        withAnimation(.snappy) { showsHistory.toggle() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("History", tableName: "Calendar")
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: Look.size(9), weight: .semibold))
+                                .rotationEffect(.degrees(showsHistory ? 90 : 0))
+                        }
+                        .font(TypeScale.label.weight(.semibold))
+                        .foregroundStyle(Ink.tertiary)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 14)
+                }
+                if showsHistory {
+                    ForEach(Array(history.enumerated()), id: \.element.id) { index, event in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(event.mailDate, format: .dateTime.day().month(.abbreviated).hour().minute())
                                 .font(TypeScale.caption.monospacedDigit()).foregroundStyle(Ink.tertiary)
                                 .frame(width: 96, alignment: .leading)
-                            Text(verbatim: Self.describe(event)).font(TypeScale.caption).foregroundStyle(Ink.secondary)
+                            Text(verbatim: Self.describe(event, isFirst: !history[..<index].contains { $0.action == .put }))
+                                .font(TypeScale.caption).foregroundStyle(Ink.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -153,26 +192,29 @@ struct LiveCardPage: View {
         }
     }
 
-    /// One line for what an event did: the status it set when it set one.
-    static func describe(_ event: LiveCardEvent) -> String {
+    /// One line for what an event did: the status it set, and which items a cancellation took off.
+    static func describe(_ event: LiveCardEvent, isFirst: Bool = true) -> String {
         let input: [String: MCPValue] = if case .object(let fields) = event.input { fields } else { [:] }
+        let removing: [MCPValue] = if case .array(let values)? = input["remove_items"] { values } else { [] }
+        let cancelled = removing.compactMap(\.string)
         switch event.action {
         case .put:
-            return String(localized: "Added", table: "Calendar")
+            return isFirst ? String(localized: "Added", table: "Calendar") : String(localized: "Made again from its mail", table: "Calendar")
         case .remove:
             return String(localized: "Removed", table: "Calendar")
         case .edit:
+            if !cancelled.isEmpty {
+                return String(localized: "Cancelled: \(cancelled.joined(separator: ", "))", table: "Calendar")
+            }
             if let status = input["status"]?.string { return status }
             if input["finished"]?.bool == true { return String(localized: "Delivered", table: "Calendar") }
-            if !(input["remove_items"].map { if case .array(let values) = $0 { values } else { [] } } ?? []).isEmpty {
-                return String(localized: "Items cancelled", table: "Calendar")
-            }
             return String(localized: "Updated", table: "Calendar")
         }
     }
 
     private func load() async {
         guard let card else { return }
+        ownIDs = Set(model.liveCardOwnConversationIDs(card))
         var found: [MailThread] = []
         for id in model.liveCardConversationIDs(card) {
             if let thread = await model.invitationThread(id) { found.append(thread) }

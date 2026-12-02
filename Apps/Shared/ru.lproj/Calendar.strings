@@ -166,3 +166,6 @@
 "Items cancelled" = "Товары отменены";
 "Updated" = "Обновлено";
 "This card isn't on your calendar anymore." = "Этой карточки больше нет в календаре.";
+"Cancelled: %@" = "Отменено: %@";
+"Made again from its mail" = "Пересоздано по письмам";
+"Show Less" = "Свернуть";

@@ -37,6 +37,11 @@ import Testing
         card.isFinished = true
         #expect(card.isCollapsed(now: now))
         card.isFinished = false
-        #expect(card.isCollapsed(now: now.addingTimeInterval(3 * 86_400)))
+        // Something at a time is done with once it's over.
+        #expect(card.isCollapsed(now: now.addingTimeInterval(2 * 3600)))
+        card.isAllDay = true
+        card.end = now.addingTimeInterval(86_400)
+        #expect(!card.isCollapsed(now: now.addingTimeInterval(2 * 86_400)))
+        #expect(card.isCollapsed(now: now.addingTimeInterval(4 * 86_400)))
     }
 }

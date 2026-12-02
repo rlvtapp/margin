@@ -166,3 +166,6 @@
 "Items cancelled" = "Tételek lemondva";
 "Updated" = "Frissítve";
 "This card isn't on your calendar anymore." = "Ez a kártya már nincs a naptáradban.";
+"Cancelled: %@" = "Lemondva: %@";
+"Made again from its mail" = "Újra elkészítve a leveleiből";
+"Show Less" = "Kevesebb";

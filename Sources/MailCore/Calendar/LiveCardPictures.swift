@@ -67,9 +67,18 @@ public enum LiveCardPictures {
 }
 
 extension LiveCard {
-    /// Done with: delivered (finished), or over for two days. Shown small and out of the way.
+    /// Done with: delivered (finished); something at a time (a lesson, a table, a flight) once
+    /// it's over; a whole day two days after. Shown small and out of the way.
     public func isCollapsed(now: Date = Date()) -> Bool {
-        isFinished || end < now.addingTimeInterval(-2 * 86_400)
+        isFinished || (!isAllDay && end <= now) || end < now.addingTimeInterval(-2 * 86_400)
+    }
+
+    /// Something that can be an event in a calendar as well (an appointment, a lesson, a table),
+    /// unlike a delivery or pickup, which has a window rather than a meeting.
+    public var canBeAnEvent: Bool {
+        guard !isAllDay else { return false }
+        if let kind { return ![LiveCardKind.delivery.rawValue, LiveCardKind.pickup.rawValue].contains(kind) }
+        return !["shippingbox", "box.truck", "bag"].contains(symbol)
     }
 
     /// What's on it, by name: its items, or on older cards the rows of its lists.

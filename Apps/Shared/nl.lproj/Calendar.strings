@@ -166,3 +166,6 @@
 "Items cancelled" = "Artikelen geannuleerd";
 "Updated" = "Bijgewerkt";
 "This card isn't on your calendar anymore." = "Deze kaart staat niet meer in je agenda.";
+"Cancelled: %@" = "Geannuleerd: %@";
+"Made again from its mail" = "Opnieuw gemaakt uit de mail";
+"Show Less" = "Minder tonen";

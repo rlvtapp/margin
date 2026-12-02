@@ -166,3 +166,6 @@
 "Items cancelled" = "Anulowano produkty";
 "Updated" = "Zaktualizowano";
 "This card isn't on your calendar anymore." = "Tej karty nie ma już w kalendarzu.";
+"Cancelled: %@" = "Anulowano: %@";
+"Made again from its mail" = "Utworzono ponownie z poczty";
+"Show Less" = "Pokaż mniej";

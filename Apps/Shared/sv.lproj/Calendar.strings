@@ -166,3 +166,6 @@
 "Items cancelled" = "Artiklar avbeställda";
 "Updated" = "Uppdaterat";
 "This card isn't on your calendar anymore." = "Det här kortet finns inte längre i din kalender.";
+"Cancelled: %@" = "Avbeställt: %@";
+"Made again from its mail" = "Gjort på nytt från sin e-post";
+"Show Less" = "Visa mindre";

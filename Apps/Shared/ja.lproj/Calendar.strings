@@ -166,3 +166,6 @@
 "Items cancelled" = "商品がキャンセルされました";
 "Updated" = "更新";
 "This card isn't on your calendar anymore." = "このカードはもうカレンダーにありません。";
+"Cancelled: %@" = "キャンセル: %@";
+"Made again from its mail" = "メールから作り直しました";
+"Show Less" = "表示を減らす";

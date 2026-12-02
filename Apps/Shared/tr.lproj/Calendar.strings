@@ -166,3 +166,6 @@
 "Items cancelled" = "Ürünler iptal edildi";
 "Updated" = "Güncellendi";
 "This card isn't on your calendar anymore." = "Bu kart artık takviminde değil.";
+"Cancelled: %@" = "İptal edildi: %@";
+"Made again from its mail" = "E-postasından yeniden oluşturuldu";
+"Show Less" = "Daha az göster";

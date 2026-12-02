@@ -166,3 +166,6 @@
 "Items cancelled" = "आइटम रद्द हुए";
 "Updated" = "अपडेट हुआ";
 "This card isn't on your calendar anymore." = "यह कार्ड अब आपके कैलेंडर पर नहीं है।";
+"Cancelled: %@" = "रद्द: %@";
+"Made again from its mail" = "इसके मेल से फिर बनाया गया";
+"Show Less" = "कम दिखाएँ";

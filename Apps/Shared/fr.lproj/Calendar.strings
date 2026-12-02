@@ -166,3 +166,6 @@
 "Items cancelled" = "Articles annulés";
 "Updated" = "Mise à jour";
 "This card isn't on your calendar anymore." = "Cette carte n’est plus dans votre calendrier.";
+"Cancelled: %@" = "Annulé : %@";
+"Made again from its mail" = "Refaite à partir de ses e-mails";
+"Show Less" = "Afficher moins";

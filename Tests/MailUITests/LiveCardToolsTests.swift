@@ -63,7 +63,8 @@ import Testing
         let made = try #require(model.liveCards.first)
         #expect(model.liveCardHistory(of: made).map(\.action) == [.put, .edit])
         #expect(model.liveCardConversationIDs(made) == [thread.id])
-        #expect(LiveCardPage.describe(model.liveCardHistory(of: made)[1]) == "has cancelled an item")
+        #expect(model.liveCardOwnConversationIDs(made) == [thread.id])
+        #expect(LiveCardPage.describe(model.liveCardHistory(of: made)[1]) == "Cancelled: photo album")
         let shown = model.liveCards
         model.replayLiveCards()
         #expect(model.liveCards == shown)
@@ -73,6 +74,23 @@ import Testing
         model.replayLiveCards()
         #expect(model.liveCards.isEmpty)
         #expect(model.liveCardEvents.count == 3)
+    }
+
+    /// A lesson the calendar already has isn't a card as well; a delivery at the same time is.
+    @Test func anEventInTheCalendarIsNotACardToo() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func card(_ symbol: String, kind: String?) throws -> LiveCard {
+            var arguments: [String: MCPValue] = ["key": .string(symbol), "title": .string("Lesson"), "symbol": .string(symbol),
+                                                 "start": .string(MailModel.iso(start.addingTimeInterval(300))),
+                                                 "blocks": .array([.object(["type": .string("text"), "text": .string("x")])])]
+            if let kind { arguments["kind"] = .string(kind) }
+            return try LiveCardInput.card(arguments, sourceText: "", conversations: ["c"], accountID: nil, asOf: start).card
+        }
+        let lesson = AgendaItem(id: "e", title: "Lesson with Kaito", start: start, end: start.addingTimeInterval(3600), isAllDay: false,
+                                isMine: false, repeats: false, source: .device(eventID: "e"))
+        #expect(MailModel.event(for: try card("ticket", kind: "appointment"), among: [lesson])?.id == "e")
+        #expect(MailModel.event(for: try card("shippingbox", kind: "delivery"), among: [lesson]) == nil)
+        #expect(MailModel.event(for: try card("ticket", kind: nil), among: []) == nil)
     }
 
     /// An update from newer mail keeps the tracking link the first mail had, though the new mail

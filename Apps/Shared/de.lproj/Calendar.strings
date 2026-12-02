@@ -166,3 +166,6 @@
 "Items cancelled" = "Artikel storniert";
 "Updated" = "Aktualisiert";
 "This card isn't on your calendar anymore." = "Diese Karte ist nicht mehr in deinem Kalender.";
+"Cancelled: %@" = "Storniert: %@";
+"Made again from its mail" = "Aus der E-Mail neu erstellt";
+"Show Less" = "Weniger anzeigen";

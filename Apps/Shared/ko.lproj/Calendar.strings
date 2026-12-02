@@ -166,3 +166,6 @@
 "Items cancelled" = "상품 취소됨";
 "Updated" = "업데이트됨";
 "This card isn't on your calendar anymore." = "이 카드는 더 이상 캘린더에 없습니다.";
+"Cancelled: %@" = "취소됨: %@";
+"Made again from its mail" = "메일에서 다시 만듦";
+"Show Less" = "간단히 보기";

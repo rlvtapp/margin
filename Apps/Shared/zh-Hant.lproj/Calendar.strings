@@ -166,3 +166,6 @@
 "Items cancelled" = "商品已取消";
 "Updated" = "已更新";
 "This card isn't on your calendar anymore." = "這張卡片已不在你的行事曆上。";
+"Cancelled: %@" = "已取消：%@";
+"Made again from its mail" = "已根據郵件重新製作";
+"Show Less" = "收起";

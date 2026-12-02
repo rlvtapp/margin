@@ -208,6 +208,18 @@ struct AccountAvatar: View {
 
     func image(for domain: String) -> Image? { images[domain.lowercased()] }
 
+    /// Settings → AI → Calendar cards → Show company logos. Off, cards show their symbol.
+    var showsCardLogos = UserDefaults.standard.object(forKey: AccountLogos.cardLogosKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showsCardLogos, forKey: Self.cardLogosKey) }
+    }
+    static let cardLogosKey = "liveCards.logos"
+
+    /// A card's logo, when cards show them and its company has one.
+    func image(for card: LiveCard) -> Image? {
+        guard showsCardLogos, let domain = card.logoDomain else { return nil }
+        return image(for: domain)
+    }
+
     func load(_ domain: String) async {
         let key = domain.lowercased()
         guard images[key] == nil, DomainLogos.isCompanyDomain(key), let data = await source.logo(for: key) else { return }

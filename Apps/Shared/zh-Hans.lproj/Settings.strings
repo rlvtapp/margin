@@ -587,3 +587,9 @@
 "Calendar cards" = "日历卡片";
 "Deliveries, trips and appointments the assistant finds in your mail. “What's coming” names the things themselves, like Photo albums; “Shop and kind” says Amazon delivery." = "助理在你的邮件中找到的快递、行程和预约。“送来的东西”直接写物品，例如相册；“商店和类型”写成 Amazon 快递。";
 "Put deliveries and bookings on your calendar" = "把快递和预订放进日历";
+"Company logos" = "公司标志";
+"Sender pictures" = "发件人图片";
+"Shops and services" = "商店和服务";
+"Everyone at a company" = "公司的所有人";
+"A logo comes from the company's own website, asked once and kept on this device. With “Shops and services”, people at companies keep their initials." = "标志来自公司自己的网站，只请求一次并保存在此设备上。选择“商店和服务”时，公司里的人仍显示姓名首字母。";
+"Show company logos" = "显示公司标志";

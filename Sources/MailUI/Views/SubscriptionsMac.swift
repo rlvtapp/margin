@@ -139,7 +139,7 @@ private struct SubscriptionRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 RateRing(rate: sender.openRate) {
-                    Avatar(EmailAddress(name: sender.name, address: sender.address), size: 26)
+                    Avatar(EmailAddress(name: sender.name, address: sender.address), size: 26, automated: true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
@@ -220,7 +220,7 @@ struct SubscriptionPanel: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Space.m) {
-                    Avatar(EmailAddress(name: sender.name, address: sender.address), size: 40)
+                    Avatar(EmailAddress(name: sender.name, address: sender.address), size: 40, automated: true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: sender.name)
                             .font(TypeScale.title)

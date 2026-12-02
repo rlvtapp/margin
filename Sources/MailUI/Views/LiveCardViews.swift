@@ -96,8 +96,9 @@ struct LiveCardRow: View {
     }
 }
 
-/// What a card is from: the company's logo when its site has one (the same lookup a mailbox's
-/// avatar uses, asked of that domain only and kept on the device), otherwise the card's symbol.
+/// What a card is from: the company's logo when its site has one and cards show logos (the
+/// same lookup a mailbox's avatar uses, asked of that domain only and kept on the device),
+/// otherwise the card's symbol.
 /// `plain` draws the symbol bare, for rows and chips; otherwise it sits on a soft tile.
 struct LiveCardMark: View {
     let card: LiveCard
@@ -109,7 +110,7 @@ struct LiveCardMark: View {
     var body: some View {
         let shape = round ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
         Group {
-            if let domain = card.logoDomain, let logo = AccountLogos.shared.image(for: domain) {
+            if let logo = AccountLogos.shared.image(for: card) {
                 logo.resizable().scaledToFill()
                     .frame(width: size, height: size)
                     .background(Paper.logo)
@@ -129,7 +130,9 @@ struct LiveCardMark: View {
             }
         }
         .accessibilityHidden(true)
-        .task(id: card.logoDomain) { if let domain = card.logoDomain { await AccountLogos.shared.load(domain) } }
+        .task(id: AccountLogos.shared.showsCardLogos ? card.logoDomain : nil) {
+            if AccountLogos.shared.showsCardLogos, let domain = card.logoDomain { await AccountLogos.shared.load(domain) }
+        }
     }
 }
 
@@ -139,7 +142,7 @@ extension LiveCard {
     /// so the shop isn't lost.
     @MainActor func shownTitle(_ style: LiveCardTitles) -> String {
         guard style == .contents, generalTitle != nil else { return title(style) }
-        let hasLogo = logoDomain.flatMap { AccountLogos.shared.image(for: $0) } != nil
+        let hasLogo = AccountLogos.shared.image(for: self) != nil
         return title(hasLogo ? .contents : .general)
     }
 }

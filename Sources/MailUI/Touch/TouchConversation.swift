@@ -238,7 +238,7 @@ private struct TouchMessageCard: View {
     private var senderLine: some View {
         HStack(alignment: .top, spacing: 12) {
             // The picture and the name open the person's card.
-            Button { showsPerson = true } label: { Avatar(message.from, size: 40) }
+            Button { showsPerson = true } label: { Avatar(message, size: 40) }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("About \(message.from.displayName)"))
             VStack(alignment: .leading, spacing: 3) {

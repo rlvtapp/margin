@@ -118,7 +118,7 @@ private struct DropDownAlertView: View {
         VStack(alignment: .leading, spacing: Space.s) {
             if fromNotch { Color.clear.frame(height: Look.gap(26)) } // the notch itself
             HStack(alignment: .top, spacing: Space.s) {
-                Avatar(thread.latest.from, size: 28)
+                Avatar(thread.latest, size: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: thread.latest.from.displayName).font(TypeScale.rowStrong).foregroundStyle(primary).lineLimit(1)
                     Text(verbatim: thread.subject).font(TypeScale.row).foregroundStyle(primary).lineLimit(1)

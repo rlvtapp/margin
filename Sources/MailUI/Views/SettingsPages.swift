@@ -189,7 +189,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .notifications: ["alert", "sound", "menu bar", "notch", "drop down", "meeting", "reminder", "badge", "quiet"]
         case .signInCodes: ["sign-in", "code", "copy", "type", "paste", "verification", "otp", "2fa"]
         case .vips: ["vip", "important", "people", "star"]
-        case .reading: ["text size", "plain text", "pictures", "images", "chat", "waiting", "translate", "dark mode", "follow up"]
+        case .reading: ["text size", "plain text", "pictures", "images", "chat", "waiting", "translate", "dark mode", "follow up", "logo", "avatar", "sender"]
         case .signatures: ["signature", "sign-off", "logo", "picture", "footer", "inbox", "copy", "sent from"]
         case .writing: ["undo send", "attachment", "reply", "send"]
         case .appearance: ["theme", "dark", "light", "white", "developer", "accent", "color", "app icon", "icon", "dock", "size", "roomy", "compact",
@@ -336,7 +336,8 @@ extension SettingsPage {
         case .reading:
             return [String(localized: "Text size", table: "Settings"), String(localized: "Show mail as", table: "Settings"), String(localized: "Original layout", table: "Settings"), String(localized: "Plain text", table: "Settings"),
                     String(localized: "Show conversations as a chat", table: "Settings"), String(localized: "Offer to translate", table: "Settings"),
-                    String(localized: "Dark mode for emails", table: "Settings"), String(localized: "Waiting for reply after", table: "Settings")]
+                    String(localized: "Dark mode for emails", table: "Settings"), String(localized: "Company logos", table: "Settings"),
+                    String(localized: "Waiting for reply after", table: "Settings")]
         case .writing:
             return [String(localized: "Undo send", table: "Settings"), String(localized: "Forgotten attachment reminder", table: "Settings")]
         case .signatures:
@@ -721,6 +722,7 @@ struct PermissionSettingsPage: View {
 /// Reading: how mail looks and what it may do.
 struct ReadingSettings: View {
     @Bindable var model: MailModel
+    @AppStorage(SenderLogos.key) private var senderLogos = SenderLogos.standard
 
     var body: some View {
         Form {
@@ -770,6 +772,17 @@ struct ReadingSettings: View {
                 }
             } header: {
                 Text("Conversations", tableName: "Settings")
+            }
+            Section {
+                Picker(selection: $senderLogos) {
+                    Text("Off", tableName: "Settings").tag(SenderLogos.off)
+                    Text("Shops and services", tableName: "Settings").tag(SenderLogos.services)
+                    Text("Everyone at a company", tableName: "Settings").tag(SenderLogos.everyone)
+                } label: { SettingLabel("Company logos", detail: "For senders your address books have no picture of.") }
+            } header: {
+                Text("Sender pictures", tableName: "Settings")
+            } footer: {
+                Text("A logo comes from the company's own website, asked once and kept on this device. With “Shops and services”, people at companies keep their initials.", tableName: "Settings")
             }
             Section {
                 Picker(selection: $model.followUpDays) {

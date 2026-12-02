@@ -587,3 +587,9 @@
 "Calendar cards" = "カレンダーカード";
 "Deliveries, trips and appointments the assistant finds in your mail. “What's coming” names the things themselves, like Photo albums; “Shop and kind” says Amazon delivery." = "アシスタントがメールから見つけた配達、旅行、予約。「届くもの」は「フォトアルバム」のように品物そのものを、「ショップと種類」は「Amazonの配達」のように表示します。";
 "Put deliveries and bookings on your calendar" = "配達や予約をカレンダーに入れる";
+"Company logos" = "企業ロゴ";
+"Sender pictures" = "差出人の画像";
+"Shops and services" = "ショップとサービス";
+"Everyone at a company" = "企業のすべての人";
+"A logo comes from the company's own website, asked once and kept on this device. With “Shops and services”, people at companies keep their initials." = "ロゴは企業自身のウェブサイトから一度だけ取得し、このデバイスに保存します。「ショップとサービス」では、企業に勤める人はイニシャルのままです。";
+"Show company logos" = "企業ロゴを表示";

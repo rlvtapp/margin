@@ -383,7 +383,7 @@ private struct TurnView: View {
                 let thread = source.thread
                 Button { model.showSources(turn.sources.map(\.thread), selecting: thread) } label: {
                     HStack(spacing: 10) {
-                        Avatar(thread.latest.from, size: 24)
+                        Avatar(thread.latest, size: 24)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(verbatim: thread.latest.from.displayName).font(TypeScale.label.weight(.semibold)).foregroundStyle(Ink.primary).lineLimit(1)
                             Text(verbatim: thread.subject.isEmpty ? String(localized: "(No subject)") : thread.subject)

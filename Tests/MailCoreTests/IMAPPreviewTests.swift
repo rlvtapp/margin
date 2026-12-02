@@ -1,4 +1,6 @@
 import Foundation
+import ImageIO
+import os
 import Testing
 @testable import MailCore
 
@@ -107,6 +109,100 @@ import Testing
         """
         let links = DomainLogos.iconLinks(in: page, base: URL(string: "https://www.example.com/nl/")!)
         #expect(links.map(\.absoluteString) == ["https://www.example.com/nl/images/touch.png", "https://www.example.com/favicon-32.png"])
+    }
+
+    /// A plain square PNG, `side` pixels.
+    static func png(side: Int) -> Data {
+        let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(red: 1, green: 0.4, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        let output = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(output, "public.png" as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        CGImageDestinationFinalize(destination)
+        return output as Data
+    }
+
+    static func answer(_ url: URL, _ status: Int, _ body: Data) -> (Data, URLResponse) {
+        (body, HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
+    }
+
+    @Test func findsTheTouchIconASiteDoesNotName() async {
+        // apple.com: no icon <link> on the page, but /apple-touch-icon.png is there.
+        let icon = Self.png(side: 152)
+        let logos = DomainLogos(folder: nil) { url in
+            url.path == "/apple-touch-icon.png" ? Self.answer(url, 200, icon) : Self.answer(url, 200, Data("<html></html>".utf8))
+        }
+        #expect(await logos.logo(for: "apple.com") == icon)
+    }
+
+    @Test func anUnreachableSiteIsAskedAgain() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let online = OSAllocatedUnfairLock(initialState: false)
+        let icon = Self.png(side: 64)
+        let fetch: @Sendable (URL) async throws -> (Data, URLResponse) = { url in
+            guard online.withLock({ $0 }) else { throw URLError(.notConnectedToInternet) }
+            return url.path == "/apple-touch-icon.png" ? Self.answer(url, 200, icon) : Self.answer(url, 404, Data())
+        }
+        #expect(await DomainLogos(folder: folder, fetch: fetch).logo(for: "shop.example.com") == nil)
+        online.withLock { $0 = true }
+        // A new start reads what was noted; being offline wasn't noted as "no logo".
+        #expect(await DomainLogos(folder: folder, fetch: fetch).logo(for: "shop.example.com") == icon)
+    }
+
+    @Test func anUnreachableSiteIsNotAskedOverAndOver() async {
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let logos = DomainLogos(folder: nil) { _ in
+            asked.withLock { $0 += 1 }
+            throw URLError(.timedOut)
+        }
+        #expect(await logos.logo(for: "shop.example.com") == nil)
+        let first = asked.withLock { $0 }
+        #expect(await logos.logo(for: "shop.example.com") == nil)
+        #expect(asked.withLock { $0 } == first)
+    }
+
+    @Test func aSiteWithoutAnIconIsLeftAlone() async {
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let logos = DomainLogos(folder: nil) { url in
+            asked.withLock { $0 += 1 }
+            return Self.answer(url, 404, Data())
+        }
+        #expect(await logos.logo(for: "shop.example.com") == nil)
+        let first = asked.withLock { $0 }
+        #expect(await logos.logo(for: "shop.example.com") == nil)
+        #expect(asked.withLock { $0 } == first)
+    }
+
+    @Test func aFaviconGivesItsLargestSize() throws {
+        // Two frames, small first, as most favicon.ico files are.
+        let output = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(output, "com.microsoft.ico" as CFString, 2, nil))
+        for side in [16, 64] {
+            let source = try #require(CGImageSourceCreateWithData(Self.png(side: side) as CFData, nil))
+            CGImageDestinationAddImage(destination, try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)), nil)
+        }
+        #expect(CGImageDestinationFinalize(destination))
+        let best = try #require(DomainLogos.usableImage(output as Data))
+        let source = try #require(CGImageSourceCreateWithData(best as CFData, nil))
+        #expect(CGImageSourceCreateImageAtIndex(source, 0, nil)?.width == 64)
+        #expect(DomainLogos.usableImage(Self.png(side: 32)) == nil)
+    }
+
+    @Test func senderLogosFollowTheSetting() {
+        // Shops and services: automated mail and service addresses, not people.
+        #expect(SenderLogos.services.domain(for: "order_acknowledgment@orders.apple.com", automated: false) == "apple.com")
+        #expect(SenderLogos.services.domain(for: "jane@acme.com", automated: true) == "acme.com")
+        #expect(SenderLogos.services.domain(for: "jane@acme.com", automated: false) == nil)
+        #expect(SenderLogos.services.domain(for: "no-reply@bol.com", automated: false) == "bol.com")
+        #expect(SenderLogos.everyone.domain(for: "jane@acme.com", automated: false) == "acme.com")
+        #expect(SenderLogos.off.domain(for: "no-reply@bol.com", automated: true) == nil)
+        // Free mail has no company, whatever the setting.
+        #expect(SenderLogos.everyone.domain(for: "jane@gmail.com", automated: true) == nil)
+        #expect(SenderLogos.isServiceAddress("Nieuwsbrief@hema.nl"))
+        #expect(!SenderLogos.isServiceAddress("kaan.m@relevate.app"))
     }
 
     @Test func providerFromTheServerForCustomDomains() {

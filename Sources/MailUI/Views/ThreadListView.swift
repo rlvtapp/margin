@@ -377,7 +377,7 @@ struct ThreadRow: View {
         let latest = listed.latest
         let unread = thread.isUnread
         return HStack(alignment: .top, spacing: 10) {
-            Avatar(showsRecipients ? (latest.to.first ?? latest.from) : latest.from, size: Look.gap(28))
+            Group { if showsRecipients { Avatar(latest.to.first ?? latest.from, size: Look.gap(28)) } else { Avatar(latest, size: Look.gap(28)) } }
                 .overlay(alignment: .topLeading) {
                     if unread {
                         Circle().fill(accent).frame(width: 10, height: 10)

@@ -129,7 +129,7 @@ struct MinimalRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Space.m) {
             MarginNoteLabel(note: note).padding(.top, 8)
-            Avatar(thread.latest.from, size: 32)
+            Avatar(thread.latest, size: 32)
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(verbatim: thread.latest.from.displayName)

@@ -75,7 +75,7 @@ public struct MenuBarMail: View {
     @ViewBuilder
     private func signInRow(_ thread: MailThread) -> some View {
         HStack(spacing: Space.s) {
-            Avatar(thread.latest.from, size: 22)
+            Avatar(thread.latest, size: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: thread.latest.from.displayName).font(TypeScale.rowStrong).lineLimit(1)
                 Text(RowDate.string(thread.date)).font(TypeScale.caption).foregroundStyle(Ink.tertiary)
@@ -103,7 +103,7 @@ public struct MenuBarMail: View {
                 model.reveal(thread.id)
             } label: {
                 HStack(alignment: .top, spacing: Space.s) {
-                    Avatar(thread.latest.from, size: 22)
+                    Avatar(thread.latest, size: 22)
                     VStack(alignment: .leading, spacing: 1) {
                         HStack {
                             Text(verbatim: thread.latest.from.displayName).font(TypeScale.rowStrong).lineLimit(1)

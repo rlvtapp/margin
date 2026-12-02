@@ -146,7 +146,7 @@ struct SubscriptionsPage: View {
         let canLeave = model.unsubscribeMethod(for: sender.latest) != nil
         return HStack(spacing: Space.m) {
             OpenRateRing(rate: sender.openRate) {
-                Avatar(EmailAddress(name: sender.name, address: sender.address), size: 36)
+                Avatar(EmailAddress(name: sender.name, address: sender.address), size: 36, automated: true)
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -278,7 +278,7 @@ struct SubscriptionSheet: View {
         VStack(spacing: 0) {
             HStack(spacing: Space.m) {
                 if let sender {
-                    Avatar(EmailAddress(name: sender.name, address: sender.address), size: 36)
+                    Avatar(EmailAddress(name: sender.name, address: sender.address), size: 36, automated: true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: sender.name).font(TypeScale.heading).foregroundStyle(Ink.primary)
                         Text("You opened \(sender.opened) of \(sender.received)")
@@ -390,7 +390,7 @@ struct SubscriptionSheet: View {
         let suggested = model.newsletterSuggestions.contains { $0.id == sender.id }
         return VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.m) {
-                Avatar(EmailAddress(name: sender.name, address: sender.address), size: 44)
+                Avatar(EmailAddress(name: sender.name, address: sender.address), size: 44, automated: true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: sender.name).font(TypeScale.heading).foregroundStyle(Ink.primary)
                     Text("You opened \(sender.opened) of \(sender.received)")

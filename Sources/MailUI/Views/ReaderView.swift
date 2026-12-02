@@ -308,7 +308,7 @@ struct MessageView: View {
                         // The sender's picture and name open their card, as in other mail apps.
                         Button { if model != nil { showsPerson = true } else { withAnimation(Motion.quick) { isExpanded.toggle() } } } label: {
                             HStack(spacing: 10) {
-                                Avatar(message.from, size: 22)
+                                Avatar(message, size: 22)
                                 Text(message.from.displayName)
                                     .font(TypeScale.rowStrong)
                                     .foregroundStyle(Ink.primary)

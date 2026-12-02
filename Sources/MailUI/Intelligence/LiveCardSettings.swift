@@ -1,7 +1,8 @@
 import MailCore
 import SwiftUI
 
-/// Settings → AI → Calendar cards: how the cards the assistant puts on the calendar are named.
+/// Settings → AI → Calendar cards: how the cards the assistant puts on the calendar are named,
+/// and whether they show the shop's logo.
 /// Every card carries both names, so changing this shows at once, without asking again.
 struct LiveCardSettingsSection: View {
     let model: MailModel
@@ -16,6 +17,8 @@ struct LiveCardSettingsSection: View {
                 Text("Shop and kind", tableName: "Settings").tag(LiveCardTitles.general)
             }
             .disabled(!model.makesLiveCards)
+            Toggle(String(localized: "Show company logos", table: "Settings"), isOn: Bindable(AccountLogos.shared).showsCardLogos)
+                .disabled(!model.makesLiveCards)
         } header: {
             Text("Calendar cards", tableName: "Settings")
         } footer: {

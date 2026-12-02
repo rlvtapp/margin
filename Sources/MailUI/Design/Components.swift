@@ -23,18 +23,42 @@ public struct KeyCap: View {
     }
 }
 
-/// The person's picture when one of your address books has it; otherwise their initials on a
-/// solid disc in their own colour.
+/// The person's picture when one of your address books has it; otherwise their company's logo
+/// (Settings → Reading → Company logos); otherwise their initials on a solid disc in their own
+/// colour.
 public struct Avatar: View {
     let address: EmailAddress
     var size: CGFloat = 24
+    /// Mail no person wrote: a shop's or a service's gets its logo.
+    var automated = false
+    /// The sender's message, whose headers say whether a person wrote it (`InboxSplit`).
+    var message: MailMessage?
+    @AppStorage(SenderLogos.key) private var logos = SenderLogos.standard
 
-    public init(_ address: EmailAddress, size: CGFloat = 24) {
+    public init(_ address: EmailAddress, size: CGFloat = 24, automated: Bool = false) {
         self.address = address
         self.size = size
+        self.automated = automated
+    }
+
+    /// For a message's sender.
+    public init(_ message: MailMessage, size: CGFloat = 24) {
+        self.init(message.from, size: size)
+        self.message = message
+    }
+
+    /// The company whose logo stands in, if any. The message is only read when it decides.
+    private var company: String? {
+        guard logos == .services, !automated, !SenderLogos.isServiceAddress(address.address) else {
+            return logos.domain(for: address.address, automated: automated)
+        }
+        return logos.domain(for: address.address, automated: message.map { InboxSplit.classify($0) != .people } ?? false)
     }
 
     public var body: some View {
+        let company = company
+        // People are circles; a company is a rounded square, like a mailbox's logo.
+        let square = RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
         Group {
             if let picture = ContactPictures.shared.image(for: address.address) {
                 picture
@@ -43,6 +67,15 @@ public struct Avatar: View {
                     .scaledToFill()
                     .frame(width: size, height: size)
                     .clipShape(Circle())
+            } else if let company, let logo = AccountLogos.shared.image(for: company) {
+                logo
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .background(.white)
+                    .clipShape(square)
+                    .overlay(square.strokeBorder(Line.hairline))
             } else {
                 Text(initials)
                     .font(.system(size: size * 0.42, weight: .semibold))
@@ -52,6 +85,7 @@ public struct Avatar: View {
             }
         }
         .task(id: address.address) { ContactPictures.shared.want(address.address) }
+        .task(id: company) { if let company { await AccountLogos.shared.load(company) } }
     }
 
     /// One letter on small discs, two on larger ones.

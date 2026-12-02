@@ -29,16 +29,16 @@ public enum Changelog {
     /// Newest first. Add a release at the top when tagging a new version.
     public static var releases: [ChangelogRelease] {
         [
-            ChangelogRelease(version: "2026.12.3", isFix: true, changes: [
+            ChangelogRelease(version: "2026.12.2.1", isFix: true, changes: [
                 .init(symbol: "arrowshape.turn.up.left", hue: 0,
-                      title: String(localized: "Replies keep the conversation", table: "Changelog-2026.12.3"),
-                      detail: String(localized: "Your reply now carries the message you're answering underneath, so the other person sees what you mean. You can also leave it out.", table: "Changelog-2026.12.3")),
+                      title: String(localized: "Replies keep the conversation", table: "Changelog-2026.12.2.1"),
+                      detail: String(localized: "Your reply now carries the message you're answering underneath, so the other person sees what you mean. You can also leave it out.", table: "Changelog-2026.12.2.1")),
                 .init(symbol: "shippingbox", hue: 1,
-                      title: String(localized: "Deliveries keep moving", table: "Changelog-2026.12.3"),
-                      detail: String(localized: "Shipping mails with a tracking number now update the right card, from dispatched to delivered.", table: "Changelog-2026.12.3")),
+                      title: String(localized: "Deliveries keep moving", table: "Changelog-2026.12.2.1"),
+                      detail: String(localized: "Shipping mails with a tracking number now update the right card, from dispatched to delivered.", table: "Changelog-2026.12.2.1")),
                 .init(symbol: "paperplane", hue: 2,
-                      title: String(localized: "Sent just once", table: "Changelog-2026.12.3"),
-                      detail: String(localized: "Pressing Send twice no longer sends your message twice.", table: "Changelog-2026.12.3")),
+                      title: String(localized: "Sent just once", table: "Changelog-2026.12.2.1"),
+                      detail: String(localized: "Pressing Send twice no longer sends your message twice.", table: "Changelog-2026.12.2.1")),
             ]),
             ChangelogRelease(version: "2026.12.2", isFix: true, changes: [
                 .init(symbol: "shippingbox", hue: 0,

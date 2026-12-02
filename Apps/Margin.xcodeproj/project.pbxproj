@@ -63,21 +63,21 @@
 		752647F953B1B4AD3112CF06 /* Changelog-2026.11.30.strings in Resources */ = {isa = PBXBuildFile; fileRef = 87D0FF798219552182CC9E36 /* Changelog-2026.11.30.strings */; };
 		7E503E54748A4C0AAF6FF72D /* Changelog-2026.12.1.strings in Resources */ = {isa = PBXBuildFile; fileRef = 883B3D19D55E2A871129E099 /* Changelog-2026.12.1.strings */; };
 		68DB355DF0D06B1FEE67E885 /* Changelog-2026.12.2.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2BFF83E29F7BFE1FB7D9B437 /* Changelog-2026.12.2.strings */; };
-		96AE493A6D34F1D233604780 /* Changelog-2026.12.3.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.3.strings */; };
+		96AE493A6D34F1D233604780 /* Changelog-2026.12.2.1.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.2.1.strings */; };
 		C9B2044490C753EF12338AB6 /* Changelog-2026.11.24.strings in Resources */ = {isa = PBXBuildFile; fileRef = 334E2E0650760AD9B38E237C /* Changelog-2026.11.24.strings */; };
 		4993B56228DBF5DA3FCFCB18 /* Changelog-2026.11.22.strings in Resources */ = {isa = PBXBuildFile; fileRef = E648CD2ADCD9BBBA3599E39F /* Changelog-2026.11.22.strings */; };
 		5427E3A8DE8472838D614D5D /* Changelog-2026.11.29.strings in Resources */ = {isa = PBXBuildFile; fileRef = 8C10C96ED700BA9389CB8EB5 /* Changelog-2026.11.29.strings */; };
 		AF0B9B994EB5882D0B24C849 /* Changelog-2026.11.30.strings in Resources */ = {isa = PBXBuildFile; fileRef = 87D0FF798219552182CC9E36 /* Changelog-2026.11.30.strings */; };
 		2DEA9C7EA4A874B22E9C1E7E /* Changelog-2026.12.1.strings in Resources */ = {isa = PBXBuildFile; fileRef = 883B3D19D55E2A871129E099 /* Changelog-2026.12.1.strings */; };
 		D931F07BDE8333BACF6F0069 /* Changelog-2026.12.2.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2BFF83E29F7BFE1FB7D9B437 /* Changelog-2026.12.2.strings */; };
-		B15FF118523D58ED994ABF99 /* Changelog-2026.12.3.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.3.strings */; };
+		B15FF118523D58ED994ABF99 /* Changelog-2026.12.2.1.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.2.1.strings */; };
 		D468E8D8187AF1918133C58E /* Changelog-2026.11.24.strings in Resources */ = {isa = PBXBuildFile; fileRef = 334E2E0650760AD9B38E237C /* Changelog-2026.11.24.strings */; };
 		2837B5A0C67F60B24C28F0EE /* Changelog-2026.11.22.strings in Resources */ = {isa = PBXBuildFile; fileRef = E648CD2ADCD9BBBA3599E39F /* Changelog-2026.11.22.strings */; };
 		5C7BFB6E26083B0B9D499A13 /* Changelog-2026.11.29.strings in Resources */ = {isa = PBXBuildFile; fileRef = 8C10C96ED700BA9389CB8EB5 /* Changelog-2026.11.29.strings */; };
 		B48586EE98B51BC77FC93B7A /* Changelog-2026.11.30.strings in Resources */ = {isa = PBXBuildFile; fileRef = 87D0FF798219552182CC9E36 /* Changelog-2026.11.30.strings */; };
 		E55EE8008E7E0BA3B6204E09 /* Changelog-2026.12.1.strings in Resources */ = {isa = PBXBuildFile; fileRef = 883B3D19D55E2A871129E099 /* Changelog-2026.12.1.strings */; };
 		D360BCFE35D97ACCB44CA0B7 /* Changelog-2026.12.2.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2BFF83E29F7BFE1FB7D9B437 /* Changelog-2026.12.2.strings */; };
-		0B2AC2CA845575599BC77A91 /* Changelog-2026.12.3.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.3.strings */; };
+		0B2AC2CA845575599BC77A91 /* Changelog-2026.12.2.1.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.2.1.strings */; };
 		EB24C8401A219A51B368355E /* Changelog-2026.11.24.strings in Resources */ = {isa = PBXBuildFile; fileRef = 334E2E0650760AD9B38E237C /* Changelog-2026.11.24.strings */; };
 		DD98FDA388F1528002C0E30A /* Changelog-2026.11.22.strings in Resources */ = {isa = PBXBuildFile; fileRef = E648CD2ADCD9BBBA3599E39F /* Changelog-2026.11.22.strings */; };
 		C646DD62C671FF73B783DC07 /* Changelog-2026.11.21.1.strings in Resources */ = {isa = PBXBuildFile; fileRef = B860D2CECAA407D590178CAD /* Changelog-2026.11.21.1.strings */; };
@@ -192,133 +192,133 @@
 		7534E5EBBC87991A55270F3C /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		D5E61E35F576E953B0156ED9 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		9FD99F46BAAA460683D97B3F /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		87D8F2C9163BB93293B96E29 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		87D8F2C9163BB93293B96E29 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		FCD157BE9FC9B61CBB5C2DB2 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		6471B2E97D5F9DA14AA9C614 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		15A4EE8DE1FF06449B981A26 /* en-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-CA"; path = "en-CA.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		AE2D5AD13B02F6ADB4868DC3 /* en-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-CA"; path = "en-CA.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		15EE1250616FC8B5441AF1AE /* en-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-CA"; path = "en-CA.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		3D3A672B9F02F007B6C6BF82 /* en-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-CA"; path = "en-CA.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		ED2E8F123B8F0F355CF14E0A /* en-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-CA"; path = "en-CA.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		ED2E8F123B8F0F355CF14E0A /* en-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-CA"; path = "en-CA.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		27FF5D26A7801CDB97150E40 /* en-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-CA"; path = "en-CA.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		F7DE6B9210D542BB74FC4599 /* en-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-CA"; path = "en-CA.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		CA02A174B991AF6416164673 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		D220CCE836687BC7D2116D5E /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		3913364CC363CD0457613324 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		C0CF173225386A5E7F990B31 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		3B61BEE4B8F7A5B7C9962B25 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		3B61BEE4B8F7A5B7C9962B25 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		7954E1A8A6071972C2A18C0A /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		D75B99403A899B1ABA91B7E1 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		B31CC12EFFC4C22B887B08A9 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		A161C1150E6634BB9CDCF8BA /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		15CBA84CF0CCF7B598550136 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		39856A8611A4C0C0A06F41F2 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		E2FA92563BB7A067E9D7AF55 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		E2FA92563BB7A067E9D7AF55 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		50C1A3C1C0FA20EFE143229D /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		22F7947D95C88039D63CFA53 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		09C2D3A4F7DA03FD617FD481 /* fr-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		0F64857F4FD4A9B9E8D1A06F /* fr-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		506ECD117F46434FD4F52BE6 /* fr-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		7B32C61ABE79426C20CC2E08 /* fr-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		1A3C6B39BCA95E5B692F6032 /* fr-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		1A3C6B39BCA95E5B692F6032 /* fr-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		952454EADA49CC73AA9D9621 /* fr-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		7E8986E85AD0FE444F6A409F /* fr-CA */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		8911E3BED296EE3EE6C89EF0 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		90134C626C2F453A8A16015E /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		4AF84EDCDE8ED2C78DAE84C6 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		1642888F8E67BBA684097A64 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		0E84B931C400A6C36E615623 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		0E84B931C400A6C36E615623 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		5C4B2575E299C9C80BC58D74 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		7AC4CA2B92D4C9228DED8EF4 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "fr.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		9AA17495A6E6B7748944CE38 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hi"; path = "hi.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		31B9CFFA49AA5A217A6E3750 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hi"; path = "hi.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		D1FFFDC7BDE7DBE9F6E4E301 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hi"; path = "hi.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		82CABA157FDA939BB023C5C1 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hi"; path = "hi.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		39BB8552A524D192072BCB38 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hi"; path = "hi.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		39BB8552A524D192072BCB38 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hi"; path = "hi.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		2E69575EB2594C4834FCF4B5 /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hi"; path = "hi.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		0D32392C26017B0262808E8A /* hi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hi"; path = "hi.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		E5BD6ED62CD18234D70D0CD5 /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hu"; path = "hu.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		6A18DF9B1953603B9C230DBE /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hu"; path = "hu.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		A2E08BEB6F09E48941312907 /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hu"; path = "hu.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		64F180ED2F5D7961DB74E9E9 /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hu"; path = "hu.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		C1E0A08413F395B4D3175B54 /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hu"; path = "hu.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		C1E0A08413F395B4D3175B54 /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hu"; path = "hu.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		3561A17260E21F45D3BD3D68 /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hu"; path = "hu.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		333A7A037E7C3CAA66A711A7 /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "hu"; path = "hu.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		587EA3078666ADEC258568C8 /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "it"; path = "it.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		DA022990747C9F7D122BDF30 /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "it"; path = "it.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		B1C5BC69530D6D8AC3E166DF /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "it"; path = "it.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		0F496BD24EDF533559008BF2 /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "it"; path = "it.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		EE18CD981353D95E3F16DDCE /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "it"; path = "it.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		EE18CD981353D95E3F16DDCE /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "it"; path = "it.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		2A8FC45DDC57BBC5A15EDCFF /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "it"; path = "it.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		1164DDDAAA850F5AE0AFC87D /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "it"; path = "it.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		44BD93D5E5671681BCE7CA59 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		D2FE99EA74C89C84274EEE00 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		455ADF9E656AAB7AA16DA013 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		8C3992C8CD1965B263E2790B /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		4EBEAD3EA738E00AC1BE77C9 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		4EBEAD3EA738E00AC1BE77C9 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		1C0AA4F7C657E9872EB3C319 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		62E6DFEEDDAD7D7D9F4A9F43 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		4841BB66D45116B51A620FD7 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		B1EFEFFBEC18FDCA4E32230F /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		CE10E1189681B749A0EEF031 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		12673A9F9E59FA71D00A1679 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		B65A28176B4ED5E79700E4B5 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		B65A28176B4ED5E79700E4B5 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		25F0E60D8CEF662A8D159731 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		5FA26A561BCF19FAEC18CBDB /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ko"; path = "ko.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		42658D33AAE1C01BE3DBD3FA /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nl"; path = "nl.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		0E8D64B6AA95D0DA50EA4784 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nl"; path = "nl.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		4489DFC8CB7F186E59A76779 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nl"; path = "nl.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		3155270B0C3B60594F0306A8 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nl"; path = "nl.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		F1265C9DEBAA26968882FC9D /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nl"; path = "nl.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		F1265C9DEBAA26968882FC9D /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nl"; path = "nl.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		7EDF17310B0AACB1885C0A99 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nl"; path = "nl.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		F9084D6044AABE475704DC81 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "nl"; path = "nl.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		6A7ABEE7064AEA09504F8D63 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pl"; path = "pl.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		5DD93EBD60312FE510FEF8C4 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pl"; path = "pl.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		A5DF6CA2E7DD0A295E73B621 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pl"; path = "pl.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		E1974F5F178C4E2398CF6A88 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pl"; path = "pl.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		09F94BE9E6D700812CA4BEE1 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pl"; path = "pl.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		09F94BE9E6D700812CA4BEE1 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pl"; path = "pl.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		10F5C17F9210521F2B0CBF54 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pl"; path = "pl.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		EF5E10ECFF5F7245F26D840E /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pl"; path = "pl.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		6D1146D08FB1BDD4D6139F4C /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		84817780BBC42BD9D66954EE /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		6CA3923A70E4039972456EE4 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		245C12BC8C515DAC712312BE /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		762C39056434F27C63108B9A /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		762C39056434F27C63108B9A /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		B191250717D4E05437F2BD9A /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		AC41605F8DE08B49ED90AC8A /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		927A5804404985D98DED6177 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		98FAFBABACD4A80E93248097 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		E8F79B34B74CA579BD7BBE40 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		449C8FA023B71EC68FBB0321 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		BC23FBDA84BC339545870B31 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		BC23FBDA84BC339545870B31 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		1F527C49AAB184F83D3B7D63 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		D70992125DF9BF9C2B3CC3E0 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		EA6FEA20BE828BFDF990B204 /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "sv.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		CFE75793DA6015054FB1F76B /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "sv.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		CDF854418C4AF4C92F7167AE /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "sv.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		7EDBA2D2ACC90B9DA2CDF922 /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "sv.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		F74A944E17A769B4520657D7 /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "sv.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		F74A944E17A769B4520657D7 /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "sv.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		C6ACE9A9F807BC88A1A73AF7 /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "sv.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		4FE11563890B776EA28EC18D /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sv"; path = "sv.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		66F1F950CB68181455A0CB71 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "tr.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		7D782929DED0CC6884B8FB34 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "tr.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		7E900E7BA5FB93C11AEC2AA6 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "tr.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		8A3F72544051CCAAA3B15A92 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "tr.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		8B7792EC8FA3297EA1AAB56A /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "tr.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		8B7792EC8FA3297EA1AAB56A /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "tr.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		5061C13BAECC445B6DE300F7 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "tr.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		8AA774DFE2009ED56134C46C /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "tr"; path = "tr.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		97A3DD777CE49B25CF68FB7D /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		0C241D0AE215395293B5F3D0 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		C623A49480084E0BC0E7CCBB /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		82CDEE5F48342E607341711D /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		4DE9C35A50A48C76ED801489 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		4DE9C35A50A48C76ED801489 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		BE59C9BF91419BB7CD7FACF5 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		7FF96486FCF99C2980A41663 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		7F6DABC9FDF83FC7A663A334 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Changelog-2026.11.29.strings"; sourceTree = "<group>"; };
 		79B2DE3BA4FBFA8898057020 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Changelog-2026.11.30.strings"; sourceTree = "<group>"; };
 		B2F2238A1BA498CB97FCECFC /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Changelog-2026.12.1.strings"; sourceTree = "<group>"; };
 		26A9DC10C23435F33DDB178B /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Changelog-2026.12.2.strings"; sourceTree = "<group>"; };
-		027756EBC6C15D34583681ED /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Changelog-2026.12.3.strings"; sourceTree = "<group>"; };
+		027756EBC6C15D34583681ED /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Changelog-2026.12.2.1.strings"; sourceTree = "<group>"; };
 		771182B87BF74EB0BAFFE052 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Changelog-2026.11.24.strings"; sourceTree = "<group>"; };
 		79CE4E4BF2D7A01975D2ADFD /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Changelog-2026.11.22.strings"; sourceTree = "<group>"; };
 		2C3EF5CFDA539CA8E69E142F /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "de.lproj/Changelog-2026.11.21.1.strings"; sourceTree = "<group>"; };
@@ -474,7 +474,7 @@
 				87D0FF798219552182CC9E36 /* Changelog-2026.11.30.strings */,
 				883B3D19D55E2A871129E099 /* Changelog-2026.12.1.strings */,
 				2BFF83E29F7BFE1FB7D9B437 /* Changelog-2026.12.2.strings */,
-				0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.3.strings */,
+				0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.2.1.strings */,
 				334E2E0650760AD9B38E237C /* Changelog-2026.11.24.strings */,
 				E648CD2ADCD9BBBA3599E39F /* Changelog-2026.11.22.strings */,
 				A10000000000000000003100 /* Composer.strings */,
@@ -828,7 +828,7 @@
 			path = Shared/Changelogs;
 			sourceTree = "<group>";
 		};
-		0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.3.strings */ = {
+		0622C7E5753F1DFD5FA89FCC /* Changelog-2026.12.2.1.strings */ = {
 			isa = PBXVariantGroup;
 			children = (
 				87D8F2C9163BB93293B96E29 /* de */,
@@ -851,7 +851,7 @@
 				4DE9C35A50A48C76ED801489 /* zh-Hans */,
 				027756EBC6C15D34583681ED /* zh-Hant */,
 			);
-			name = "Changelog-2026.12.3.strings";
+			name = "Changelog-2026.12.2.1.strings";
 			path = Shared/Changelogs;
 			sourceTree = "<group>";
 		};
@@ -1029,7 +1029,7 @@
 				752647F953B1B4AD3112CF06 /* Changelog-2026.11.30.strings in Resources */,
 				7E503E54748A4C0AAF6FF72D /* Changelog-2026.12.1.strings in Resources */,
 				68DB355DF0D06B1FEE67E885 /* Changelog-2026.12.2.strings in Resources */,
-				96AE493A6D34F1D233604780 /* Changelog-2026.12.3.strings in Resources */,
+				96AE493A6D34F1D233604780 /* Changelog-2026.12.2.1.strings in Resources */,
 				C9B2044490C753EF12338AB6 /* Changelog-2026.11.24.strings in Resources */,
 				4993B56228DBF5DA3FCFCB18 /* Changelog-2026.11.22.strings in Resources */,
 				A10000000000000000003101 /* Composer.strings in Resources */,
@@ -1065,7 +1065,7 @@
 				AF0B9B994EB5882D0B24C849 /* Changelog-2026.11.30.strings in Resources */,
 				2DEA9C7EA4A874B22E9C1E7E /* Changelog-2026.12.1.strings in Resources */,
 				D931F07BDE8333BACF6F0069 /* Changelog-2026.12.2.strings in Resources */,
-				B15FF118523D58ED994ABF99 /* Changelog-2026.12.3.strings in Resources */,
+				B15FF118523D58ED994ABF99 /* Changelog-2026.12.2.1.strings in Resources */,
 				D468E8D8187AF1918133C58E /* Changelog-2026.11.24.strings in Resources */,
 				2837B5A0C67F60B24C28F0EE /* Changelog-2026.11.22.strings in Resources */,
 				A10000000000000000003102 /* Composer.strings in Resources */,
@@ -1101,7 +1101,7 @@
 				B48586EE98B51BC77FC93B7A /* Changelog-2026.11.30.strings in Resources */,
 				E55EE8008E7E0BA3B6204E09 /* Changelog-2026.12.1.strings in Resources */,
 				D360BCFE35D97ACCB44CA0B7 /* Changelog-2026.12.2.strings in Resources */,
-				0B2AC2CA845575599BC77A91 /* Changelog-2026.12.3.strings in Resources */,
+				0B2AC2CA845575599BC77A91 /* Changelog-2026.12.2.1.strings in Resources */,
 				EB24C8401A219A51B368355E /* Changelog-2026.11.24.strings in Resources */,
 				DD98FDA388F1528002C0E30A /* Changelog-2026.11.22.strings in Resources */,
 				A10000000000000000003103 /* Composer.strings in Resources */,

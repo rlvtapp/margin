@@ -179,8 +179,6 @@
 "Mark as Not Delivered" = "Mark as Not Delivered";
 "Mark as Not Collected" = "Mark as Not Collected";
 "Mark as Not Done" = "Mark as Not Done";
-"· marked delivered by you" = "· marked delivered by you";
-"· marked collected by you" = "· marked collected by you";
-"· marked done by you" = "· marked done by you";
 "You marked it done" = "You marked it done";
 "You marked it not done" = "You marked it not done";
+"Collected" = "Collected";

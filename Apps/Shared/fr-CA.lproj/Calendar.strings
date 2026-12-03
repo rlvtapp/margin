@@ -179,8 +179,6 @@
 "Mark as Not Delivered" = "Marquer comme non livré";
 "Mark as Not Collected" = "Marquer comme non retiré";
 "Mark as Not Done" = "Marquer comme non terminé";
-"· marked delivered by you" = "· marqué livré par vous";
-"· marked collected by you" = "· marqué retiré par vous";
-"· marked done by you" = "· marqué terminé par vous";
 "You marked it done" = "Marqué terminé par vous";
 "You marked it not done" = "Marqué non terminé par vous";
+"Collected" = "Retiré";

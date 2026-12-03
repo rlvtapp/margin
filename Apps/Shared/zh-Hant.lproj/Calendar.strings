@@ -179,8 +179,6 @@
 "Mark as Not Delivered" = "標示為未送達";
 "Mark as Not Collected" = "標示為未取件";
 "Mark as Not Done" = "標示為未完成";
-"· marked delivered by you" = "· 你標示為已送達";
-"· marked collected by you" = "· 你標示為已取件";
-"· marked done by you" = "· 你標示為已完成";
 "You marked it done" = "你標示為已完成";
 "You marked it not done" = "你標示為未完成";
+"Collected" = "已取件";

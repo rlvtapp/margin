@@ -185,9 +185,10 @@ extension MailModel {
 
     /// Marked done by the person (delivered, collected, been): the carrier said so somewhere
     /// Margin can't read, like WhatsApp. An event like any other, so a replay keeps it, and it
-    /// stands over mail that comes after until it's unmarked (`LiveCardLedger.project`). The
-    /// bar goes to its last step and the header says who said so. It reaches every company's
-    /// card for the same parcel.
+    /// stands over mail that comes after until it's unmarked (`LiveCardLedger.project`). It
+    /// looks as done as when the mail says so: the bar on its last step, the header naming it
+    /// ("**Amazon** · Delivered"); only the card's history says who. It reaches every
+    /// company's card for the same parcel.
     ///
     /// Unmarking takes the person's marks back (kept, `replacedBy`), so the card is again what
     /// its mail says, only not finished.
@@ -195,20 +196,27 @@ extension MailModel {
         var input: [String: MCPValue] = ["key": .string(card.key), "finished": .bool(done)]
         if done {
             input["progress"] = .number(99) // the last step: the bar clamps it
-            input["status"] = .string(card.doneWord.markedStatus)
+            input["status"] = .string("· " + (card.progress?.steps.last ?? card.doneWord.word))
         }
-        // This card's own marks, or ones on another company's card for the same parcel; not an
-        // order's other days, which share its order number but are ticked off one by one.
-        let key = LiveCard.normalized(card.key)
-        let parcels = Set(card.trackingNumbers)
-        let marks = done ? [] : LiveCardLedger.ordered(liveCardEvents).filter { event in
-            event.marksDone == true && (event.target.map(LiveCard.normalized) == key
-                || (!parcels.isEmpty && !parcels.isDisjoint(with: event.references.map(LiveCard.normalized))))
-        }.map(\.id)
+        let marks = done ? [] : liveCardMarks(card).map(\.id)
         recordLiveCardEvent(LiveCardEvent(action: .edit, mailDate: max(Date(), card.asOf), sequence: 0, target: card.key,
                                           conversations: [], messages: [], references: card.allReferences,
                                           input: .object(input), by: LiveCardEvent.byYou),
                             replacing: marks)
+    }
+
+    /// Whether the person ticked this card off themselves (and so can take it back).
+    public func isLiveCardMarkedByYou(_ card: LiveCard) -> Bool { !liveCardMarks(card).isEmpty }
+
+    /// The person's ticks on this card, or on another company's card for the same parcel; not
+    /// an order's other days, which share its order number but are ticked off one by one.
+    func liveCardMarks(_ card: LiveCard) -> [LiveCardEvent] {
+        let key = LiveCard.normalized(card.key)
+        let parcels = Set(card.trackingNumbers)
+        return LiveCardLedger.ordered(liveCardEvents).filter { event in
+            event.marksDone == true && (event.target.map(LiveCard.normalized) == key
+                || (!parcels.isEmpty && !parcels.isDisjoint(with: event.references.map(LiveCard.normalized))))
+        }
     }
 
     /// The conversation a card came from, opened in the mail.

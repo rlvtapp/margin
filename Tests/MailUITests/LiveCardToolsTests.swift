@@ -106,13 +106,15 @@ import Testing
         let marked = try #require(model.liveCards.first)
         #expect(marked.isFinished)
         #expect(marked.id == before.id)
-        #expect(marked.blocks.contains(.header(title: "Your parcel is on its way", status: "· marked delivered by you", subtitle: nil)))
+        #expect(model.isLiveCardMarkedByYou(marked))
+        #expect(marked.blocks.contains(.header(title: "Your parcel is on its way", status: "· Delivered", subtitle: nil)))
         #expect(LiveCardPage.describe(try #require(model.liveCardHistory(of: marked).last)) == "You marked it done")
 
         model.markLiveCard(marked, done: false)
         model.replayLiveCards()
         let unmarked = try #require(model.liveCards.first)
         #expect(!unmarked.isFinished)
+        #expect(!model.isLiveCardMarkedByYou(unmarked))
         #expect(unmarked.blocks == before.blocks)
         // Nothing deleted: the mark is kept, taken back by the unmark.
         #expect(model.liveCardEvents.count == 3)

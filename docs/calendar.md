@@ -355,17 +355,20 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   faded with a tick in the all-day strip, and comes after the ones still to come, so a full day
   hides those first under "N more" (`LiveCard.isCollapsed`).
 - **Ticking one off yourself:** when the carrier said so somewhere Margin can't read (DHL over
-  WhatsApp, a call), the circle at the top right of a card, or Mark as Delivered in its menu
-  (Collected for a pickup, Done for anything else), marks it finished, and the circle fills: the bar goes to its last step and
-  the header says "· marked delivered by you" (`MailModel.markLiveCard`). It's an event like
-  the assistant's (`by: "you"`), so a replay keeps it, and it stands over mail that comes after
-  (a late "shipped", the card made again) until it's unmarked; it reaches every company's card
-  for the same parcel, and a carrier's card arriving later for it joins as done
-  (`LiveCardLedger.project`). Mark as Not Delivered takes the marks back (kept, `replacedBy`):
-  the card is what its mail says again, not finished, and watched for new mail again; mail
-  that came while it was marked still reaches it, as a mark isn't mail (`asOf` stays). History
-  shows the mark, or the unmark once it's taken back. Unmarking one day of an order arriving in
-  parts leaves the other days as they are.
+  WhatsApp, a call), tapping the last step of a card's bar ("Delivered"), or Mark as Delivered
+  in its menu (Collected for a pickup, Done for anything else; the menu for a card without a
+  bar), marks it finished (`MailModel.markLiveCard`). It then looks just as when the mail says
+  so: the bar on its last step (a finished card's bar always is), the header naming it
+  ("**Amazon** · Delivered"), faded with a tick on the calendar; only its History says "You
+  marked it done". It's an event like the assistant's (`by: "you"`), so a replay keeps it, and
+  it stands over mail that comes after (a late "shipped", the card made again) until it's
+  unmarked; it reaches every company's card for the same parcel, and a carrier's card arriving
+  later for it joins as done (`LiveCardLedger.project`). Tapping the last step again, or Mark
+  as Not Delivered, takes your own tick back (kept, `replacedBy`); a card the mail said was
+  delivered isn't unticked here. The card is then what its mail says, not finished, and
+  watched for new mail again; mail that came while it was marked still reaches it, as a mark
+  isn't mail (`asOf` stays). Unmarking one day of an order arriving in parts leaves the other
+  days as they are.
 - **Found by order number:** each card keeps its order, booking or tracking numbers
   (`references`, also read from its header on older cards), its kind, its company, and what was
   ordered as data (`items`: name, quantity, price, state, with a cancelled item kept and marked)
@@ -475,7 +478,7 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   a different window gets its own pill. Cards without a time sit in the all-day strip. The Agenda lists them
   at the top of their day (until they've ended); Month doesn't show them yet. Clicking one
   opens the card, which scrolls when it's long; its menu says when it was last updated and has
-  Show Email, Mark as Delivered (or Not Delivered) and Remove from Calendar.
+  Show Email, Mark as Delivered (or Not Delivered, for your own tick) and Remove from Calendar.
 
 Tests: `LiveCardsTests` (blocks, links, merging, watching, times), `LiveCardMarkedDoneTests`
 (ticked off by hand: later mail, unmarking, one parcel's cards), `LiveCardToolsTests`

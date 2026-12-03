@@ -193,9 +193,12 @@ struct LiveCardStateRow: View {
 }
 
 extension LiveCard {
-    /// Its steps and the last one reached, from its progress block.
+    /// Its steps and the last one reached, from its progress block: the last when it's done,
+    /// whoever said so.
     var progress: (steps: [String], current: Int)? {
-        for block in blocks { if case .progress(let steps, let current) = block { return (steps, current) } }
+        for block in blocks {
+            if case .progress(let steps, let current) = block { return (steps, isFinished ? steps.count - 1 : current) }
+        }
         return nil
     }
 
@@ -279,12 +282,12 @@ enum LiveCardDone {
         }
     }
 
-    /// After who in the header: "**DHL** · marked delivered by you".
-    var markedStatus: String {
+    /// The word for done, when the card has no bar to name it: "Delivered".
+    var word: String {
         switch self {
-        case .delivered: String(localized: "· marked delivered by you", table: "Calendar")
-        case .collected: String(localized: "· marked collected by you", table: "Calendar")
-        case .done: String(localized: "· marked done by you", table: "Calendar")
+        case .delivered: String(localized: "Delivered", table: "Calendar")
+        case .collected: String(localized: "Collected", table: "Calendar")
+        case .done: String(localized: "Done", table: "Calendar")
         }
     }
 }
@@ -318,7 +321,11 @@ struct LiveCardMenu: View {
         }
         Button(String(localized: "Details", table: "Calendar")) { model.openLiveCardDetails(card) }
         Divider()
-        Button(card.isFinished ? card.doneWord.unmark : card.doneWord.mark) { model.markLiveCard(card, done: !card.isFinished) }
+        if !card.isFinished {
+            Button(card.doneWord.mark) { model.markLiveCard(card, done: true) }
+        } else if model.isLiveCardMarkedByYou(card) {
+            Button(card.doneWord.unmark) { model.markLiveCard(card, done: false) }
+        }
         Button(String(localized: "Remove from Calendar", table: "Calendar"), role: .destructive) { model.removeLiveCard(card) }
     }
 }
@@ -445,51 +452,38 @@ struct LiveCardDetail: View {
         .frame(width: Self.width, alignment: .leading)
     }
 
-    /// A circle to tick the card off by hand, as a reminder is ticked: for when the carrier said
-    /// so somewhere Margin can't read (WhatsApp, a call).
-    private func doneToggle(_ card: LiveCard) -> some View {
-        let label = card.isFinished ? card.doneWord.unmark : card.doneWord.mark
-        return Button {
-            model.markLiveCard(card, done: !card.isFinished)
-        } label: {
-            Image(systemName: card.isFinished ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: Look.size(20), weight: .regular))
-                .foregroundStyle(card.isFinished ? tint : Ink.tertiary)
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(label)
-        .accessibilityLabel(label)
-    }
-
     @ViewBuilder
     private func block(_ block: LiveBlock, index: Int, mark: LiveCard?) -> some View {
         switch block {
         case .header(let title, let status, let subtitle):
             HStack(alignment: .center, spacing: 12) {
-                HStack(alignment: .center, spacing: 12) {
-                    if let mark { LiveCardMark(card: mark, size: 34, tint: tint) }
-                    VStack(alignment: .leading, spacing: 3) {
-                        // "**Amazon** has dispatched your order": who in bold, what happened after it.
-                        (Text(verbatim: LiveCardInput.brand(title)).fontWeight(.semibold)
-                            + Text(verbatim: status.map { " " + $0 } ?? "").foregroundStyle(Ink.secondary))
-                            .font(.system(size: Look.size(13.5)))
-                            .foregroundStyle(Ink.primary)
-                        if let subtitle { Text(verbatim: subtitle).font(TypeScale.label).foregroundStyle(Ink.secondary) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
+                if let mark { LiveCardMark(card: mark, size: 34, tint: tint) }
+                VStack(alignment: .leading, spacing: 3) {
+                    // "**Amazon** has dispatched your order": who in bold, what happened after it.
+                    (Text(verbatim: LiveCardInput.brand(title)).fontWeight(.semibold)
+                        + Text(verbatim: status.map { " " + $0 } ?? "").foregroundStyle(Ink.secondary))
+                        .font(.system(size: Look.size(13.5)))
+                        .foregroundStyle(Ink.primary)
+                    if let subtitle { Text(verbatim: subtitle).font(TypeScale.label).foregroundStyle(Ink.secondary) }
                 }
-                .accessibilityElement(children: .combine)
-                if let mark {
-                    Spacer(minLength: 0)
-                    doneToggle(mark)
-                }
+                .fixedSize(horizontal: false, vertical: true)
             }
+            .accessibilityElement(children: .combine)
         case .progress(let steps, let reached):
-            LiveProgress(steps: steps, reached: reached)
+            let card = current
+            // Done shows as done, whoever said so: the bar ends on its last step.
+            let shown = card.isFinished ? steps.count - 1 : reached
+            // Its last step ticks the card off by hand (the carrier said so on WhatsApp), and
+            // takes back the person's own tick; what the mail said isn't undone here.
+            let toggle: (() -> Void)? = !card.isFinished ? { model.markLiveCard(card, done: true) }
+                : model.isLiveCardMarkedByYou(card) ? { model.markLiveCard(card, done: false) } : nil
+            let help = card.isFinished ? card.doneWord.unmark : card.doneWord.mark
+            LiveProgress(steps: steps, reached: shown, onLastStep: toggle, lastStepHelp: help)
                 .accessibilityElement()
-                .accessibilityLabel(Text(verbatim: steps[reached]))
+                .accessibilityLabel(Text(verbatim: steps[shown]))
+                .accessibilityActions {
+                    if let toggle { Button(help, action: toggle) }
+                }
         case .row(let row):
             linked(row)
         case .facts(let rows):
@@ -598,6 +592,10 @@ struct LiveCardDetail: View {
 struct LiveProgress: View {
     let steps: [String]
     let reached: Int
+    /// Tapping the last step (its dot and name): ticks a card off by hand, or back.
+    var onLastStep: (() -> Void)? = nil
+    var lastStepHelp: String? = nil
+    @State private var hoversLast = false
 
     var body: some View {
         let count = steps.count
@@ -627,20 +625,34 @@ struct LiveProgress: View {
                         .fill(step <= reached ? Ink.primary : Fill.two)
                         .frame(width: dot, height: dot)
                         .overlay {
-                            if step == reached { Circle().stroke(Ink.primary.opacity(0.25), lineWidth: 2).frame(width: dot + 5, height: dot + 5) }
+                            if step == reached || (hoversLast && step == count - 1) {
+                                Circle().stroke(Ink.primary.opacity(0.25), lineWidth: 2).frame(width: dot + 5, height: dot + 5)
+                            }
                         }
                         .position(x: dotX(step), y: lineY)
                     let edge: Alignment = step == 0 ? .leading : step == count - 1 ? .trailing : .center
                     let centre = step == 0 ? slot / 2 : step == count - 1 ? width - slot / 2
                         : min(max(x(step), slot / 2), width - slot / 2)
                     let above = alternate && step % 2 == 1
+                    let invites = hoversLast && step == count - 1
                     Text(verbatim: name)
                         .font(.system(size: Look.size(11.5), weight: step == reached ? .semibold : .regular))
-                        .foregroundStyle(step <= reached ? Ink.primary : Ink.tertiary)
+                        .foregroundStyle(step <= reached || invites ? Ink.primary : Ink.tertiary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                         .frame(width: max(slot, 0), height: label, alignment: edge)
                         .position(x: centre, y: above ? label / 2 : lineY + dot / 2 + gap + label / 2)
+                }
+                if let onLastStep, count > 1 {
+                    // The last step's dot and name, as one target.
+                    let height = (alternate ? label + gap : 0) + dot + gap + label
+                    Color.clear
+                        .frame(width: max(slot, 44), height: height)
+                        .contentShape(Rectangle())
+                        .position(x: width - max(slot, 44) / 2, y: height / 2)
+                        .onTapGesture(perform: onLastStep)
+                        .onHover { hoversLast = $0 }
+                        .help(lastStepHelp ?? "")
                 }
             }
         }

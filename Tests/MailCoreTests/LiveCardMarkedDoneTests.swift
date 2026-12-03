@@ -11,7 +11,7 @@ import Testing
         var input: [String: MCPValue] = ["key": .string(key), "finished": .bool(done)]
         if done {
             input["progress"] = .number(99)
-            input["status"] = .string("· marked delivered by you")
+            input["status"] = .string("· Delivered")
         }
         return LiveCardEvent(action: .edit, mailDate: P.t0.addingTimeInterval(offset), sequence: 1000 + Int(offset), target: key,
                              conversations: [], messages: [], references: references, input: .object(input), by: LiveCardEvent.byYou)
@@ -30,7 +30,7 @@ import Testing
         let card = try #require(LiveCardLedger.project(events).first)
         #expect(card.isFinished)
         #expect(Self.progress(card) == 3)
-        #expect(Self.status(card) == "· marked delivered by you")
+        #expect(Self.status(card) == "· Delivered")
         #expect(events[1].marksDone == true)
     }
 
@@ -74,7 +74,7 @@ import Testing
         let card = try #require(LiveCardLedger.project(events).first)
         #expect(card.isFinished)
         #expect(Self.progress(card) == 3)
-        #expect(Self.status(card) == "· marked delivered by you")
+        #expect(Self.status(card) == "· Delivered")
     }
 
     /// One parcel told about by Apple and DHL: marking it reaches both companies' cards, so the

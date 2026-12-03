@@ -65,10 +65,14 @@ extension MailModel {
     }
 
     /// Reports in the inbox, known from their structure (`reportType`): each is read once,
-    /// noted against the message it's about, and archived, so it doesn't sit in the inbox as
-    /// mail of its own. A report that says nothing Margin can match stays where it is.
+    /// noted against the message it's about, and archived quietly, so it doesn't sit in the inbox
+    /// as mail of its own. A report that says nothing Margin can match stays where it is, and so
+    /// does one in a mailbox with no archive. Either way it's looked at only once a launch, so a
+    /// move that fails isn't tried again every few seconds.
     func findReports() async {
-        let candidates = inboxThreads(nil).filter { $0.messages.contains { $0.reportType != nil } }
+        let candidates = inboxThreads(nil).filter { thread in
+            thread.messages.contains { $0.reportType != nil && !handledReports.contains(Self.bodyKey(thread.accountID, $0.id)) }
+        }
         for thread in candidates.prefix(40) {
             guard let account = account(thread.accountID), let provider = try? provider(for: account) else { continue }
             var noted = false
@@ -82,12 +86,13 @@ extension MailModel {
                 }
                 guard let body else { continue }
                 bodies[key] = body
+                handledReports.insert(key)
                 if let report = body.report {
                     note(report, at: message.date)
                     noted = true
                 }
             }
-            if noted { await apply(.done, to: [thread], announce: false) }
+            if noted, combinedMailbox(.archive, of: account.id) != nil { await fileAwayQuietly([thread]) }
         }
     }
 

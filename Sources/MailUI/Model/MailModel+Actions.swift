@@ -175,8 +175,26 @@ extension MailModel {
         await commitPending()
     }
 
+    /// Done for mail Margin files away by itself (delivery reports): out of the inbox now and
+    /// to the server straight away, with no notice, no undo, and the user's own undo window left
+    /// alone. A failure isn't shown; the next check brings the mail back.
+    func fileAwayQuietly(_ threads: [MailThread]) async {
+        guard !threads.isEmpty else { return }
+        let ids = Set(threads.map(\.id))
+        let visible = visibleThreads
+        if let index = visible.firstIndex(where: { ids.contains($0.id) }), ids.contains(selectedThreadID ?? "") {
+            let remaining = visible.filter { !ids.contains($0.id) }
+            selectedThreadID = remaining.isEmpty ? nil : remaining[min(index, remaining.count - 1)].id
+        }
+        mutationRevision += 1
+        _ = removeFromInboxes(threads)
+        if folder.contains(where: { ids.contains($0.id) }) { folder.removeAll { ids.contains($0.id) } }
+        if selectedThreadID != nil { await loadBodies() }
+        await commit(.done, threads, showsFailure: false)
+    }
+
     /// Sends the change to each account's own server.
-    private func commit(_ action: MailAction, _ threads: [MailThread]) async {
+    private func commit(_ action: MailAction, _ threads: [MailThread], showsFailure: Bool = true) async {
         for (accountID, group) in Dictionary(grouping: threads, by: \.accountID) {
             guard let account = account(accountID) else { continue }
             committingChanges[account.id, default: 0] += 1
@@ -191,7 +209,7 @@ extension MailModel {
             if committingChanges[account.id] == 0 { committingChanges[account.id] = nil }
             mutationRevision += 1
             if let failure {
-                show(failure)
+                if showsFailure { show(failure) }
                 await reload(only: account)
             } else if action == .notJunk || action == .moveToInbox {
                 // Back in the inbox: fetch it so it shows there now, not at the next check.

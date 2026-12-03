@@ -506,6 +506,8 @@ public final class MailModel {
     /// Send pressed and its attachment check still running, for the reply bar (`true`) or the
     /// composer (`false`): pressing Send again meanwhile does nothing, so it can't go twice.
     @ObservationIgnored var checkingSend: Set<Bool> = []
+    /// Delivery reports and read receipts already read and noted (`findReports`), by body key.
+    @ObservationIgnored var handledReports: Set<String> = []
     var lastSnoozed: [String] = []
 
     // Newsletters: which issues were opened, and which lists to stop suggesting

@@ -66,9 +66,31 @@ private actor ReportsProvider: MailProvider {
         let (model, provider, _) = try await setup(threads: [MailThread(id: "r1", messages: [report])], bodies: ["r1": body])
         await model.findReports()
         #expect(model.receipts["plan-2@example.com"]?.delivered["sam@example.com"] != nil)
-        // Archived like any change: after its moment for Undo, or right away when flushed.
-        await model.flushPendingChange()
-        try await waitFor { await provider.actions.contains(.done) }
+        // Archived right away, quietly: no notice, and nothing held for Undo.
+        let actions = await provider.actions
+        #expect(actions.filter { $0 == .done }.count == 1, "\(actions)")
+        #expect(model.notice == nil)
+        #expect(model.inboxThreads(nil).isEmpty)
+        // Looked at once: the next check leaves it alone.
+        await model.findReports()
+        let again = await provider.actions
+        #expect(again.filter { $0 == .done }.count == 1, "\(again)")
+    }
+
+    @Test func aReportStaysWhereThereIsNoArchiveAndIsNotTriedAgain() async throws {
+        var report = MailMessage(id: "r2", mailboxID: "INBOX", messageID: "r2@example.net", from: EmailAddress(address: "mailer-daemon@example.net"),
+                                 to: [me], subject: "Delivered: Notes", date: Date())
+        report.reportType = "delivery-status"
+        var body = MessageBody(text: "Delivered.")
+        body.report = MailReport(kind: .delivered, originalMessageID: "notes@example.com", recipient: "sam@example.com")
+        let (model, provider, account) = try await setup(threads: [MailThread(id: "r2", messages: [report])], bodies: ["r2": body])
+        model.mailboxes[account.id] = [Mailbox(id: "INBOX", name: "Inbox", role: .inbox)]
+        await model.findReports()
+        await model.findReports()
+        #expect(model.receipts["notes@example.com"]?.delivered["sam@example.com"] != nil)
+        let actions = await provider.actions
+        #expect(!actions.contains(.done), "\(actions)")
+        #expect(model.notice == nil)
     }
 
     @Test func askingForAReceiptCanBeAnsweredOnce() async throws {

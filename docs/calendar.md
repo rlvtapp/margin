@@ -359,8 +359,26 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   ordered as data (`items`: name, quantity, price, state, with a cancelled item kept and marked)
   and the total. `LiveCardQuery` and `list_calendar_cards` filter by them. New mail naming an
   order number goes only to that order's cards, all its days in one job, and small news is an
-  `edit_calendar_card` (status, stage, items cancelled or moving on, total, time, finished).
-  The same order on the same day is one card.
+  `edit_calendar_card` (status, stage, items cancelled or moving on, total, time, finished,
+  tracking numbers). The same order on the same day is one card.
+- **Parcels and carriers:** a card keeps its parcels' tracking numbers apart from its order
+  numbers (`tracking`), given by the assistant from the shop's dispatch mail or the carrier's
+  own. There's no list of carriers: mail naming a card's number (ten or more letters and
+  digits, labelled or not, "Ihre Sendung 00340434…") reaches that card on the device, and the
+  rest of the delivery mail is sorted into Orders like any shop's. The carrier's mail gets a
+  card of its own (its key, time, status, track link and the tracking number), even beside the
+  shop's; when the shop's card is clearly the same parcel but has no number yet, the assistant
+  adds it there. Each company's card moves on by its own events; when they're the same parcel
+  (a tracking number both name, on any day, unlike an order number, unless one mail gave it to
+  cards on two days) the calendar shows them as one (`LiveCardInput.joinedParcels`): what it
+  is (title, items, total, logo, key) from the shop's; when from the mail that last set a time
+  (`timeAsOf`), keeping the other's window when that mail only knows the same day; how far
+  along from the newer mail; links and numbers from both. Mail without a company to tell the
+  two apart (free mail) counts as another source under another key, so it's never written over. So the shop's mail found days later fills the
+  carrier's card in, a carrier moving the parcel to another day moves the shop's card, and
+  newer mail from one never wipes what the other said. A card taken off takes its parcel's
+  other cards with it. The carrier's domain is never watched, so its other parcels don't come
+  to the card.
 - **Only things arranged ahead:** a card needs a date or time the mail gives for the thing
   itself (a delivery window, a departure, a booking), never when the mail was sent. Receipts
   for something bought and handed over on the spot (a meal or takeaway, a shop purchase) get no
@@ -415,7 +433,8 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   in its HTML); others are dropped and the tool says so. No pictures come from mail.
 - **One card per thing:** each card has a key (shop and order number). A card with the same key
   (ignoring case, spaces and punctuation), or sharing an order or booking number among its watch
-  words (five or more letters and digits, at least one digit), replaces it and keeps its id and
+  words (five or more letters and digits, at least one digit) on the same day, or a tracking
+  number on any day, from the same company's mail, replaces it and keeps its id and
   first key, so an open card updates in place even when the model words the key differently
   ("amazon order 403-…" then "amazon.nl order 403-…"). Doubles saved before this are folded
   into one when the cards load (`LiveCard.isSameThing`, `LiveCardInput.collapsed`); one made from older mail than the card's newest is refused, so a late "ordered" mail

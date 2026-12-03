@@ -25,7 +25,9 @@ public struct LiveCardQuery: Sendable {
         if let reference, !card.has(reference: reference) { return false }
         if let company {
             let wanted = LiveCard.normalized(company)
-            let names = ([card.logoDomain].compactMap { $0 } + card.watchSenders).map(LiveCard.normalized)
+            // The header names who it's from too: a carrier's card for an Apple parcel says "Apple".
+            let headers = card.blocks.compactMap { block -> String? in if case .header(let title, _, _) = block { title } else { nil } }
+            let names = ([card.logoDomain].compactMap { $0 } + card.watchSenders + headers).map(LiveCard.normalized).filter { !$0.isEmpty }
             guard !wanted.isEmpty, names.contains(where: { $0.contains(wanted) || wanted.contains($0) }) else { return false }
         }
         if let kind, card.kind != kind.rawValue { return false }
@@ -44,13 +46,18 @@ extension LiveCard {
     /// Every order, booking or tracking number the card is known by, normalized: the ones it was
     /// given, and on older cards the ones among its watched words or in its header ("Order 406-…").
     public var allReferences: [String] {
-        var found = (references ?? []).map(Self.normalized).filter(Self.isReference)
+        var found = ((references ?? []) + (tracking ?? [])).map(Self.normalized).filter(Self.isReference)
         found += watchWords.map(Self.normalized).filter(Self.isReference)
         for case .header(let title, _, let subtitle) in blocks {
             found += Self.references(in: [title, subtitle ?? ""].joined(separator: " "))
         }
         var seen = Set<String>()
         return found.filter { seen.insert($0).inserted }
+    }
+
+    /// The parcels it is, normalized.
+    public var trackingNumbers: [String] {
+        (tracking ?? []).map(Self.normalized).filter(Self.isReference)
     }
 
     public func has(reference: String) -> Bool {
@@ -103,15 +110,26 @@ public enum LiveCardEdit {
             } catch where !strict {}
         }
         guard !done.isEmpty else {
-            if strict { throw LiveCardInput.Problem("Nothing to change: give status, progress, remove_items, items, total, start or finished.") }
+            if strict { throw LiveCardInput.Problem("Nothing to change: give status, progress, remove_items, items, total, start, finished or tracking_numbers.") }
             return (card, [])
         }
         card.updated = now
         card.asOf = max(card.asOf, now)
+        if done.contains("time") { card.timeAsOf = max(card.timeAsOf ?? now, now) }
         return (card, done)
     }
 
-    static let steps: [Step] = [status, progress, removeItems, total, time, items, finished]
+    static let steps: [Step] = [status, progress, removeItems, total, time, items, finished, tracking]
+
+    /// Parcel numbers added: from the shop's dispatch mail or the carrier's own.
+    static func tracking(_ card: inout LiveCard, _ arguments: [String: MCPValue]) throws -> String? {
+        let given = LiveCardInput.numbers(arguments["tracking_numbers"])
+        let known = Set(card.trackingNumbers)
+        let new = given.filter { !known.contains(LiveCard.normalized($0)) }
+        guard !new.isEmpty else { return nil }
+        card.tracking = Array(((card.tracking ?? []) + new).prefix(LiveCardInput.maxNumbers))
+        return "tracking number"
+    }
 
     static func status(_ card: inout LiveCard, _ arguments: [String: MCPValue]) throws -> String? {
         guard let status = LiveCardInput.clip(arguments["status"]?.string, 80) else { return nil }

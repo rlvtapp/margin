@@ -120,10 +120,14 @@ public enum LiveCardLedger {
                 cards[index] = card
             case .remove:
                 guard let index = target(of: event, in: cards, calendar: calendar) else { continue }
-                cards.remove(at: index)
+                // The parcel goes with it: a carrier's card for an order taken off isn't coming either.
+                let parcels = Set(cards[index].trackingNumbers)
+                let gone = cards[index].id
+                cards.removeAll { $0.id == gone || !parcels.isDisjoint(with: $0.trackingNumbers) }
             }
         }
-        return cards.sorted { $0.start < $1.start }
+        // Each company's card moved on by its own mail; one parcel shows as one card.
+        return LiveCardInput.joinedParcels(cards, calendar: calendar).sorted { $0.start < $1.start }
     }
 
     /// An order's or booking's events, oldest first: how it changed, mail by mail.

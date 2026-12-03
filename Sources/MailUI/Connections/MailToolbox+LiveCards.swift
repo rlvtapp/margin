@@ -10,7 +10,7 @@ enum LiveCardTools {
     static func tools(allowChanges: Bool) -> [MCPTool] {
         var tools = [
             MCPTool(name: "list_calendar_cards",
-                    description: "The live cards on Margin's calendar (deliveries, trips, bookings and the like, not meetings): key, title, when, whether finished, order or booking numbers, kind, company, and the blocks they show. Check here before putting a card on, so an existing one is updated (same key) rather than doubled. Filter by an order or booking number to get every card for it (an order arriving over several days has one per day).",
+                    description: "The live cards on Margin's calendar (deliveries, trips, bookings and the like, not meetings): key, title, when, whether finished, order or booking numbers, kind, company, and the blocks they show. Check here before putting a card on, so an existing one is updated (same key) rather than doubled. Filter by an order, booking or tracking number to get every card for it (an order arriving over several days has one per day).",
                     inputSchema: #"""
                     {"type":"object","properties":{
                       "reference":{"type":"string","description":"An order, booking or tracking number, as the mail writes it."},
@@ -41,7 +41,15 @@ enum LiveCardTools {
                     One card per arrival: when an order comes in parts on different days, make a card for each day (its key with the date, \
                     like "amazon order 402-2179800 fri 4 dec") holding only what arrives then, never one card spanning them. \
                     Set finished when it has happened (delivered, flown). Something cancelled has no card: don't put one, and take an \
-                    existing one off with remove_calendar_card (when only some items of an order are cancelled, leave them off the card).
+                    existing one off with remove_calendar_card (when only some items of an order are cancelled, leave them off the card). \
+                    Give the tracking number of each parcel on the card (tracking_numbers), whoever sent the mail; when an order \
+                    comes as parcels on different days, each card gets only its own parcel's number. Mail from whoever delivers \
+                    a parcel (a carrier like DHL, PostNL or UPS) gets a card of its own, even when the shop's card is on already: \
+                    its own key (like 'dhl parcel 00340434…'), what the carrier's mail says (when, status, its track link), the \
+                    tracking number, and the header titled with the shop it's from when the mail names it. Margin shows it and the \
+                    shop's card as one by the tracking number, the shop's items with the carrier's time, whichever mail comes first; \
+                    when the shop's card has no tracking number yet but is clearly the same parcel (list_calendar_cards by the \
+                    shop and day), add it there with edit_calendar_card.
                     """,
                     inputSchema: #"""
                     {"type":"object","properties":{
@@ -49,6 +57,7 @@ enum LiveCardTools {
                       "title":{"type":"string","description":"What it is, in two to four words, for the calendar grid: what's coming or happening, not who sends it (the company's logo shows that), like 'Photo albums & stickers', 'Groceries', 'Flight to Lisbon', 'Dentist check-up'. When the items share a kind, name it ('Photo albums & stickers', 'Stamp supplies'); when they're too mixed to sum up, the same as general_title ('Amazon delivery'), since 'Delivery' alone says nothing. No day or date: the card already sits on its day."},
                       "general_title":{"type":"string","description":"The same card named by who and what kind instead, in the mail's language, like 'Amazon delivery', 'KLM flight', 'Dentist appointment' (some people choose to see this). No day or date."},
                       "reference":{"type":"string","description":"The order, booking or reservation number as the mail writes it ('402-7935778-5594766', 'ABC12D'). Always give it when the mail has one: Margin finds the card by it when newer mail about that order comes."},
+                      "tracking_numbers":{"type":"array","items":{"type":"string"},"maxItems":5,"description":"The tracking numbers of the parcels on this card, as the mail writes them ('00340434161094042557', '1Z999AA10123456784'), from the shop's dispatch mail or the carrier's own; only the parcel arriving on this card's day. Margin shows the shop's card and the carrier's as one by them, whatever day the parcel moves to."},
                       "kind":{"type":"string","enum":["delivery","pickup","flight","train","stay","table","appointment","ticket","rental","other"]},
                       "items":{"type":"array","maxItems":200,"description":"What was ordered or booked, as data (the list block shows it): each with name, quantity, price as the mail writes it, and state.","items":{"type":"object","properties":{"name":{"type":"string"},"quantity":{"type":"integer"},"price":{"type":"string"},"state":{"type":"string","enum":["ordered","dispatched","out_for_delivery","delivered","cancelled","returned"]}},"required":["name"]}},
                       "total":{"type":"string","description":"The total as the mail writes it."},
@@ -77,11 +86,11 @@ enum LiveCardTools {
                      "required":["key","title","start","conversation_ids","blocks"],"additionalProperties":false}
                     """#),
             MCPTool(name: "edit_calendar_card",
-                    description: "Changes part of a live card in place, for small news: a new status or stage, items cancelled, a new total or time, finished. Pick the card by key, or by order or booking number (with day when the order has a card on several days). Use put_card_on_calendar only when the card needs remaking.",
+                    description: "Changes part of a live card in place, for small news: a new status or stage, items cancelled, a new total or time, finished, a parcel's tracking number. A carrier's own mail gets a card of its own (put_card_on_calendar), which Margin shows with the shop's by tracking number. Pick the card by key, or by order, booking or tracking number (with day when the order has a card on several days). Use put_card_on_calendar only when the card needs remaking.",
                     inputSchema: #"""
                     {"type":"object","properties":{
                       "key":{"type":"string"},
-                      "reference":{"type":"string","description":"An order or booking number, instead of key."},
+                      "reference":{"type":"string","description":"An order, booking or tracking number, instead of key."},
                       "day":{"type":"string","description":"YYYY-MM-DD: which of an order's cards, when it has several."},
                       "status":{"type":"string","description":"The header's status, like 'has dispatched your order'."},
                       "progress":{"type":"integer","description":"The progress bar's current step, from 0."},
@@ -90,6 +99,7 @@ enum LiveCardTools {
                       "total":{"type":"string","description":"The new total, as the mail writes it."},
                       "start":{"type":"string"},"end":{"type":"string"},"all_day":{"type":"boolean"},
                       "finished":{"type":"boolean"},
+                      "tracking_numbers":{"type":"array","items":{"type":"string"},"description":"Parcel tracking numbers to add, as the mail writes them: carrier mail naming one then reaches this card."},
                       "conversation_ids":{"type":"array","items":{"type":"string"},"description":"The mail the change comes from: added to the card's mail."}},
                      "additionalProperties":false}
                     """#),
@@ -240,7 +250,7 @@ extension MailModel {
         return ["key": card.key, "title": card.title, "general_title": card.generalTitle ?? "", "start": ISO8601DateFormatter().string(from: card.start),
                 "end": ISO8601DateFormatter().string(from: card.end), "all_day": card.isAllDay, "finished": card.isFinished,
                 "conversation_ids": card.conversations, "watch_senders": card.watchSenders, "watch_words": card.watchWords,
-                "references": card.allReferences, "kind": card.kind ?? "", "company": card.logoDomain ?? "",
+                "references": card.allReferences, "tracking_numbers": card.tracking ?? [], "kind": card.kind ?? "", "company": card.logoDomain ?? "",
                 "items": (card.items ?? []).map { item -> [String: Any] in
                     var row: [String: Any] = ["name": item.name]
                     if let quantity = item.quantity { row["quantity"] = quantity }

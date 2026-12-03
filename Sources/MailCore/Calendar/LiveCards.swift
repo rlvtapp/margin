@@ -20,7 +20,7 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     public var format: Int?
 
     /// Raise when the instructions change what a card holds (titles, header, progress…).
-    public static let currentFormat = 3
+    public static let currentFormat = 4
     /// An SF Symbol from `LiveCard.symbols`, so mail can't choose what's drawn.
     public var symbol: String
     public var start: Date
@@ -48,6 +48,15 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     /// Margin finds it by (`LiveCardQuery`), so new mail and edits reach exactly this card.
     /// `allReferences` adds the ones older cards only had in their words or header.
     public var references: [String]?
+    /// Parcel tracking numbers as the mail writes them, the shop's or the carrier's. Unlike an
+    /// order number, one is a single parcel: mail naming it is about this card whatever day the
+    /// parcel moves to, so a carrier's mail and the shop's join on it (`isSameThing`), in
+    /// whichever order they come.
+    public var tracking: [String]?
+    /// The date of the mail that last set its time (put on, or an edit moving it): when one
+    /// parcel's cards are joined, the newer time wins, not merely the newer mail. Nil on cards
+    /// made before it was kept, which go by `asOf`.
+    public var timeAsOf: Date?
     /// What it is (`LiveCardKind`), as a raw value, so a kind added later doesn't break older apps.
     public var kind: String?
     /// What was ordered, as data rather than as rows to show: each item's name, quantity, price
@@ -62,13 +71,17 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
         "bag", "cross.case", "wrench.and.screwdriver", "doc.text", "creditcard", "calendar", "star",
     ]
 
-    /// The same order, trip or booking: the same key, or a shared order or booking number
-    /// among the words it watches for on the same day. Models word keys differently from one
-    /// mail to the next ("amazon order 403-…" and "amazon.nl order 403-…"); the number doesn't
-    /// change. An order arriving in parts shares its number across days, and each day is its
-    /// own card, so a number alone never joins two days.
+    /// The same order, trip or booking: the same key, the same parcel, or a shared order or
+    /// booking number among the words it watches for on the same day. Models word keys
+    /// differently from one mail to the next ("amazon order 403-…" and "amazon.nl order 403-…");
+    /// the number doesn't change. An order arriving in parts shares its number across days, and
+    /// each day is its own card, so an order number alone never joins two days. A tracking
+    /// number is one parcel, so it does: the carrier may move it to another day.
     public func isSameThing(as other: LiveCard, calendar: Calendar = .current) -> Bool {
         if Self.normalized(key) == Self.normalized(other.key) { return true }
+        // Unless one mail gave the number to cards on two days: each is its own arrival.
+        if !Set(trackingNumbers).isDisjoint(with: other.trackingNumbers),
+           calendar.isDate(start, inSameDayAs: other.start) || Set(conversations).isDisjoint(with: other.conversations) { return true }
         guard calendar.isDate(start, inSameDayAs: other.start) else { return false }
         return !Set(allReferences).isDisjoint(with: other.allReferences)
     }
@@ -119,6 +132,10 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     public func watches(from address: String, subject: String, snippet: String, date: Date, known: Set<String> = []) -> Bool {
         guard !isFinished, date > max(asOf, checkedUntil ?? asOf) else { return false }
         let mine = allReferences
+        // The card's own numbers anywhere in it, labelled or not ("Ihre Sendung 00340434…"):
+        // long ones only, so a short number can't turn up by chance.
+        let text = Self.normalized(subject + " " + snippet)
+        if mine.contains(where: { $0.count >= 10 && text.contains($0) }) { return true }
         // Amazon's order numbers (402-7935778-5594766) are always orders, with a card or not.
         let named = Set(Self.references(in: subject + " " + snippet)).filter { number in
             known.contains(number) || mine.contains(number) || (number.count == 17 && number.allSatisfy(\.isNumber))
@@ -126,8 +143,8 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
         if !named.isEmpty, !mine.isEmpty { return !named.isDisjoint(with: mine) }
         let domain = address.split(separator: "@").last.map { $0.lowercased() } ?? ""
         if watchSenders.contains(where: { domain == $0 || domain.hasSuffix("." + $0) }) { return true }
-        let text = (subject + " " + snippet).lowercased()
-        return watchWords.contains { $0.count >= 4 && text.contains($0) }
+        let words = (subject + " " + snippet).lowercased()
+        return watchWords.contains { $0.count >= 4 && words.contains($0) }
     }
 }
 

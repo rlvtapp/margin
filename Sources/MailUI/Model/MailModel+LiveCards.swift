@@ -211,7 +211,9 @@ extension MailModel {
         conversation_ids needs reading again only for messages newer than the card. \
         Margin remakes cards made with older instructions by itself. For mail about a card that changes it (a new stage, \
         items cancelled, a new time), use edit_calendar_card with the conversation ids; take off a card whose whole order \
-        or booking was cancelled. Search with words like order, delivery, shipped, booking, reservation, flight, \
+        or booking was cancelled. Mail from a carrier (DHL, PostNL, UPS and the like) gets a card of its own with the \
+        parcel's tracking number; Margin shows it with the shop's card. Give each card its own parcel's tracking numbers. \
+        Search with words like order, delivery, shipped, parcel, tracking, booking, reservation, flight, \
         ticket (in the mail's languages too). Read each one and call put_card_on_calendar, with the same key as an \
         existing card when it's the same thing. An order arriving in parts is a card per arrival day; if an existing card \
         lumps several arrivals together, remove it with remove_calendar_card. Only things arranged ahead for a later time: skip receipts for \
@@ -319,13 +321,15 @@ extension MailModel {
             jobs.append((Self.rebuildRequest(cards[index]), ["read_conversation", "put_card_on_calendar", "edit_calendar_card", "remove_calendar_card"]))
         }
         if !jobs.isEmpty { saveLiveCards(cards) }
-        let candidates = Array(cardCandidates().prefix(3))
+        // Mail an update job reads already isn't sent again as a new card in the same pass.
+        let updating = Set(orders.flatMap { $0.threads.prefix(3).map(\.id) })
+        let candidates = Array(cardCandidates().filter { !updating.contains($0.id) }.prefix(3))
         // Marked as looked at only once the run gets through, so mail a failed run (signed out,
         // timed out, busy) didn't get to is tried again on the next pass.
         var newCardJob: Int?
         if !candidates.isEmpty {
             newCardJob = jobs.count
-            jobs.append((Self.newCardRequest(candidates.map(\.id)), ["read_conversation", "list_calendar_cards", "put_card_on_calendar"]))
+            jobs.append((Self.newCardRequest(candidates.map(\.id)), ["read_conversation", "list_calendar_cards", "put_card_on_calendar", "edit_calendar_card"]))
         }
         guard !jobs.isEmpty else { return }
         var permissions = connectionSettings
@@ -394,7 +398,10 @@ extension MailModel {
         Mail just sorted into Orders, Travel or Meetings: conversations \(conversations.joined(separator: ", ")). Read each with \
         read_conversation. For each one about a delivery, trip, booking, appointment or pickup that is still to come or \
         under way, call put_card_on_calendar. Call list_calendar_cards first and reuse a card's key when it's the same \
-        thing. Skip receipts for things already done or bought on the spot (a meal eaten out or a takeaway, a shop purchase; \
+        thing. Mail from a carrier (DHL, PostNL, UPS and the like) about a parcel: put a card of its own with what it says \
+        (when, status, track link) and the tracking number, under its own key, even when the shop's card is on; Margin \
+        shows the two as one by the tracking number, now or once the shop's mail is read. When the shop's card is \
+        clearly the same parcel but has no tracking number yet, also add it there with edit_calendar_card. Skip receipts for things already done or bought on the spot (a meal eaten out or a takeaway, a shop purchase; \
         a meal kit, grocery box or food order coming on a later day is a delivery and gets a card), \
         adverts, anything already over, and meetings or calls with people (those are calendar events, not cards); \
         do nothing for those.
@@ -406,7 +413,7 @@ extension MailModel {
         This live card on the person's calendar was made with older instructions: key "\(card.key)", conversations \
         \(card.conversations.joined(separator: ", ")). Read them with read_conversation and call put_card_on_calendar \
         once with the same key and those conversation ids, built afresh as the tool describes now (title and \
-        general_title, the header's name and status, the progress bar, prices as the mail writes them, the order or booking number as reference, kind, items and total), not copied \
+        general_title, the header's name and status, the progress bar, prices as the mail writes them, the order or booking number as reference, any parcel tracking numbers, kind, items and total), not copied \
         from the old card. If the mail says all of it was cancelled, call remove_calendar_card with its key instead; items cancelled on their own are left off the card, with the total lowered.
         """
     }
@@ -421,11 +428,13 @@ extension MailModel {
         Newer mail may be about it: conversations \(conversations.joined(separator: ", ")). Read them with read_conversation. \
         Mail about another order or booking (another order number, items not on a card) leaves the cards alone. \
         For a small change use edit_calendar_card on the card it's about, by key, with the conversation ids: a new status \
-        or stage, a new time, delivered (finished), or items cancelled (remove_items, and the total lowered by what the mail \
+        or stage, a new time, tracking numbers of the card's own parcel, delivered (finished), or items cancelled (remove_items, and the total lowered by what the mail \
         says was cancelled or refunded; only on the card those items are on, the order's other days stay as they are). \
         If everything on a card is cancelled, call remove_calendar_card with its key. Only when a card needs remaking \
         (items added, a whole new shape), call put_card_on_calendar with the same key and the whole card, keeping every \
-        block it has. If none is about them, do nothing and say so.
+        block it has. Mail from a carrier (DHL, PostNL, UPS and the like) about the card's parcel gets a \
+        card of its own instead (put_card_on_calendar, its own key, its time, status, track link and the tracking number): \
+        Margin shows it with the shop's card. If none is about them, do nothing and say so.
         """
     }
 }

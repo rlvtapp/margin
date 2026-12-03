@@ -13,6 +13,15 @@ public enum LiveCardInput {
     static let maxRows = 200
     static let maxText = 300
     static let maxSpan: TimeInterval = 14 * 86_400
+    static let maxNumbers = 5
+
+    /// Order, booking or tracking numbers as given: clipped, only ones that look like a number.
+    static func numbers(_ value: MCPValue?) -> [String] {
+        let all = (value?.arrayValue ?? []).compactMap(\.string).compactMap { clip($0, 60) }
+            .filter { LiveCard.isReference(LiveCard.normalized($0)) }
+        var seen = Set<String>()
+        return Array(all.filter { seen.insert(LiveCard.normalized($0)).inserted }.prefix(maxNumbers))
+    }
 
     /// The card the arguments describe. `sourceText` is the text and HTML of the mail it was
     /// made from: a link the mail doesn't contain is dropped (and named in `dropped`), so a card
@@ -54,10 +63,12 @@ public enum LiveCardInput {
                             isFinished: arguments["finished"]?.bool ?? false)
         card.logoDomain = LiveCard.company(of: senders)
         card.format = LiveCard.currentFormat
+        card.timeAsOf = asOf
         card.generalTitle = clip(arguments["general_title"]?.string.map { withoutTrailingDay($0, calendar: calendar) }, 80)
-        let given = ([arguments["reference"]?.string].compactMap { $0 } + (arguments["references"]?.arrayValue ?? []).compactMap(\.string))
-            .compactMap { clip($0, 60) }.filter { LiveCard.isReference(LiveCard.normalized($0)) }
-        if !given.isEmpty { card.references = Array(given.prefix(5)) }
+        let given = numbers(.array([arguments["reference"] ?? .null] + (arguments["references"]?.arrayValue ?? [])))
+        if !given.isEmpty { card.references = given }
+        let parcels = numbers(arguments["tracking_numbers"])
+        if !parcels.isEmpty { card.tracking = parcels }
         card.kind = arguments["kind"]?.string.flatMap(LiveCardKind.init(rawValue:))?.rawValue
         let items = (arguments["items"]?.arrayValue ?? []).prefix(maxRows).compactMap(LiveItem.parse)
         if !items.isEmpty { card.items = Array(items) }
@@ -114,9 +125,13 @@ public enum LiveCardInput {
 
     /// Puts a card in: one with the same key is replaced, keeping its id (so an open card stays
     /// open), unless the new one was made from older mail than it.
+    ///
+    /// A card from another company's mail about the same parcel (the carrier's, beside the
+    /// shop's) is kept beside it, each moved on by its own mail; the calendar shows them as one
+    /// (`joinedParcels`).
     public static func merge(_ card: LiveCard, into cards: [LiveCard]) -> (cards: [LiveCard], kept: LiveCard, isStale: Bool) {
         var cards = cards
-        guard let index = cards.firstIndex(where: { $0.isSameThing(as: card) }) else {
+        guard let index = cards.firstIndex(where: { $0.isSameThing(as: card) && !fromOtherSources($0, card) }) else {
             cards.append(card)
             return (cards, card, false)
         }
@@ -151,6 +166,10 @@ public enum LiveCardInput {
             !(card.references ?? []).contains { LiveCard.normalized($0) == LiveCard.normalized(mine) }
         }
         merged.references = references.isEmpty ? nil : Array(references.prefix(5))
+        let parcels = (card.tracking ?? []) + (old.tracking ?? []).filter { mine in
+            !(card.tracking ?? []).contains { LiveCard.normalized($0) == LiveCard.normalized(mine) }
+        }
+        merged.tracking = parcels.isEmpty ? nil : Array(parcels.prefix(maxNumbers))
         cards[index] = merged
         return (cards, merged, false)
     }

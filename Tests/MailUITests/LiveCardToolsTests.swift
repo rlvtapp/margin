@@ -77,6 +77,51 @@ import Testing
     }
 
     /// A lesson the calendar already has isn't a card as well; a delivery at the same time is.
+    /// The shop's card and the carrier's, put from two conversations through the tools: one card
+    /// on the calendar, on the carrier's time, with the shop's items. Edits by the tracking number
+    /// reach it, and a replay makes the same card again, with the same id.
+    @Test func aCarriersCardJoinsTheShopsThroughTheTools() async throws {
+        let model = await model(changes: true)
+        let toolbox = MailToolbox(model: model)
+        let threads = model.inboxThreads(nil)
+        try #require(threads.count >= 2)
+        let (shopThread, carrierThread) = (threads[0], threads[1])
+        let day = Calendar.current.startOfDay(for: Date().addingTimeInterval(2 * 86_400))
+        var shop = card(key: "Shop order 402-7935778-5594766", thread: shopThread.id, start: day)
+        shop["all_day"] = .bool(true)
+        shop["reference"] = .string("402-7935778-5594766")
+        shop["tracking_numbers"] = .array([.string("00340434161094042557")])
+        shop["items"] = .array([.object(["name": .string("Photo album")]), .object(["name": .string("Label sheets")])])
+        shop["blocks"] = .array([
+            .object(["type": .string("header"), "title": .string("Shop"), "status": .string("has shipped your order")]),
+            .object(["type": .string("list"), "rows": .array([.object(["label": .string("Photo album")]), .object(["label": .string("Label sheets")])])]),
+        ])
+        _ = try await toolbox.call("put_card_on_calendar", arguments: shop)
+        let window = day.addingTimeInterval(10 * 3600)
+        var carrier = card(key: "dhl parcel 00340434161094042557", thread: carrierThread.id, start: window)
+        carrier["end"] = .string(MailModel.iso(window.addingTimeInterval(2 * 3600)))
+        carrier["tracking_numbers"] = .array([.string("0034 0434 1610 9404 2557")])
+        carrier["blocks"] = .array([.object(["type": .string("header"), "title": .string("Shop"), "status": .string("is delivering your parcel")])])
+        _ = try await toolbox.call("put_card_on_calendar", arguments: carrier)
+
+        #expect(model.liveCards.count == 1)
+        let joined = try #require(model.liveCards.first)
+        #expect(joined.start == window && !joined.isAllDay)
+        #expect(joined.items?.map(\.name) == ["Photo album", "Label sheets"])
+        #expect(Set(joined.conversations) == [shopThread.id, carrierThread.id])
+
+        _ = try await toolbox.call("edit_calendar_card", arguments: [
+            "reference": .string("00340434161094042557"), "status": .string("has delivered your parcel"), "finished": .bool(true),
+            "conversation_ids": .array([.string(carrierThread.id)]),
+        ])
+        model.replayLiveCards()
+        #expect(model.liveCards.count == 1)
+        let delivered = try #require(model.liveCards.first)
+        #expect(delivered.id == joined.id)
+        #expect(delivered.isFinished)
+        #expect(delivered.items?.count == 2)
+    }
+
     @Test func anEventInTheCalendarIsNotACardToo() throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         func card(_ symbol: String, kind: String?) throws -> LiveCard {

@@ -545,6 +545,12 @@ struct SendControls: View {
             .tip(String(localized: "Send later", table: "Composer"))
             IconButton("paperclip", help: "Attach files") { picksFiles = true }
         }
+        // When typing pauses, the attachment check starts, so Send doesn't wait for it.
+        .task(id: state.draft.text) {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            model.checkAttachmentAhead(state)
+        }
         .alert(String(localized: "Did you mean to attach a file?", table: "Composer"), isPresented: $warnsAboutAttachment) {
             Button(String(localized: "Attach a file", table: "Composer")) { picksFiles = true }
             Button(String(localized: "Send anyway", table: "Composer")) { model.queueSend(state, isReply: isReply) }

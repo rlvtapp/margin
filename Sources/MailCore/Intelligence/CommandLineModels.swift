@@ -232,6 +232,11 @@ enum CommandLineRunner {
         try? inputPipe.fileHandleForWriting.close()
         let deadline = Date().addingTimeInterval(timeout)
         while process.isRunning {
+            // Whoever asked stopped waiting (an attachment check past its limit): stop the tool too.
+            if Task.isCancelled {
+                process.terminate()
+                throw CancellationError()
+            }
             if Date() > deadline {
                 process.terminate()
                 throw AssistantError.badResponse(String(localized: "It took too long to answer."))
@@ -363,7 +368,9 @@ public struct CommandLineModel: MailLanguageModel {
     /// it picks up no project's instructions.
     func run(system: String, prompt: String) async throws -> String {
         let tool = tool, executable = executable, model = model
-        return try await Task.detached(priority: .userInitiated) {
+        // Detached, so the wait for the tool blocks no shared thread; cancelling the caller is
+        // passed on, and the tool is stopped (`CommandLineRunner.run`).
+        let work = Task.detached(priority: .userInitiated) {
             let folder = Self.workFolder
             switch tool {
             case .claude:
@@ -383,7 +390,8 @@ public struct CommandLineModel: MailLanguageModel {
                 if let text = try? String(contentsOf: last, encoding: .utf8), !text.isEmpty { return text }
                 return try Self.answer(result)
             }
-        }.value
+        }
+        return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
     }
 
     /// What the tool answered, or what went wrong in its own words (a usage limit, a sign-in).

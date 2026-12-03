@@ -544,24 +544,61 @@ extension MailModel {
 }
 
 extension MailModel {
+    /// How long Send waits on the attachment check before sending anyway.
+    static let attachmentCheckLimit: Duration = .seconds(3)
+
     /// Whether to remind about a missing file before sending: nothing is attached, and the
-    /// assistant reads that the text says something is. Waits a few seconds at most; with AI off
-    /// there's no reminder, since no word list guesses it.
+    /// assistant reads that the text says something is. Waits `attachmentCheckLimit` at most;
+    /// with AI off there's no reminder, since no word list guesses it.
     public func forgotAttachment(_ state: ComposeState) async -> Bool {
-        guard remindsAboutAttachments, state.draft.attachments.isEmpty, let intelligence = quickIntelligence else { return false }
+        guard state.draft.attachments.isEmpty, let check = attachmentCheck(for: state) else { return false }
+        return await Self.answer(within: Self.attachmentCheckLimit) { await check.value } ?? false
+    }
+
+    /// Starts the attachment check while the message is still being written (the composer
+    /// calls this when typing pauses), so Send usually finds the answer waiting and goes at once.
+    public func checkAttachmentAhead(_ state: ComposeState) {
+        guard state.draft.attachments.isEmpty else { return }
+        _ = attachmentCheck(for: state)
+    }
+
+    /// The check for this text: the one already asked, else a new one. Only the latest text's
+    /// check is kept; an older one still running is stopped, so typing doesn't pile them up.
+    private func attachmentCheck(for state: ComposeState) -> Task<Bool?, Never>? {
+        guard remindsAboutAttachments, let intelligence = quickIntelligence else { return nil }
         let text = state.writtenText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return false }
-        return await withTaskGroup(of: Bool?.self) { group in
-            group.addTask { try? await intelligence.mentionsAttachment(text) }
-            group.addTask { try? await Task.sleep(for: .seconds(3)); return nil }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first ?? false
+        guard !text.isEmpty else { return nil }
+        if let known = attachmentChecks.first(where: { $0.text == text }) { return known.check }
+        // One check per composer: the reply bar and a composer can be open together.
+        let check = Task { try? await intelligence.mentionsAttachment(text) }
+        if attachmentChecks.count >= 2 { attachmentChecks.removeFirst().check.cancel() }
+        attachmentChecks.append((text, check))
+        return check
+    }
+
+    /// The answer if it comes within the limit, else nil, at the limit, whatever the work does.
+    /// A task group can't do this: it waits for every child, and an assistant run as a command
+    /// line tool (Claude Code, Codex) can take far longer than asked to notice it was cancelled.
+    nonisolated static func answer<T: Sendable>(within limit: Duration, _ work: @escaping @Sendable () async -> T?) async -> T? {
+        let job = Task { await work() }
+        let once = FirstAnswer()
+        return await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
+            Task {
+                let value = await job.value
+                if once.claim() { continuation.resume(returning: value) }
+            }
+            Task {
+                try? await Task.sleep(for: limit)
+                if once.claim() {
+                    job.cancel()
+                    continuation.resume(returning: nil)
+                }
+            }
         }
     }
 
     /// Sends, or asks first when a file seems forgotten (`forgotAttachment`).
-    /// The composer stays open while that check runs (up to a few seconds), so a second press
+    /// The composer stays open while that check runs (`attachmentCheckLimit` at most), so a second press
     /// in that time is ignored rather than sending the message twice.
     public func sendChecking(_ state: ComposeState, isReply: Bool, warn: @escaping @MainActor () -> Void) {
         guard checkingSend.insert(isReply).inserted else { return }
@@ -571,4 +608,11 @@ extension MailModel {
             if forgot { warn() } else { queueSend(state, isReply: isReply) }
         }
     }
+}
+
+/// Lets one of several racing tasks answer, once.
+private final class FirstAnswer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var claimed = false
+    func claim() -> Bool { lock.withLock { defer { claimed = true }; return !claimed } }
 }

@@ -355,8 +355,8 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   faded with a tick in the all-day strip, and comes after the ones still to come, so a full day
   hides those first under "N more" (`LiveCard.isCollapsed`).
 - **Ticking one off yourself:** when the carrier said so somewhere Margin can't read (DHL over
-  WhatsApp, a call), a card's **Delivered** button (Collected for a pickup, Done for anything
-  else), or Mark as Delivered in its menu, marks it finished: the bar goes to its last step and
+  WhatsApp, a call), the circle at the top right of a card, or Mark as Delivered in its menu
+  (Collected for a pickup, Done for anything else), marks it finished, and the circle fills: the bar goes to its last step and
   the header says "· marked delivered by you" (`MailModel.markLiveCard`). It's an event like
   the assistant's (`by: "you"`), so a replay keeps it, and it stands over mail that comes after
   (a late "shipped", the card made again) until it's unmarked; it reaches every company's card

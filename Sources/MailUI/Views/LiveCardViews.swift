@@ -279,15 +279,6 @@ enum LiveCardDone {
         }
     }
 
-    /// The button's own short word, ticked or not.
-    var word: String {
-        switch self {
-        case .delivered: String(localized: "Delivered", table: "Calendar")
-        case .collected: String(localized: "Collected", table: "Calendar")
-        case .done: String(localized: "Done", table: "Calendar")
-        }
-    }
-
     /// After who in the header: "**DHL** · marked delivered by you".
     var markedStatus: String {
         switch self {
@@ -381,50 +372,42 @@ struct LiveCardDetail: View {
         let links = (track.map { [$0] } ?? []) + card.blocks.compactMap { block -> (label: String, url: URL)? in
             if case .link(let label, let url) = block, url != track?.url { (label, url) } else { nil }
         }
-        // Always there: every card can be ticked off.
-        VStack(spacing: 8) {
-            ForEach(Array(links.enumerated()), id: \.offset) { index, link in
-                Link(destination: link.url) {
-                    Self.button(link.label, symbol: "arrow.up.right", primary: index == 0)
-                }
-                .buttonStyle(.plain)
-                .help(link.url.absoluteString)
-                .contextMenu { CopyLinkButton(model: model, url: link.url) }
-            }
-            HStack(spacing: 8) {
-                // Ticked off by hand when the carrier said so elsewhere (WhatsApp, a call).
-                Button {
-                    model.markLiveCard(card, done: !card.isFinished)
-                } label: {
-                    Self.button(card.doneWord.word, symbol: card.isFinished ? "checkmark.circle.fill" : "circle", primary: false)
-                }
-                .buttonStyle(.plain)
-                .help(card.isFinished ? card.doneWord.unmark : card.doneWord.mark)
-                .accessibilityLabel(card.isFinished ? card.doneWord.unmark : card.doneWord.mark)
-                if !card.conversations.isEmpty {
-                    Button {
-                        dismiss()
-                        model.openLiveCardMail(card)
-                    } label: {
-                        Self.button(String(localized: "Show Email", table: "Calendar"), symbol: "envelope", primary: links.isEmpty)
+        if !links.isEmpty || !card.conversations.isEmpty || !inWindow {
+            VStack(spacing: 8) {
+                ForEach(Array(links.enumerated()), id: \.offset) { index, link in
+                    Link(destination: link.url) {
+                        Self.button(link.label, symbol: "arrow.up.right", primary: index == 0)
                     }
                     .buttonStyle(.plain)
+                    .help(link.url.absoluteString)
+                    .contextMenu { CopyLinkButton(model: model, url: link.url) }
                 }
-                if !inWindow {
-                    Button {
-                        dismiss()
-                        model.openLiveCardDetails(card)
-                    } label: {
-                        Self.button(String(localized: "Details", table: "Calendar"), symbol: "rectangle.split.3x1", primary: false)
+                HStack(spacing: 8) {
+                    if !card.conversations.isEmpty {
+                        Button {
+                            dismiss()
+                            model.openLiveCardMail(card)
+                        } label: {
+                            Self.button(String(localized: "Show Email", table: "Calendar"), symbol: "envelope", primary: links.isEmpty)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    if !inWindow {
+                        Button {
+                            dismiss()
+                            model.openLiveCardDetails(card)
+                        } label: {
+                            Self.button(String(localized: "Details", table: "Calendar"), symbol: "rectangle.split.3x1", primary: false)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
+            .overlay(alignment: .top) { Rectangle().fill(Line.hairline).frame(height: 1) }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .padding(.bottom, 16)
-        .overlay(alignment: .top) { Rectangle().fill(Line.hairline).frame(height: 1) }
     }
 
     private static func button(_ title: String, symbol: String, primary: Bool) -> some View {
@@ -462,23 +445,47 @@ struct LiveCardDetail: View {
         .frame(width: Self.width, alignment: .leading)
     }
 
+    /// A circle to tick the card off by hand, as a reminder is ticked: for when the carrier said
+    /// so somewhere Margin can't read (WhatsApp, a call).
+    private func doneToggle(_ card: LiveCard) -> some View {
+        let label = card.isFinished ? card.doneWord.unmark : card.doneWord.mark
+        return Button {
+            model.markLiveCard(card, done: !card.isFinished)
+        } label: {
+            Image(systemName: card.isFinished ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: Look.size(20), weight: .regular))
+                .foregroundStyle(card.isFinished ? tint : Ink.tertiary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
     @ViewBuilder
     private func block(_ block: LiveBlock, index: Int, mark: LiveCard?) -> some View {
         switch block {
         case .header(let title, let status, let subtitle):
             HStack(alignment: .center, spacing: 12) {
-                if let mark { LiveCardMark(card: mark, size: 34, tint: tint) }
-                VStack(alignment: .leading, spacing: 3) {
-                    // "**Amazon** has dispatched your order": who in bold, what happened after it.
-                    (Text(verbatim: LiveCardInput.brand(title)).fontWeight(.semibold)
-                        + Text(verbatim: status.map { " " + $0 } ?? "").foregroundStyle(Ink.secondary))
-                        .font(.system(size: Look.size(13.5)))
-                        .foregroundStyle(Ink.primary)
-                    if let subtitle { Text(verbatim: subtitle).font(TypeScale.label).foregroundStyle(Ink.secondary) }
+                HStack(alignment: .center, spacing: 12) {
+                    if let mark { LiveCardMark(card: mark, size: 34, tint: tint) }
+                    VStack(alignment: .leading, spacing: 3) {
+                        // "**Amazon** has dispatched your order": who in bold, what happened after it.
+                        (Text(verbatim: LiveCardInput.brand(title)).fontWeight(.semibold)
+                            + Text(verbatim: status.map { " " + $0 } ?? "").foregroundStyle(Ink.secondary))
+                            .font(.system(size: Look.size(13.5)))
+                            .foregroundStyle(Ink.primary)
+                        if let subtitle { Text(verbatim: subtitle).font(TypeScale.label).foregroundStyle(Ink.secondary) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                if let mark {
+                    Spacer(minLength: 0)
+                    doneToggle(mark)
+                }
             }
-            .accessibilityElement(children: .combine)
         case .progress(let steps, let reached):
             LiveProgress(steps: steps, reached: reached)
                 .accessibilityElement()

@@ -29,6 +29,26 @@ public enum Changelog {
     /// Newest first. Add a release at the top when tagging a new version.
     public static var releases: [ChangelogRelease] {
         [
+            ChangelogRelease(version: "2026.12.3", changes: [
+                .init(symbol: "shippingbox", hue: 0,
+                      title: String(localized: "Your orders at a glance", table: "Changelog-2026.12.3"),
+                      detail: String(localized: "Orders arriving at the same time share one spot on your calendar, each showing how far it has got. Mail from the carrier joins the shop's card.", table: "Changelog-2026.12.3")),
+                .init(symbol: "sparkles", hue: 1,
+                      title: String(localized: "Ask knows what's coming", table: "Changelog-2026.12.3"),
+                      detail: String(localized: "Ask Margin about deliveries, trips and bookings, and it answers from the cards on your calendar.", table: "Changelog-2026.12.3")),
+                .init(symbol: "bolt", hue: 2,
+                      title: String(localized: "ChatGPT takes actions", table: "Changelog-2026.12.3"),
+                      detail: String(localized: "With your ChatGPT subscription, the assistant can now sort your mail and put deliveries on your calendar.", table: "Changelog-2026.12.3")),
+                .init(symbol: "envelope.badge", hue: 3,
+                      title: String(localized: "Read receipts", table: "Changelog-2026.12.3"),
+                      detail: String(localized: "Ask for a read receipt or a delivery report on a message, and see under it when it was delivered or read.", table: "Changelog-2026.12.3")),
+                .init(symbol: "building.2", hue: 4,
+                      title: String(localized: "Company logos", table: "Changelog-2026.12.3"),
+                      detail: String(localized: "Shops and services show their logo next to their mail, also when it reaches you through Hide My Email.", table: "Changelog-2026.12.3")),
+                .init(symbol: "checkmark.circle", hue: 5,
+                      title: String(localized: "Done stays done", table: "Changelog-2026.12.3"),
+                      detail: String(localized: "Mail you mark done in an Outlook mailbox no longer comes back, even when you clear a lot at once.", table: "Changelog-2026.12.3")),
+            ]),
             ChangelogRelease(version: "2026.12.2.1", isFix: true, changes: [
                 .init(symbol: "arrowshape.turn.up.left", hue: 0,
                       title: String(localized: "Replies keep the conversation", table: "Changelog-2026.12.2.1"),

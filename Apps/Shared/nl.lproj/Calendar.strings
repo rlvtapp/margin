@@ -173,3 +173,15 @@
 "Link copied" = "Link gekopieerd";
 "Track Package" = "Volg pakket";
 "Track" = "Volgen";
+"Mark as Delivered" = "Markeer als bezorgd";
+"Mark as Collected" = "Markeer als opgehaald";
+"Mark as Done" = "Markeer als klaar";
+"Mark as Not Delivered" = "Markeer als niet bezorgd";
+"Mark as Not Collected" = "Markeer als niet opgehaald";
+"Mark as Not Done" = "Markeer als niet klaar";
+"Collected" = "Opgehaald";
+"· marked delivered by you" = "· door jou als bezorgd gemarkeerd";
+"· marked collected by you" = "· door jou als opgehaald gemarkeerd";
+"· marked done by you" = "· door jou als klaar gemarkeerd";
+"You marked it done" = "Door jou als klaar gemarkeerd";
+"You marked it not done" = "Door jou als niet klaar gemarkeerd";

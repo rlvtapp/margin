@@ -173,3 +173,15 @@
 "Link copied" = "Skopiowano link";
 "Track Package" = "Śledź paczkę";
 "Track" = "Śledź";
+"Mark as Delivered" = "Oznacz jako dostarczone";
+"Mark as Collected" = "Oznacz jako odebrane";
+"Mark as Done" = "Oznacz jako gotowe";
+"Mark as Not Delivered" = "Oznacz jako niedostarczone";
+"Mark as Not Collected" = "Oznacz jako nieodebrane";
+"Mark as Not Done" = "Oznacz jako niegotowe";
+"Collected" = "Odebrano";
+"· marked delivered by you" = "· oznaczone przez ciebie jako dostarczone";
+"· marked collected by you" = "· oznaczone przez ciebie jako odebrane";
+"· marked done by you" = "· oznaczone przez ciebie jako gotowe";
+"You marked it done" = "Oznaczono przez ciebie jako gotowe";
+"You marked it not done" = "Oznaczono przez ciebie jako niegotowe";

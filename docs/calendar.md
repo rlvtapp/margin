@@ -326,7 +326,7 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   what's still to come. Cards made under older instructions are made again from their own
   mail by Margin itself, a few at a time (`LiveCard.currentFormat`).
 - **Kept as events, replayed:** nothing changes a card directly. Every `put_card_on_calendar`,
-  `edit_calendar_card` and `remove_calendar_card` (and taking one off by hand) is saved as an
+  `edit_calendar_card` and `remove_calendar_card` (and taking one off or ticking it off by hand) is saved as an
   event in its own SQLite file, `live-cards.sqlite` (`LiveCardEventStore`; backed up, unlike
   `mail.sqlite`, which can all be downloaded again): one row per event, written once, with
   tables of order numbers and message ids to find events by. An event keeps the model's input exactly as sent, the card as made then
@@ -354,6 +354,18 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
 - **Done with, out of the way:** a card that's delivered (finished) or two days past is drawn
   faded with a tick in the all-day strip, and comes after the ones still to come, so a full day
   hides those first under "N more" (`LiveCard.isCollapsed`).
+- **Ticking one off yourself:** when the carrier said so somewhere Margin can't read (DHL over
+  WhatsApp, a call), a card's **Delivered** button (Collected for a pickup, Done for anything
+  else), or Mark as Delivered in its menu, marks it finished: the bar goes to its last step and
+  the header says "· marked delivered by you" (`MailModel.markLiveCard`). It's an event like
+  the assistant's (`by: "you"`), so a replay keeps it, and it stands over mail that comes after
+  (a late "shipped", the card made again) until it's unmarked; it reaches every company's card
+  for the same parcel, and a carrier's card arriving later for it joins as done
+  (`LiveCardLedger.project`). Mark as Not Delivered takes the marks back (kept, `replacedBy`):
+  the card is what its mail says again, not finished, and watched for new mail again; mail
+  that came while it was marked still reaches it, as a mark isn't mail (`asOf` stays). History
+  shows the mark, or the unmark once it's taken back. Unmarking one day of an order arriving in
+  parts leaves the other days as they are.
 - **Found by order number:** each card keeps its order, booking or tracking numbers
   (`references`, also read from its header on older cards), its kind, its company, and what was
   ordered as data (`items`: name, quantity, price, state, with a cancelled item kept and marked)
@@ -463,9 +475,10 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   a different window gets its own pill. Cards without a time sit in the all-day strip. The Agenda lists them
   at the top of their day (until they've ended); Month doesn't show them yet. Clicking one
   opens the card, which scrolls when it's long; its menu says when it was last updated and has
-  Show Email and Remove from Calendar.
+  Show Email, Mark as Delivered (or Not Delivered) and Remove from Calendar.
 
-Tests: `LiveCardsTests` (blocks, links, merging, watching, times), `LiveCardToolsTests`
+Tests: `LiveCardsTests` (blocks, links, merging, watching, times), `LiveCardMarkedDoneTests`
+(ticked off by hand: later mail, unmarking, one parcel's cards), `LiveCardToolsTests`
 (permissions, one card per key, links kept across updates, not in the agenda, the Find run's
 tools, candidates from Orders, Travel and Meetings).
 

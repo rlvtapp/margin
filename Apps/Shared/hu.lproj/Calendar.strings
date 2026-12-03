@@ -173,3 +173,15 @@
 "Link copied" = "Link másolva";
 "Track Package" = "Csomag követése";
 "Track" = "Követés";
+"Mark as Delivered" = "Megjelölés kézbesítettként";
+"Mark as Collected" = "Megjelölés átvettként";
+"Mark as Done" = "Megjelölés készként";
+"Mark as Not Delivered" = "Megjelölés nem kézbesítettként";
+"Mark as Not Collected" = "Megjelölés nem átvettként";
+"Mark as Not Done" = "Megjelölés nem készként";
+"Collected" = "Átvéve";
+"· marked delivered by you" = "· te jelölted kézbesítettnek";
+"· marked collected by you" = "· te jelölted átvettnek";
+"· marked done by you" = "· te jelölted késznek";
+"You marked it done" = "Késznek jelölted";
+"You marked it not done" = "Nem késznek jelölted";

@@ -89,6 +89,56 @@ import Testing
         #expect(model.liveCardEvents.count == 3)
     }
 
+    /// Ticked off by the person (the carrier said so over WhatsApp): kept as an event, so a
+    /// replay keeps it; unticked, the card is what its mail said again.
+    @Test func markingACardDeliveredByHand() async throws {
+        let model = await model(changes: true)
+        let toolbox = MailToolbox(model: model)
+        let thread = try #require(model.inboxThreads(nil).first)
+        let start = Date().addingTimeInterval(86_400)
+        _ = try await toolbox.call("put_card_on_calendar", arguments: card(key: "Shop order 7", thread: thread.id, start: start))
+        let before = try #require(model.liveCards.first)
+        #expect(!before.isFinished)
+        #expect(before.doneWord == .delivered)
+
+        model.markLiveCard(before, done: true)
+        model.replayLiveCards()
+        let marked = try #require(model.liveCards.first)
+        #expect(marked.isFinished)
+        #expect(marked.id == before.id)
+        #expect(marked.blocks.contains(.header(title: "Your parcel is on its way", status: "· marked delivered by you", subtitle: nil)))
+        #expect(LiveCardPage.describe(try #require(model.liveCardHistory(of: marked).last)) == "You marked it done")
+
+        model.markLiveCard(marked, done: false)
+        model.replayLiveCards()
+        let unmarked = try #require(model.liveCards.first)
+        #expect(!unmarked.isFinished)
+        #expect(unmarked.blocks == before.blocks)
+        // Nothing deleted: the mark is kept, taken back by the unmark.
+        #expect(model.liveCardEvents.count == 3)
+        #expect(model.liveCardEvents.filter { $0.replacedBy != nil }.count == 1)
+    }
+
+    /// An order arriving on two days: each day is ticked off on its own, and unticking one
+    /// leaves the other's mark, though they share the order number.
+    @Test func unmarkingOneDayOfAnOrderLeavesTheOther() async throws {
+        let model = await model(changes: true)
+        let toolbox = MailToolbox(model: model)
+        let thread = try #require(model.inboxThreads(nil).first)
+        let day = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date().addingTimeInterval(86_400))!
+        for (key, start) in [("Shop order 8 part 1", day), ("Shop order 8 part 2", day.addingTimeInterval(2 * 86_400))] {
+            var put = card(key: key, thread: thread.id, start: start)
+            put["reference"] = .string("ORD-80001")
+            _ = try await toolbox.call("put_card_on_calendar", arguments: put)
+        }
+        #expect(model.liveCards.count == 2)
+        for card in model.liveCards { model.markLiveCard(card, done: true) }
+        #expect(model.liveCards.filter(\.isFinished).count == 2)
+        model.markLiveCard(try #require(model.liveCards.first), done: false)
+        model.replayLiveCards()
+        #expect(model.liveCards.map(\.isFinished) == [false, true])
+    }
+
     /// A lesson the calendar already has isn't a card as well; a delivery at the same time is.
     /// The shop's card and the carrier's, put from two conversations through the tools: one card
     /// on the calendar, on the carrier's time, with the shop's items. Edits by the tracking number

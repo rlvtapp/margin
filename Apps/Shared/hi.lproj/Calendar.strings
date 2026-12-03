@@ -173,3 +173,15 @@
 "Link copied" = "लिंक कॉपी हुआ";
 "Track Package" = "पैकेज ट्रैक करें";
 "Track" = "ट्रैक करें";
+"Mark as Delivered" = "डिलीवर हुआ चिह्नित करें";
+"Mark as Collected" = "ले लिया चिह्नित करें";
+"Mark as Done" = "पूरा हुआ चिह्नित करें";
+"Mark as Not Delivered" = "डिलीवर नहीं हुआ चिह्नित करें";
+"Mark as Not Collected" = "नहीं लिया चिह्नित करें";
+"Mark as Not Done" = "पूरा नहीं हुआ चिह्नित करें";
+"Collected" = "ले लिया";
+"· marked delivered by you" = "· आपने डिलीवर हुआ चिह्नित किया";
+"· marked collected by you" = "· आपने ले लिया चिह्नित किया";
+"· marked done by you" = "· आपने पूरा हुआ चिह्नित किया";
+"You marked it done" = "आपने पूरा हुआ चिह्नित किया";
+"You marked it not done" = "आपने पूरा नहीं हुआ चिह्नित किया";

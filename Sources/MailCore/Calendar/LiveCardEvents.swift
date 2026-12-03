@@ -40,7 +40,8 @@ public struct LiveItem: Codable, Hashable, Sendable {
 }
 
 /// What the assistant (or an AI app) made of one mail, kept for good: the card it put on, a
-/// change to one, or one taken off. Cards are never changed by hand; they're what these events
+/// change to one, or one taken off; or what the person did themselves (`byYou`: took one off,
+/// ticked one off). Cards are never changed directly; they're what these events
 /// come to when applied in the order the mail was sent (`LiveCardLedger.project`), so a mail
 /// found late lands in its place, and the calendar can be made again at any time without asking
 /// a model. Nothing here is deleted: reading a mail again replaces its events (`replacedBy`)
@@ -68,6 +69,15 @@ public struct LiveCardEvent: Codable, Equatable, Identifiable, Sendable {
     public var card: LiveCard?
     /// "Claude Code", "an AI app", "you".
     public var by: String?
+    /// Who `by` is when the person did it themselves: took a card off, or marked it done.
+    public static let byYou = "you"
+    /// Done by the person, not read from mail.
+    public var isByYou: Bool { by == Self.byYou }
+    /// The person's own "delivered" (or "not delivered"), when this is one: it stands over mail.
+    public var marksDone: Bool? {
+        guard isByYou, action == .edit else { return nil }
+        return LiveCardLedger.fields(input)["finished"]?.bool
+    }
     /// The run it came from: events of one run never replace each other.
     public var run: String?
     /// `LiveCard.currentFormat` when it was made.
@@ -101,8 +111,26 @@ public enum LiveCardLedger {
 
     /// Every card, from nothing: each event applied in order. One that no longer fits (an
     /// item already gone, a card already taken off) is passed over.
+    ///
+    /// A card the person marked done themselves (DHL said so over WhatsApp) stays done whatever
+    /// mail comes after, until they say it isn't: their mark is applied again after each change.
     public static func project(_ events: [LiveCardEvent], calendar: Calendar = .current) -> [LiveCard] {
         var cards: [LiveCard] = []
+        // Card id → the person's own mark, applied again after later mail changes the card.
+        var marks: [String: [String: MCPValue]] = [:]
+        func remark(_ index: Int) {
+            // Its own mark, or one on another company's card for the same parcel (a carrier's
+            // first mail after the person marked the shop's card).
+            let parcels = Set(cards[index].trackingNumbers)
+            let marked = marks[cards[index].id] ?? (parcels.isEmpty ? nil : cards.first {
+                marks[$0.id] != nil && !parcels.isDisjoint(with: $0.trackingNumbers)
+            }.flatMap { marks[$0.id] })
+            guard let mark = marked,
+                  var card = try? LiveCardEdit.apply(mark, to: cards[index], now: cards[index].asOf, strict: false).card else { return }
+            card.updated = cards[index].updated
+            marks[card.id] = mark
+            cards[index] = card
+        }
         for event in ordered(events) {
             switch event.action {
             case .put:
@@ -111,13 +139,30 @@ public enum LiveCardLedger {
                 let result = LiveCardInput.merge(card, into: cards)
                 let replaced = LiveCardInput.superseded(by: result.kept, in: result.cards)
                 cards = result.cards.filter { kept in !replaced.contains { $0.id == kept.id } }
+                if let index = cards.firstIndex(where: { $0.id == result.kept.id }) { remark(index) }
             case .edit:
-                // What still fits is applied: an item already gone doesn't stop a new status.
-                guard let index = target(of: event, in: cards, calendar: calendar),
-                      var card = try? LiveCardEdit.apply(fields(event.input), to: cards[index], now: event.mailDate, strict: false).card else { continue }
-                for id in event.conversations where !card.conversations.contains(id) && card.conversations.count < 10 { card.conversations.append(id) }
-                card.placeInWindow(calendar: calendar)
-                cards[index] = card
+                guard let index = target(of: event, in: cards, calendar: calendar) else { continue }
+                // The person's own mark is about the parcel: every company's card for it.
+                let parcels = Set(cards[index].trackingNumbers)
+                let indices = event.isByYou && !parcels.isEmpty
+                    ? cards.indices.filter { $0 == index || !parcels.isDisjoint(with: cards[$0].trackingNumbers) }
+                    : [index]
+                for index in indices {
+                    // What still fits is applied: an item already gone doesn't stop a new status.
+                    // The person's own mark isn't mail: the card's newest mail (`asOf`) stays, so
+                    // mail that comes while it's marked still reaches it once it's unmarked.
+                    let now = event.isByYou ? cards[index].asOf : event.mailDate
+                    guard var card = try? LiveCardEdit.apply(fields(event.input), to: cards[index], now: now, strict: false).card else { continue }
+                    if event.isByYou { card.updated = event.mailDate }
+                    for id in event.conversations where !card.conversations.contains(id) && card.conversations.count < 10 { card.conversations.append(id) }
+                    card.placeInWindow(calendar: calendar)
+                    cards[index] = card
+                    switch event.marksDone {
+                    case true?: marks[card.id] = fields(event.input)
+                    case false?: marks[card.id] = nil
+                    case nil: remark(index)
+                    }
+                }
             case .remove:
                 guard let index = target(of: event, in: cards, calendar: calendar) else { continue }
                 // The parcel goes with it: a carrier's card for an order taken off isn't coming either.

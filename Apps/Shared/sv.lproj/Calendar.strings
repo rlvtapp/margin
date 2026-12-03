@@ -173,3 +173,15 @@
 "Link copied" = "Länken har kopierats";
 "Track Package" = "Spåra paket";
 "Track" = "Spåra";
+"Mark as Delivered" = "Markera som levererat";
+"Mark as Collected" = "Markera som hämtat";
+"Mark as Done" = "Markera som klart";
+"Mark as Not Delivered" = "Markera som inte levererat";
+"Mark as Not Collected" = "Markera som inte hämtat";
+"Mark as Not Done" = "Markera som inte klart";
+"Collected" = "Hämtat";
+"· marked delivered by you" = "· markerat som levererat av dig";
+"· marked collected by you" = "· markerat som hämtat av dig";
+"· marked done by you" = "· markerat som klart av dig";
+"You marked it done" = "Du markerade det som klart";
+"You marked it not done" = "Du markerade det som inte klart";

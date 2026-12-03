@@ -258,6 +258,57 @@ extension LiveCard {
     }
 }
 
+/// What "done" is for a card, as the person ticks it off: a parcel delivered, something
+/// collected, anything else (a flight, a table, an appointment) done.
+enum LiveCardDone {
+    case delivered, collected, done
+
+    var mark: String {
+        switch self {
+        case .delivered: String(localized: "Mark as Delivered", table: "Calendar")
+        case .collected: String(localized: "Mark as Collected", table: "Calendar")
+        case .done: String(localized: "Mark as Done", table: "Calendar")
+        }
+    }
+
+    var unmark: String {
+        switch self {
+        case .delivered: String(localized: "Mark as Not Delivered", table: "Calendar")
+        case .collected: String(localized: "Mark as Not Collected", table: "Calendar")
+        case .done: String(localized: "Mark as Not Done", table: "Calendar")
+        }
+    }
+
+    /// The button's own short word, ticked or not.
+    var word: String {
+        switch self {
+        case .delivered: String(localized: "Delivered", table: "Calendar")
+        case .collected: String(localized: "Collected", table: "Calendar")
+        case .done: String(localized: "Done", table: "Calendar")
+        }
+    }
+
+    /// After who in the header: "**DHL** · marked delivered by you".
+    var markedStatus: String {
+        switch self {
+        case .delivered: String(localized: "· marked delivered by you", table: "Calendar")
+        case .collected: String(localized: "· marked collected by you", table: "Calendar")
+        case .done: String(localized: "· marked done by you", table: "Calendar")
+        }
+    }
+}
+
+extension LiveCard {
+    var doneWord: LiveCardDone {
+        switch kind.flatMap(LiveCardKind.init(rawValue:)) {
+        case .delivery?: .delivered
+        case .pickup?: .collected
+        case nil where !trackingNumbers.isEmpty || ["shippingbox", "box.truck"].contains(symbol): .delivered
+        default: .done
+        }
+    }
+}
+
 struct LiveCardMenu: View {
     let model: MailModel
     let card: LiveCard
@@ -275,6 +326,8 @@ struct LiveCardMenu: View {
             Button(String(localized: "Show Email", table: "Calendar")) { model.openLiveCardMail(card) }
         }
         Button(String(localized: "Details", table: "Calendar")) { model.openLiveCardDetails(card) }
+        Divider()
+        Button(card.isFinished ? card.doneWord.unmark : card.doneWord.mark) { model.markLiveCard(card, done: !card.isFinished) }
         Button(String(localized: "Remove from Calendar", table: "Calendar"), role: .destructive) { model.removeLiveCard(card) }
     }
 }
@@ -328,42 +381,50 @@ struct LiveCardDetail: View {
         let links = (track.map { [$0] } ?? []) + card.blocks.compactMap { block -> (label: String, url: URL)? in
             if case .link(let label, let url) = block, url != track?.url { (label, url) } else { nil }
         }
-        if !links.isEmpty || !card.conversations.isEmpty || !inWindow {
-            VStack(spacing: 8) {
-                ForEach(Array(links.enumerated()), id: \.offset) { index, link in
-                    Link(destination: link.url) {
-                        Self.button(link.label, symbol: "arrow.up.right", primary: index == 0)
+        // Always there: every card can be ticked off.
+        VStack(spacing: 8) {
+            ForEach(Array(links.enumerated()), id: \.offset) { index, link in
+                Link(destination: link.url) {
+                    Self.button(link.label, symbol: "arrow.up.right", primary: index == 0)
+                }
+                .buttonStyle(.plain)
+                .help(link.url.absoluteString)
+                .contextMenu { CopyLinkButton(model: model, url: link.url) }
+            }
+            HStack(spacing: 8) {
+                // Ticked off by hand when the carrier said so elsewhere (WhatsApp, a call).
+                Button {
+                    model.markLiveCard(card, done: !card.isFinished)
+                } label: {
+                    Self.button(card.doneWord.word, symbol: card.isFinished ? "checkmark.circle.fill" : "circle", primary: false)
+                }
+                .buttonStyle(.plain)
+                .help(card.isFinished ? card.doneWord.unmark : card.doneWord.mark)
+                .accessibilityLabel(card.isFinished ? card.doneWord.unmark : card.doneWord.mark)
+                if !card.conversations.isEmpty {
+                    Button {
+                        dismiss()
+                        model.openLiveCardMail(card)
+                    } label: {
+                        Self.button(String(localized: "Show Email", table: "Calendar"), symbol: "envelope", primary: links.isEmpty)
                     }
                     .buttonStyle(.plain)
-                    .help(link.url.absoluteString)
-                    .contextMenu { CopyLinkButton(model: model, url: link.url) }
                 }
-                HStack(spacing: 8) {
-                    if !card.conversations.isEmpty {
-                        Button {
-                            dismiss()
-                            model.openLiveCardMail(card)
-                        } label: {
-                            Self.button(String(localized: "Show Email", table: "Calendar"), symbol: "envelope", primary: links.isEmpty)
-                        }
-                        .buttonStyle(.plain)
+                if !inWindow {
+                    Button {
+                        dismiss()
+                        model.openLiveCardDetails(card)
+                    } label: {
+                        Self.button(String(localized: "Details", table: "Calendar"), symbol: "rectangle.split.3x1", primary: false)
                     }
-                    if !inWindow {
-                        Button {
-                            dismiss()
-                            model.openLiveCardDetails(card)
-                        } label: {
-                            Self.button(String(localized: "Details", table: "Calendar"), symbol: "rectangle.split.3x1", primary: false)
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 16)
-            .overlay(alignment: .top) { Rectangle().fill(Line.hairline).frame(height: 1) }
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 16)
+        .overlay(alignment: .top) { Rectangle().fill(Line.hairline).frame(height: 1) }
     }
 
     private static func button(_ title: String, symbol: String, primary: Bool) -> some View {

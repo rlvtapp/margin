@@ -213,6 +213,10 @@ struct LiveCardPage: View {
         case .remove:
             return String(localized: "Removed", table: "Calendar")
         case .edit:
+            if let done = event.marksDone {
+                return done ? String(localized: "You marked it done", table: "Calendar")
+                            : String(localized: "You marked it not done", table: "Calendar")
+            }
             if !cancelled.isEmpty {
                 return String(localized: "Cancelled: \(cancelled.joined(separator: ", "))", table: "Calendar")
             }

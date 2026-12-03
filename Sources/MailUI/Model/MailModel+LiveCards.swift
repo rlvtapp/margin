@@ -73,15 +73,19 @@ extension MailModel {
     }
 
     /// Saves what was made of some mail and brings the cards up to date from all events.
-    func recordLiveCardEvent(_ event: LiveCardEvent) {
+    /// `replacing`: earlier events this one takes back (the person unticking their own mark).
+    func recordLiveCardEvent(_ event: LiveCardEvent, replacing taken: [String] = []) {
         var event = event
         event.sequence = (liveCardEvents.map(\.sequence).max() ?? -1) + 1
         event.by = event.by ?? LiveCardRun.by
         event.run = event.run ?? LiveCardRun.id
-        let events = LiveCardLedger.adding(event, to: liveCardEvents)
+        var events = LiveCardLedger.adding(event, to: liveCardEvents)
         guard let added = events.last else { return }
         // Written once; of the earlier ones only which reading replaced them changes.
         liveCardDatabase.add([added])
+        for index in events.indices where taken.contains(events[index].id) && events[index].replacedBy == nil {
+            events[index].replacedBy = added.id
+        }
         let replaced = zip(liveCardEvents, events).filter { $0.replacedBy == nil && $1.replacedBy == added.id }.map(\.0.id)
         liveCardDatabase.markReplaced(replaced, by: added.id)
         liveCardEventStore = events
@@ -176,7 +180,35 @@ extension MailModel {
     public func removeLiveCard(_ card: LiveCard) {
         recordLiveCardEvent(LiveCardEvent(action: .remove, mailDate: max(Date(), card.asOf), sequence: 0, target: card.key,
                                           conversations: [], messages: [], references: card.allReferences,
-                                          input: .object(["key": .string(card.key)]), by: "you"))
+                                          input: .object(["key": .string(card.key)]), by: LiveCardEvent.byYou))
+    }
+
+    /// Marked done by the person (delivered, collected, been): the carrier said so somewhere
+    /// Margin can't read, like WhatsApp. An event like any other, so a replay keeps it, and it
+    /// stands over mail that comes after until it's unmarked (`LiveCardLedger.project`). The
+    /// bar goes to its last step and the header says who said so. It reaches every company's
+    /// card for the same parcel.
+    ///
+    /// Unmarking takes the person's marks back (kept, `replacedBy`), so the card is again what
+    /// its mail says, only not finished.
+    public func markLiveCard(_ card: LiveCard, done: Bool) {
+        var input: [String: MCPValue] = ["key": .string(card.key), "finished": .bool(done)]
+        if done {
+            input["progress"] = .number(99) // the last step: the bar clamps it
+            input["status"] = .string(card.doneWord.markedStatus)
+        }
+        // This card's own marks, or ones on another company's card for the same parcel; not an
+        // order's other days, which share its order number but are ticked off one by one.
+        let key = LiveCard.normalized(card.key)
+        let parcels = Set(card.trackingNumbers)
+        let marks = done ? [] : LiveCardLedger.ordered(liveCardEvents).filter { event in
+            event.marksDone == true && (event.target.map(LiveCard.normalized) == key
+                || (!parcels.isEmpty && !parcels.isDisjoint(with: event.references.map(LiveCard.normalized))))
+        }.map(\.id)
+        recordLiveCardEvent(LiveCardEvent(action: .edit, mailDate: max(Date(), card.asOf), sequence: 0, target: card.key,
+                                          conversations: [], messages: [], references: card.allReferences,
+                                          input: .object(input), by: LiveCardEvent.byYou),
+                            replacing: marks)
     }
 
     /// The conversation a card came from, opened in the mail.

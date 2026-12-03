@@ -173,3 +173,15 @@
 "Link copied" = "Ссылка скопирована";
 "Track Package" = "Отследить посылку";
 "Track" = "Отследить";
+"Mark as Delivered" = "Отметить как доставленное";
+"Mark as Collected" = "Отметить как полученное";
+"Mark as Done" = "Отметить как выполненное";
+"Mark as Not Delivered" = "Отметить как недоставленное";
+"Mark as Not Collected" = "Отметить как неполученное";
+"Mark as Not Done" = "Отметить как невыполненное";
+"Collected" = "Получено";
+"· marked delivered by you" = "· вы отметили как доставленное";
+"· marked collected by you" = "· вы отметили как полученное";
+"· marked done by you" = "· вы отметили как выполненное";
+"You marked it done" = "Вы отметили как выполненное";
+"You marked it not done" = "Вы отметили как невыполненное";

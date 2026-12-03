@@ -173,3 +173,15 @@
 "Link copied" = "Link kopiert";
 "Track Package" = "Sendung verfolgen";
 "Track" = "Verfolgen";
+"Mark as Delivered" = "Als zugestellt markieren";
+"Mark as Collected" = "Als abgeholt markieren";
+"Mark as Done" = "Als erledigt markieren";
+"Mark as Not Delivered" = "Als nicht zugestellt markieren";
+"Mark as Not Collected" = "Als nicht abgeholt markieren";
+"Mark as Not Done" = "Als nicht erledigt markieren";
+"Collected" = "Abgeholt";
+"· marked delivered by you" = "· von dir als zugestellt markiert";
+"· marked collected by you" = "· von dir als abgeholt markiert";
+"· marked done by you" = "· von dir als erledigt markiert";
+"You marked it done" = "Von dir als erledigt markiert";
+"You marked it not done" = "Von dir als nicht erledigt markiert";

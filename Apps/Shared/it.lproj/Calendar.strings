@@ -173,3 +173,15 @@
 "Link copied" = "Link copiato";
 "Track Package" = "Traccia pacco";
 "Track" = "Traccia";
+"Mark as Delivered" = "Segna come consegnato";
+"Mark as Collected" = "Segna come ritirato";
+"Mark as Done" = "Segna come fatto";
+"Mark as Not Delivered" = "Segna come non consegnato";
+"Mark as Not Collected" = "Segna come non ritirato";
+"Mark as Not Done" = "Segna come non fatto";
+"Collected" = "Ritirato";
+"· marked delivered by you" = "· segnato come consegnato da te";
+"· marked collected by you" = "· segnato come ritirato da te";
+"· marked done by you" = "· segnato come fatto da te";
+"You marked it done" = "Segnato come fatto da te";
+"You marked it not done" = "Segnato come non fatto da te";

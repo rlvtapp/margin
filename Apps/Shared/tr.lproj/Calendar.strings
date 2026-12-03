@@ -173,3 +173,15 @@
 "Link copied" = "Bağlantı kopyalandı";
 "Track Package" = "Paketi takip et";
 "Track" = "Takip et";
+"Mark as Delivered" = "Teslim edildi olarak işaretle";
+"Mark as Collected" = "Teslim alındı olarak işaretle";
+"Mark as Done" = "Tamamlandı olarak işaretle";
+"Mark as Not Delivered" = "Teslim edilmedi olarak işaretle";
+"Mark as Not Collected" = "Teslim alınmadı olarak işaretle";
+"Mark as Not Done" = "Tamamlanmadı olarak işaretle";
+"Collected" = "Teslim alındı";
+"· marked delivered by you" = "· senin tarafından teslim edildi olarak işaretlendi";
+"· marked collected by you" = "· senin tarafından teslim alındı olarak işaretlendi";
+"· marked done by you" = "· senin tarafından tamamlandı olarak işaretlendi";
+"You marked it done" = "Tamamlandı olarak işaretledin";
+"You marked it not done" = "Tamamlanmadı olarak işaretledin";

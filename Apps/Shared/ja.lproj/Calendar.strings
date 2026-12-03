@@ -173,3 +173,15 @@
 "Link copied" = "リンクをコピーしました";
 "Track Package" = "荷物を追跡";
 "Track" = "追跡";
+"Mark as Delivered" = "配達済みにする";
+"Mark as Collected" = "受け取り済みにする";
+"Mark as Done" = "完了にする";
+"Mark as Not Delivered" = "未配達にする";
+"Mark as Not Collected" = "未受け取りにする";
+"Mark as Not Done" = "未完了にする";
+"Collected" = "受け取り済み";
+"· marked delivered by you" = "· 配達済みとしてマーク";
+"· marked collected by you" = "· 受け取り済みとしてマーク";
+"· marked done by you" = "· 完了としてマーク";
+"You marked it done" = "完了としてマークしました";
+"You marked it not done" = "未完了としてマークしました";

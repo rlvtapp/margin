@@ -84,6 +84,9 @@ public struct MailMessage: Identifiable, Hashable, Codable, Sendable {
     /// REPLY for an answer, CANCEL; "" for a calendar part without one; nil when there's none.
     /// Read from the message's structure, so it's known before the body is downloaded.
     public var calendarMethod: String?
+    /// `disposition-notification` or `delivery-status` when the message is a read receipt or a
+    /// delivery report (`multipart/report`), known from its structure without its text.
+    public var reportType: String?
     /// Filled in once the body has been fetched.
     public var body: MessageBody?
     /// The server's labels on this message, on accounts that keep labels (IMAP `X-GM-LABELS`):
@@ -131,6 +134,10 @@ public struct MessageBody: Hashable, Codable, Sendable {
     public var invite: CalendarInvite?
     /// The emoji of a Gmail-format reaction part (`text/vnd.google.email-reaction+json`).
     public var reaction: String?
+    /// A read receipt or delivery report this message is (`multipart/report`).
+    public var report: MailReport?
+    /// The address the sender asked a read receipt to go to (`Disposition-Notification-To`).
+    public var readReceiptTo: EmailAddress?
     /// True while only the start of the message has arrived: the text can be read, the files
     /// sent with it are still on their way. Never saved; the whole message replaces it.
     public var isPartial: Bool?
@@ -265,6 +272,10 @@ public struct Draft: Hashable, Codable, Sendable {
     public var calendar: String?
     /// A reaction emoji, sent as Gmail's reaction part between the text and the HTML.
     public var reaction: String?
+    /// A read receipt and/or delivery report asked for with this message.
+    public var receipts: ReceiptRequest?
+    /// Set when this message is itself a read receipt: it's sent as a disposition report.
+    public var readReceipt: ReadReceiptAnswer?
 
     public init(
         from: EmailAddress, to: [EmailAddress] = [], cc: [EmailAddress] = [], bcc: [EmailAddress] = [],

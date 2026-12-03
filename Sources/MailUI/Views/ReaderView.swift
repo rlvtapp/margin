@@ -121,6 +121,10 @@ struct ReaderView: View {
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
                     }
+                    #if os(macOS)
+                    // Where the link under the pointer goes, like a browser's status bar.
+                    .overlay(alignment: .bottomLeading) { LinkPeekBar().padding(8) }
+                    #endif
                 }
             } else if drawsToolbar, model.isAssistantOn, !model.isAsking {
                 // Nothing open: the pane is for asking about your mail, ready to type into.
@@ -355,11 +359,21 @@ struct MessageView: View {
                         .opacity(isExpanded || isHovered || actionsHovered ? 1 : 0)
                         .onHover { actionsHovered = $0 }
                 }
-                if isExpanded { messageMenu }
+                // Its room is kept on folded messages too, so the time and buttons line up down
+                // the whole conversation.
+                messageMenu
+                    .opacity(isExpanded ? 1 : 0)
+                    .disabled(!isExpanded)
+                    .accessibilityHidden(!isExpanded)
             }
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: Space.m) {
+                    if let model, let thread, let to = model.readReceiptRequest(for: message, in: thread),
+                       model.readReceiptAnswers == .ask || !model.answersReadReceiptByItself(to: to, for: message),
+                       model.readReceiptAnswers != .never {
+                        ReadReceiptBanner(model: model, message: message, thread: thread, to: to)
+                    }
                     TranslatableBody(model: model, message: message, text: content?.text, html: shownHTML?.html, textScale: textScale,
                                      trimsQuote: foldsQuote && !showsQuote) {
                         messageBody
@@ -372,10 +386,15 @@ struct MessageView: View {
                     if let model, let thread, model.reaction(in: message, of: thread) == nil {
                         ReactionStrip(model: model, thread: thread, message: message, reactions: reactions)
                     }
+                    if let status = model?.receiptStatus(of: message) { ReceiptLine(status: status, message: message) }
                 }
                 // Plain text lines up under the name; HTML mail gets the full width it was laid out for.
                 .padding(.leading, shownHTML == nil ? 32 : 0)
                 .padding(.bottom, 20)
+                // Read: a report in it is noted, a request for a receipt answered as Settings say.
+                .task(id: content) {
+                    if let model, let thread, let content { await model.readReceipts(in: message, of: thread, body: content) }
+                }
             }
         }
     }
@@ -393,6 +412,7 @@ struct MessageView: View {
         guard let content, let html = content.html, showsOriginal ?? !prefersPlainText else { return nil }
         if !showsNoticeText, model.flatMap({ model in thread.flatMap { model.reaction(in: message, of: $0) } }) != nil { return nil }
         if !showsNoticeText, MeetingNotice.detect(invite: content.invite, text: content.text) != nil { return nil }
+        if !showsNoticeText, content.report != nil { return nil }
         return SafeHTMLCache.sanitized(html)
     }
 
@@ -403,6 +423,9 @@ struct MessageView: View {
             // A reaction whose message isn't here: one line, not Outlook's quoted copy.
             ReactionNoticeCard(reaction: reaction, subject: MailReaction.originalSubject(message.subject),
                                isMine: model.isMine(reaction, in: thread)) { showsNoticeText = true }
+        } else if !showsNoticeText, let report = content?.report {
+            // A read receipt or delivery report: what it means, not Outlook's paragraph about it.
+            ReportCard(report: report, message: message, about: model?.sentMessage(withID: report.originalMessageID)?.subject) { showsNoticeText = true }
         } else if !showsNoticeText, let notice = MeetingNotice.detect(invite: content?.invite, text: content?.text ?? message.snippet) {
             MeetingNoticeCard(notice: notice, who: message.from.displayName) { showsNoticeText = true }
         } else if let content, let html = content.html, showsOriginal ?? !prefersPlainText {
@@ -490,7 +513,8 @@ struct MessageView: View {
     }
 
     private var recipients: String {
-        let names = (message.to + message.cc).map(\.displayName)
+        // Addresses, not names: which of your addresses (an alias, Hide My Email) a mail went to.
+        let names = (message.to + message.cc).map(\.address)
         return names.isEmpty ? "" : String(localized: "to \(names.joined(separator: ", "))", comment: "Recipients under a message header")
     }
 

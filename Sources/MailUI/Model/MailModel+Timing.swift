@@ -426,6 +426,8 @@ extension MailModel {
         checkReplyReminders(now: now)
         // Now and then, look for invitations in new mail so the calendar knows about them.
         if clockTick % 9 == 1 { await findInvites() }
+        // And for read receipts and delivery reports, noted against the mail they're about.
+        if clockTick % 3 == 2 { await findReports() }
         // New mail is sorted, and looked at for calendar cards, as it arrives (`handleArrivedMail`).
         // This only catches up, now and then, on what that couldn't do then: the assistant was
         // busy with Sort Now or a request, or a run failed.

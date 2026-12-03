@@ -368,6 +368,13 @@ final class HTMLWebCoordinator: NSObject, WKNavigationDelegate {
         #if os(macOS)
         webView.allowsMagnification = false
         webView.underPageBackgroundColor = NSColor(hex: background, alpha: 1)
+        // Where the link under the pointer goes (LinkPeek), from Margin's own script world.
+        let handler = LinkPeek.Handler()
+        handler.view = webView
+        webView.linkHandler = handler
+        configuration.userContentController.add(handler, contentWorld: .defaultClient, name: "marginLink")
+        configuration.userContentController.addUserScript(WKUserScript(source: LinkPeek.script, injectionTime: .atDocumentEnd,
+                                                                       forMainFrameOnly: false, in: .defaultClient))
         #else
         webView.scrollView.isScrollEnabled = false
         webView.isOpaque = false
@@ -385,6 +392,10 @@ final class MailWebView: WKWebView {
     /// The page view that holds it now; another one may have taken it over in a redraw.
     weak var owner: HTMLWebCoordinator?
     var onWidthChange: (() -> Void)?
+    /// The link under the pointer changed (its address and text), or it left links.
+    var onLinkHover: ((String?, String?) -> Void)?
+    /// The script's message handler, which knows this view only weakly.
+    var linkHandler: LinkPeek.Handler?
     /// Pending re-measure: while a window is being resized the width changes every frame, and
     /// measuring each time re-lays out the whole reader. It waits until the width settles.
     private var settle: DispatchWorkItem?
@@ -434,6 +445,7 @@ struct HTMLWebView: NSViewRepresentable {
             guard let webView else { return }
             coordinator.measure(webView)
         }
+        webView.onLinkHover = { href, text in LinkPeek.shared.show(href: href, text: text) }
         return webView
     }
 
@@ -557,6 +569,8 @@ enum MailWebViewPool {
         view.owner = nil
         #if os(macOS)
         view.onWidthChange = nil
+        view.onLinkHover = nil
+        LinkPeek.shared.clear()
         #endif
         shown.removeAll { $0.view == nil || $0.view === view }
         if isRedrawing, view.shown != nil {

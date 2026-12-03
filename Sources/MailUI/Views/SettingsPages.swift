@@ -799,6 +799,7 @@ struct ReadingSettings: View {
 /// Writing: what happens around Send. Signatures and Templates sit under it in the sidebar.
 struct WritingSettings: View {
     @Bindable var model: MailModel
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Form {
@@ -813,6 +814,27 @@ struct WritingSettings: View {
                 }
             } header: {
                 Text("Sending", tableName: "Settings")
+            }
+            Section {
+                Picker(selection: $model.readReceiptAnswers) {
+                    Text("Ask each time").tag(ReadReceiptAnswers.ask)
+                    Text("Never send").tag(ReadReceiptAnswers.never)
+                    Text("Always send").tag(ReadReceiptAnswers.always)
+                } label: {
+                    SettingLabel("When an email asks for a read receipt",
+                                 detail: "Always sends one only to the person who wrote the email; anyone else is asked about.")
+                }
+                // Microsoft answers on its own server, by its own setting, before Margin is asked.
+                ForEach(model.microsoftReceiptSettings, id: \.account.id) { entry in
+                    LabeledContent {
+                        Button(String(localized: "Open in Outlook")) { openURL(entry.page) }
+                    } label: {
+                        SettingLabel(verbatim: entry.account.label,
+                                     detail: String(localized: "Microsoft sends read receipts for this mailbox itself. Set Read receipts to \u{201C}Ask me\u{201D} or \u{201C}Never\u{201D} in Outlook so this setting decides."))
+                    }
+                }
+            } header: {
+                Text("Read receipts", tableName: "Settings")
             }
         }
         .formStyle(.grouped)

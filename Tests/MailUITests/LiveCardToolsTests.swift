@@ -28,7 +28,8 @@ import Testing
         let model = await model(changes: true)
         let toolbox = MailToolbox(model: model)
         let thread = try #require(model.inboxThreads(nil).first)
-        let start = Date().addingTimeInterval(86_400)
+        // Noon tomorrow, so moving it an hour stays on that day whenever the test runs.
+        let start = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date().addingTimeInterval(86_400))!
         _ = try await toolbox.call("put_card_on_calendar", arguments: card(key: "Shop order 1", thread: thread.id, start: start))
         // The same key again replaces it rather than adding a second.
         _ = try await toolbox.call("put_card_on_calendar", arguments: card(key: "shop order 1", thread: thread.id, start: start.addingTimeInterval(3600)))
@@ -38,6 +39,18 @@ import Testing
         #expect(!model.agenda(from: Date(), to: start.addingTimeInterval(86_400)).contains { $0.title == "Parcel" })
         _ = try await toolbox.call("remove_calendar_card", arguments: ["key": .string("SHOP ORDER 1")])
         #expect(model.liveCards.isEmpty)
+    }
+
+    /// Ask reads the cards: "what's delivered tomorrow" is answered from them, not a search.
+    @Test func askSeesTheCards() async throws {
+        let model = await model(changes: true)
+        #expect(model.askFacts().contains("Deliveries, trips and bookings on the calendar: none."))
+        let thread = try #require(model.inboxThreads(nil).first)
+        let start = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date().addingTimeInterval(86_400))!
+        _ = try await MailToolbox(model: model).call("put_card_on_calendar", arguments: card(key: "Shop order 1", thread: thread.id, start: start))
+        let facts = model.askFacts()
+        #expect(facts.contains("Parcel, " + start.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute())))
+        #expect(facts.contains("(still to come or under way)"))
     }
 
     /// Every change is an event, kept; the cards are what they come to, made again the same
@@ -199,5 +212,56 @@ import Testing
         #expect(!MailCommand.all(for: model).contains { $0.id == "agent.cards" })
         model.makesLiveCards = true
         #expect(model.liveCards(on: start).count == 1)
+    }
+}
+
+/// Timed cards on the Day and Week grid (docs/calendar.md, "Live cards").
+@Suite struct PlacedCardTests {
+    static func card(_ shop: String, _ from: String, _ to: String) throws -> LiveCard {
+        let json = """
+        {"id":"\(UUID().uuidString)","key":"\(UUID().uuidString)","title":"Parcel","symbol":"shippingbox",
+         "start":"2026-12-07T\(from):00Z","end":"2026-12-07T\(to):00Z","isAllDay":false,"blocks":[],"conversations":[],
+         "watchSenders":[],"watchWords":[],"asOf":"2026-12-01T10:00:00Z","updated":"2026-12-01T10:00:00Z",
+         "isFinished":false,"logoDomain":"\(shop)"}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(LiveCard.self, from: Data(json.utf8))
+    }
+
+    /// Six parcels from one shop in the same window are one bar; another window, or another
+    /// shop, gets a bar of its own beside it.
+    @Test func oneShopsCardsWithTheSameWindowAreOneBar() throws {
+        var cards = try (0..<6).map { _ in try Self.card("amazon.nl", "17:00", "21:00") }
+        var placed = PlacedCard.layout(cards)
+        #expect(placed.lanes == 1 && placed.bars.count == 1)
+        if case .more(let grouped) = placed.bars[0].bar { #expect(grouped.count == 6) } else { Issue.record("not grouped") }
+
+        cards.append(try Self.card("amazon.nl", "18:00", "20:00"))
+        cards.append(try Self.card("bol.com", "17:00", "21:00"))
+        placed = PlacedCard.layout(cards)
+        #expect(placed.lanes == 3 && placed.bars.count == 3)
+        #expect(Set(placed.bars.map(\.lane)) == [0, 1, 2])
+    }
+
+    /// More overlapping windows than fit share the last lane.
+    @Test func pastThreeLanesTheRestShareTheLast() throws {
+        let cards = try ["a.nl", "b.nl", "c.nl", "d.nl"].map { try Self.card($0, "17:00", "21:00") }
+        let placed = PlacedCard.layout(cards)
+        #expect(placed.lanes == 3 && placed.bars.count == 3)
+        if case .more(let rest) = placed.bars.first(where: { $0.lane == 2 })?.bar { #expect(rest.count == 2) } else { Issue.record("no shared lane") }
+    }
+}
+
+@Suite struct LiveCardStateTests {
+    /// A grouped order says where it has got to: the step reached, else the header's status.
+    @Test func theStateIsTheStepReached() throws {
+        var card = try PlacedCardTests.card("amazon.nl", "17:00", "21:00")
+        #expect(card.state == nil && card.progress == nil)
+        card.blocks = [.header(title: "Amazon", status: "has your order", subtitle: nil)]
+        #expect(card.state == "has your order")
+        card.blocks.append(.progress(steps: ["Ordered", "Dispatched", "Out for delivery", "Delivered"], current: 1))
+        #expect(card.state == "Dispatched")
+        #expect(card.progress?.steps.count == 4)
     }
 }

@@ -111,6 +111,28 @@ import Testing
         #expect(links.map(\.absoluteString) == ["https://www.example.com/nl/images/touch.png", "https://www.example.com/favicon-32.png"])
     }
 
+    @Test func takesTheLogoAPageGivesSearchEnginesLast() {
+        // google.com: a 32-pixel favicon and its logo only as schema.org's image.
+        let page = """
+        <meta content="/images/branding/googleg/1x/googleg_standard_color_128dp.png" itemprop="image">
+        <link rel="icon" href="/favicon-32.png" sizes="32x32">
+        """
+        let links = DomainLogos.iconLinks(in: page, base: URL(string: "https://www.google.com/")!)
+        #expect(links.map(\.absoluteString) == ["https://www.google.com/favicon-32.png",
+                                                "https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png"])
+    }
+
+    @Test func aWideBannerIsNoLogo() {
+        let context = CGContext(data: nil, width: 400, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let output = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(output, "public.png" as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        CGImageDestinationFinalize(destination)
+        #expect(DomainLogos.usableImage(output as Data) == nil)
+        #expect(DomainLogos.usableImage(Self.png(side: 128)) != nil)
+    }
+
     /// A plain square PNG, `side` pixels.
     static func png(side: Int) -> Data {
         let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
@@ -195,6 +217,8 @@ import Testing
         // Shops and services: automated mail and service addresses, not people.
         #expect(SenderLogos.services.domain(for: "order_acknowledgment@orders.apple.com", automated: false) == "apple.com")
         #expect(SenderLogos.services.domain(for: "jane@acme.com", automated: true) == "acme.com")
+        // Mail to a Hide My Email address, as iCloud passes it on.
+        #expect(SenderLogos.services.domain(for: "your_order_NL_at_orders_apple_com_6fmvzxcsh95467_a0554f49@icloud.com", automated: false) == "apple.com")
         #expect(SenderLogos.services.domain(for: "jane@acme.com", automated: false) == nil)
         #expect(SenderLogos.services.domain(for: "no-reply@bol.com", automated: false) == "bol.com")
         #expect(SenderLogos.everyone.domain(for: "jane@acme.com", automated: false) == "acme.com")

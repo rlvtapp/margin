@@ -162,6 +162,10 @@ import Testing
         #expect(LiveCard.companyDomain(of: "bezorging@mail.ah.nl") == "ah.nl")
         #expect(LiveCard.companyDomain(of: "orders@shop.co.uk") == "shop.co.uk")
         #expect(LiveCard.companyDomain(of: "someone@gmail.com") == nil)
+        // Hide My Email: iCloud names the real sender in the local part.
+        #expect(LiveCard.unrelayed("your_order_NL_at_orders_apple_com_6fmvzxcsh95467_a0554f49@icloud.com") == "your_order_NL@orders.apple.com")
+        #expect(LiveCard.companyDomain(of: "news_at_mail_bol_com_abc123_9f8e7d6c@icloud.com") == "bol.com")
+        #expect(LiveCard.companyDomain(of: "jane@icloud.com") == nil)
         #expect(LiveCard.company(of: ["a@gmail.com", "x@news.bol.com", "y@ah.nl", "z@mail.ah.nl"]) == "ah.nl")
         let made = try LiveCardInput.card(Self.arguments(), sourceText: Self.mail, conversations: ["t1"],
                                           senders: ["noreply@mail.ah.nl"], accountID: nil, asOf: Date())

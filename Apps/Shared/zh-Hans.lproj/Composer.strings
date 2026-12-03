@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "你的邮件服务商需要允许从该地址发送。它会加入此邮箱的“发件身份”列表。";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "请求已读回执";
+"Ask for a Delivery Report" = "请求送达报告";
+"Their mail app or server decides whether to answer." = "是否回应由对方的邮件 App 或服务器决定。";
+"Receipts" = "回执";
+"Read receipt and delivery report" = "已读回执和送达报告";

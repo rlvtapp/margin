@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "Ваш провайдер должен разрешать отправку с него. Адрес добавится в список «Отправлять как» этого ящика.";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "Запросить уведомление о прочтении";
+"Ask for a Delivery Report" = "Запросить отчёт о доставке";
+"Their mail app or server decides whether to answer." = "Ответ зависит от почтового приложения или сервера получателя.";
+"Receipts" = "Уведомления";
+"Read receipt and delivery report" = "Уведомление о прочтении и отчёт о доставке";

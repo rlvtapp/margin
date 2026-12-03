@@ -436,7 +436,12 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   `get_events`.
 - **Showing them:** in Day and Week, a thin striped pill down the left of the day for its time,
   with its symbol at the top, in the colour of the mailbox the mail came to; meetings that day
-  move over to make room. Cards without a time sit in the all-day strip. The Agenda lists them
+  move over to make room. Cards whose times overlap sit side by side, up to three; past that the
+  rest share the third pill. One shop's cards with exactly the same window (six Amazon parcels,
+  all 18:00–22:00) are one pill with the shop's logo and how many. Clicked, it lists each order
+  without the day and time they share: what it is, the step it has reached and its steps as a
+  bar of segments; clicking one opens its card;
+  a different window gets its own pill. Cards without a time sit in the all-day strip. The Agenda lists them
   at the top of their day (until they've ended); Month doesn't show them yet. Clicking one
   opens the card, which scrolls when it's long; its menu says when it was last updated and has
   Show Email and Remove from Calendar.

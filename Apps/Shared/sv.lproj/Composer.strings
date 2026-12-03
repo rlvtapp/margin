@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "Din leverantör måste tillåta att du skickar från den. Den läggs till i den här brevlådans lista Skicka som.";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "Be om läskvitto";
+"Ask for a Delivery Report" = "Be om leveransrapport";
+"Their mail app or server decides whether to answer." = "Deras mejlapp eller server avgör om svar skickas.";
+"Receipts" = "Kvitton";
+"Read receipt and delivery report" = "Läskvitto och leveransrapport";

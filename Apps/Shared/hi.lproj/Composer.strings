@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "आपके प्रदाता को इससे भेजने की अनुमति देनी होगी। यह इस मेलबॉक्स की ‘इस रूप में भेजें’ सूची में जुड़ जाता है।";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "पठन रसीद माँगें";
+"Ask for a Delivery Report" = "डिलीवरी रिपोर्ट माँगें";
+"Their mail app or server decides whether to answer." = "जवाब देना है या नहीं, यह उनका मेल ऐप या सर्वर तय करता है।";
+"Receipts" = "रसीदें";
+"Read receipt and delivery report" = "पठन रसीद और डिलीवरी रिपोर्ट";

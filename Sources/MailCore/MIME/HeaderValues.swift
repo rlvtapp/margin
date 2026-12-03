@@ -35,6 +35,50 @@ public enum MIMEWords {
     }
 
     /// Encodes as one UTF-8 B word when the text isn't plain ASCII.
+    /// Text for a header as encoded words (RFC 2047 §2, §5): plain ASCII stays as it is; other
+    /// text becomes UTF-8 base64 words of at most 75 characters each, split between characters
+    /// and separated by spaces, so the header can be folded between them. One long word (a
+    /// subject with a curly quote or an accent, written whole) breaks the 75-character limit,
+    /// and strict servers such as iCloud's refuse the message for it ([HM108]).
+    public static func encodeWords(_ text: String) -> String {
+        guard text.unicodeScalars.contains(where: { !$0.isASCII }) else { return text }
+        // Words of at most 64 characters ("=?UTF-8?B?" and "?=" around 52 of base64, from 39
+        // bytes), so even the first, after "Subject: ", keeps its line under 76 (RFC 2047 §2).
+        var words: [String] = []
+        var chunk = ""
+        for character in text {
+            if chunk.utf8.count + String(character).utf8.count > 39, !chunk.isEmpty {
+                words.append("=?UTF-8?B?\(Data(chunk.utf8).base64EncodedString())?=")
+                chunk = ""
+            }
+            chunk.append(character)
+        }
+        if !chunk.isEmpty { words.append("=?UTF-8?B?\(Data(chunk.utf8).base64EncodedString())?=") }
+        return words.joined(separator: " ")
+    }
+
+    /// Folds a header line (`Name: value`) at spaces so no line is longer than 78 characters
+    /// where it can be avoided (RFC 5322 §2.2.3); a continuation starts with a space.
+    public static func fold(_ line: String, limit: Int = 78) -> String {
+        guard line.count > limit else { return line }
+        var lines: [String] = []
+        var pieces = line.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        // The header's name keeps the start of its value on its own line.
+        if pieces.count > 1 { pieces[0] += " " + pieces.remove(at: 1) }
+        var current = ""
+        for piece in pieces {
+            let next = current.isEmpty ? piece : current + " " + piece
+            if next.count > limit, !current.isEmpty {
+                lines.append(current)
+                current = piece
+            } else {
+                current = next
+            }
+        }
+        lines.append(current)
+        return lines.joined(separator: "\r\n ")
+    }
+
     public static func encodeIfNeeded(_ text: String) -> String {
         guard text.unicodeScalars.contains(where: { !$0.isASCII }) else { return text }
         return "=?UTF-8?B?\(Data(text.utf8).base64EncodedString())?="

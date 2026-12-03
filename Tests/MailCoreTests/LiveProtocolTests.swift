@@ -178,6 +178,43 @@ import Testing
         }
     }
 
+    /// A delivery report is asked for in the envelope, and only where the server offers DSN.
+    @Test func asksForDeliveryReportsOnlyWhereOffered() async throws {
+        for offers in [true, false] {
+            let log = Log(), state = Log()
+            let server = try await FakeServer(greeting: "220 fake.example ESMTP") { line in
+                if state.lines.last == "DATA" {
+                    if line == "." { state.append("DONE"); return "250 ok\r\n" }
+                    return ""
+                }
+                state.append(line.uppercased().hasPrefix("DATA") ? "DATA" : "CMD")
+                log.append(line)
+                switch line.prefix(4).uppercased() {
+                case "EHLO": return offers ? "250-fake.example\r\n250-DSN\r\n250 AUTH PLAIN\r\n" : "250-fake.example\r\n250 AUTH PLAIN\r\n"
+                case "AUTH": return "235 ok\r\n"
+                case "MAIL", "RCPT": return "250 ok\r\n"
+                case "DATA": return "354 go\r\n"
+                default: return "221 bye\r\n"
+                }
+            }
+            defer { server.stop() }
+            let client = try SMTPClient(endpoint: ServerEndpoint(host: "127.0.0.1", port: server.port, security: .plain))
+            try await client.open(security: .plain)
+            try await client.authenticate(username: "me@example.com", password: "pw")
+            let draft = Draft(from: EmailAddress(address: "me@example.com"), to: [EmailAddress(address: "sam@example.com")], subject: "Hi", text: "Hi")
+            try await client.send(from: "me@example.com", to: ["sam@example.com"], message: MessageBuilder.build(draft, messageID: "plan+1@example.com"),
+                                  deliveryReport: "plan+1@example.com")
+            await client.quit()
+            if offers {
+                #expect(log.lines.contains("MAIL FROM:<me@example.com> RET=HDRS ENVID=plan+2B1@example.com"))
+                #expect(log.lines.contains("RCPT TO:<sam@example.com> NOTIFY=SUCCESS,FAILURE"))
+            } else {
+                #expect(log.lines.contains("MAIL FROM:<me@example.com>"))
+                #expect(log.lines.contains("RCPT TO:<sam@example.com>"))
+            }
+        }
+    }
+
     @Test func refusesPlainTextToRemoteHosts() {
         #expect(throws: MailError.insecureConnection) {
             try LineConnection(endpoint: ServerEndpoint(host: "mail.example.com", port: 143, security: .plain))

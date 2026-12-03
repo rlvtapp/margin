@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "A szolgáltatódnak engedélyeznie kell a küldést róla. A postafiók Küldés másként listájába kerül.";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "Olvasási visszaigazolás kérése";
+"Ask for a Delivery Report" = "Kézbesítési jelentés kérése";
+"Their mail app or server decides whether to answer." = "Az ő levelezője vagy szervere dönti el, válaszol-e.";
+"Receipts" = "Visszaigazolások";
+"Read receipt and delivery report" = "Olvasási visszaigazolás és kézbesítési jelentés";

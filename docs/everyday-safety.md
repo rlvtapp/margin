@@ -141,3 +141,13 @@ with a notice when one is added, changed or removed. `list_rules` also lists rul
 with several parts (in `conditions` and `actions`); those can be deleted over MCP but not updated.
 Rules kept on a mail server aren't offered to AI apps.
 Code: `MailToolbox+Rules.swift`, `RuleForm.swift`, `RuleEditor.swift`, `RuleWriting.swift`. Tests: `RuleToolsTests`, `RuleUpgradeTests`.
+
+## Where a link goes
+
+Resting the pointer on a link in an email (Mac) shows where it really goes at the bottom of the
+reader, like a browser's status bar: the site first, then the whole address (`LinkPeekBar`).
+When the link's text reads as an address of another site (text "paypal.com", link to anywhere
+else), it says so plainly: "Goes to …, not …", the commonest sign of a phishing link. Mail links
+show the address they write to. A small script in Margin's own script world tells Margin which
+link is under the pointer (`LinkPeek.script`, `marginLink` message handler); the email's own
+scripts stay off. Tests: `LinkPeekTests`.

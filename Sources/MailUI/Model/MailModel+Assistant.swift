@@ -280,6 +280,7 @@ extension MailModel {
         }
         // Every heading is always there, with "none" when it's empty: a model that isn't told
         // nothing needs a reply answers the question with whatever else it was given.
+        lines += askCardFacts(now: now)
         let bills = unopenedBills.prefix(5)
         if bills.isEmpty {
             lines.append("Bills not opened yet: none.")
@@ -485,6 +486,29 @@ extension MailModel {
     actor FetchedBodies {
         private(set) var all: [(Int, String, MessageBody)] = []
         func add(_ index: Int, _ id: String, _ body: MessageBody) { all.append((index, id, body)) }
+    }
+
+    /// The calendar's cards (deliveries, trips, bookings) from the last week on, as the
+    /// assistant keeps them up to date from the mail: what's coming tomorrow is often here and
+    /// not in any one mail a search finds.
+    func askCardFacts(now: Date = Date()) -> [String] {
+        let cards = shownLiveCards.filter { $0.end > now.addingTimeInterval(-7 * 86_400) }.sorted { $0.start < $1.start }.prefix(30)
+        guard !cards.isEmpty else { return ["Deliveries, trips and bookings on the calendar: none."] }
+        var lines = ["Deliveries, trips and bookings on the calendar, kept up to date from the mail (the last week and what's coming):"]
+        for card in cards {
+            let day = { (date: Date) in date.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+            let last = card.isAllDay ? card.end.addingTimeInterval(-1) : card.end
+            var when = card.isAllDay ? day(card.start) : card.start.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute())
+            if !Calendar.current.isDate(card.start, inSameDayAs: last) { when += " to " + day(last) }
+            var line = "- \(card.generalTitle.map { "\($0): " } ?? "")\(card.title), \(when)"
+            if let company = card.logoDomain { line += ", from \(company)" }
+            let items = (card.items ?? []).map(\.name)
+            if !items.isEmpty { line += ", items: \(items.prefix(6).joined(separator: "; "))" }
+            if !card.allReferences.isEmpty { line += ", number \(card.allReferences.joined(separator: ", "))" }
+            line += card.isFinished ? " (done: delivered, cancelled or over)" : " (still to come or under way)"
+            lines.append(line)
+        }
+        return lines
     }
 
     /// What the model says to look up for a question. If it doesn't answer in time, the whole

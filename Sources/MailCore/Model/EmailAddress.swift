@@ -26,12 +26,29 @@ public struct EmailAddress: Hashable, Codable, Sendable {
         address.split(separator: "@").last.map { $0.lowercased() } ?? ""
     }
 
-    /// `"Name" <address>` as written in a header.
+    /// `"Name" <address>` for people to read and type: the recipient fields, quotes in a reply,
+    /// what the assistant is shown. The name as it is, quoted when it has to be; just the
+    /// address when there's no name.
     public var headerValue: String {
-        guard let name else { return address }
-        let needsQuotes = name.contains { ",;<>\"@:()[]".contains($0) }
-        let quoted = needsQuotes ? "\"\(name.replacingOccurrences(of: "\"", with: "\\\""))\"" : name
-        return "\(MIMEWords.encodeIfNeeded(quoted)) <\(address)>"
+        guard let name = name?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return address }
+        return "\(Self.quotedIfNeeded(name, specials: ",;<>\"@:()[]")) <\(address)>"
+    }
+
+    /// The same as written into a message's From, To and Cc: a name with other than plain
+    /// ASCII as encoded words, never inside quotes (RFC 2047 §5); a blank name left out, so no
+    /// stray space comes before the address. iCloud refuses messages written otherwise
+    /// ([HM108]).
+    public var encodedHeaderValue: String {
+        guard let name = name?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return address }
+        // A dot is special in a header's phrase too (RFC 5322 §3.2.3), as in "Kaan M.".
+        if name.unicodeScalars.allSatisfy(\.isASCII) { return "\(Self.quotedIfNeeded(name, specials: ",;<>\"@:()[].\\")) <\(address)>" }
+        return "\(MIMEWords.encodeWords(name)) <\(address)>"
+    }
+
+    private static func quotedIfNeeded(_ name: String, specials: String) -> String {
+        guard name.contains(where: { specials.contains($0) }) else { return name }
+        let escaped = name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        return "\"\(escaped)\""
     }
 
     /// Parses a typed list such as `Maya <maya@example.com>, sam@example.com`.

@@ -9,12 +9,26 @@ public struct MIMEMessage: Sendable {
     public var invite: CalendarInvite?
     /// The emoji of a Gmail-format reaction part.
     public var reaction: String?
+    /// A report's machine-readable part (`message/disposition-notification` or
+    /// `message/delivery-status`) and its fields.
+    var reportPart: (type: String, fields: String)?
+    /// The Message-ID in a report's copy of the original headers (`text/rfc822-headers`).
+    var reportedMessageID: String?
 
     public var body: MessageBody {
         let readable = text.isEmpty ? (html.map(HTMLText.plain) ?? "") : text
-        return MessageBody(text: readable.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments, invite: invite,
-                           reaction: reaction)
+        var body = MessageBody(text: readable.trimmingCharacters(in: .whitespacesAndNewlines), html: html, attachments: attachments, invite: invite,
+                               reaction: reaction)
             .embeddingInlineImages()
+        if let reportPart {
+            body.report = MailReport.parse(type: reportPart.type, fields: reportPart.fields, original: reportedMessageID)
+        }
+        // A read receipt asked for (RFC 8098 §2.1): the first address of the header.
+        if let asked = headers["disposition-notification-to"].map(MIMEWords.decode),
+           let address = EmailAddress.parseList(asked)?.first {
+            body.readReceiptTo = address
+        }
+        return body
     }
 
     public static func parse(_ bytes: [UInt8]) -> MIMEMessage {
@@ -55,6 +69,16 @@ public struct MIMEMessage: Sendable {
             return
         }
         let decoded = Self.decode(body, encoding: headers["content-transfer-encoding"])
+        // A read receipt or delivery report: its fields, and the original message's id.
+        if type.value == "message/disposition-notification" || type.value == "message/delivery-status" {
+            if reportPart == nil { reportPart = (type.value, String(decoding: decoded, as: UTF8.self)) }
+            return
+        }
+        if type.value == "text/rfc822-headers" {
+            let (original, _) = MIMEHeaders.split(decoded + Array("\r\n\r\n".utf8))
+            if reportedMessageID == nil { reportedMessageID = original["message-id"] }
+            return
+        }
         // A reaction in Gmail's documented format: {"version":1,"emoji":"👍"}.
         if type.value == MailReaction.gmailType {
             if reaction == nil { reaction = MailReaction.gmailEmoji(Data(decoded)) }

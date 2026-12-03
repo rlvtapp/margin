@@ -3,22 +3,49 @@ import Foundation
 /// Writes a draft as an RFC 5322 message: UTF-8 text in quoted-printable, CRLF line ends,
 /// and multipart/mixed with base64 parts when there are attachments.
 public enum MessageBuilder {
+    /// A new Message-ID for a draft: unique, at its sender's domain.
+    public static func newMessageID(for draft: Draft) -> String {
+        "\(UUID().uuidString.lowercased())@\(draft.from.domain.isEmpty ? "localhost" : draft.from.domain)"
+    }
+
     public static func build(_ draft: Draft, date: Date = Date(), messageID: String? = nil, boundary: String? = nil) -> [UInt8] {
-        let id = messageID ?? "\(UUID().uuidString.lowercased())@\(draft.from.domain.isEmpty ? "localhost" : draft.from.domain)"
+        let id = messageID ?? newMessageID(for: draft)
         var lines: [String] = [
             "Date: \(MailDate.format(date))",
-            "From: \(draft.from.headerValue)",
+            "From: \(draft.from.encodedHeaderValue)",
         ]
-        if !draft.to.isEmpty { lines.append("To: \(draft.to.map(\.headerValue).joined(separator: ", "))") }
-        if !draft.cc.isEmpty { lines.append("Cc: \(draft.cc.map(\.headerValue).joined(separator: ", "))") }
+        if !draft.to.isEmpty { lines.append("To: \(draft.to.map(\.encodedHeaderValue).joined(separator: ", "))") }
+        if !draft.cc.isEmpty { lines.append("Cc: \(draft.cc.map(\.encodedHeaderValue).joined(separator: ", "))") }
         // Bcc is never written into the message; it only goes into the envelope.
-        lines.append("Subject: \(MIMEWords.encodeIfNeeded(draft.subject))")
+        lines.append("Subject: \(MIMEWords.encodeWords(draft.subject))")
         lines.append("Message-ID: <\(id)>")
         if let inReplyTo = draft.inReplyTo { lines.append("In-Reply-To: <\(inReplyTo)>") }
         if !draft.references.isEmpty { lines.append("References: \(draft.references.map { "<\($0)>" }.joined(separator: " "))") }
+        // A read receipt asked for: to the sender's own address (RFC 8098 §2.1).
+        if draft.receipts?.read == true { lines.append("Disposition-Notification-To: \(draft.from.encodedHeaderValue)") }
         lines.append("MIME-Version: 1.0")
+        // Long headers (many recipients, a long subject) folded as Apple Mail folds them.
+        lines = lines.map { MIMEWords.fold($0) }
 
         let marker = boundary ?? "margin-\(UUID().uuidString.lowercased())"
+        // A read receipt: the readable text, then the machine-readable report (RFC 8098 §3).
+        if let receipt = draft.readReceipt {
+            lines += [
+                "Content-Type: multipart/report; report-type=disposition-notification; boundary=\"\(marker)\"",
+                "",
+                "--\(marker)",
+                "Content-Type: text/plain; charset=utf-8",
+                "Content-Transfer-Encoding: quoted-printable",
+                "",
+                QuotedPrintable.encode(draft.text),
+                "--\(marker)",
+                "Content-Type: message/disposition-notification",
+                "",
+                receipt.fields(reportingUA: "Margin"),
+                "--\(marker)--",
+            ]
+            return Array((lines.joined(separator: "\r\n") + "\r\n").utf8)
+        }
         var textPart = [
             "Content-Type: text/plain; charset=utf-8",
             "Content-Transfer-Encoding: quoted-printable",

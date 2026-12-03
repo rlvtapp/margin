@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "Il tuo provider deve consentire l’invio da questo indirizzo. Viene aggiunto all’elenco Invia come di questa casella.";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "Chiedi conferma di lettura";
+"Ask for a Delivery Report" = "Chiedi rapporto di consegna";
+"Their mail app or server decides whether to answer." = "Decide la loro app di posta o il loro server se rispondere.";
+"Receipts" = "Conferme";
+"Read receipt and delivery report" = "Conferma di lettura e rapporto di consegna";

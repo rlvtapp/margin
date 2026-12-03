@@ -437,6 +437,16 @@ public final class MailModel {
     public var currentAskChatID: UUID?
     var askChatsLoaded = false
 
+    // Read receipts and delivery reports (MailModel+Receipts)
+    /// What reports said about mail sent from here, by the sent message's Message-ID.
+    public internal(set) var receipts: [String: ReceiptStatus] = [:]
+    /// Messages whose request for a read receipt was answered (sent or declined), by Message-ID.
+    var answeredReceiptRequests: Set<String> = []
+    /// How Margin answers an email asking for a read receipt.
+    public var readReceiptAnswers: ReadReceiptAnswers {
+        didSet { environment.defaults.set(readReceiptAnswers.rawValue, forKey: "readReceiptAnswers") }
+    }
+
     // Timing: snoozes, the outbox, undo send, follow-ups
     public internal(set) var snoozes: [String: Date]
     /// A saved copy of each snoozed conversation, by its snooze key, so Snoozed shows them at
@@ -806,6 +816,9 @@ public final class MailModel {
         let days = environment.defaults.object(forKey: "followUpDays") as? Int
         followUpDays = days ?? 3
         snoozes = JSONFile<[String: Date]>(url: environment.folder.appending(path: "snoozes.json")).load() ?? [:]
+        receipts = JSONFile<[String: ReceiptStatus]>(url: environment.folder.appending(path: Self.receiptsFile)).load() ?? [:]
+        answeredReceiptRequests = JSONFile<Set<String>>(url: environment.folder.appending(path: Self.answeredReceiptsFile)).load() ?? []
+        readReceiptAnswers = ReadReceiptAnswers(rawValue: environment.defaults.string(forKey: "readReceiptAnswers") ?? "") ?? .ask
         let answers = JSONFile<[String: SentAnswer]>(url: environment.folder.appending(path: "sent-answers.json")).load() ?? [:]
         sentAnswers = answers
         rsvps = answers.mapValues(\.response)

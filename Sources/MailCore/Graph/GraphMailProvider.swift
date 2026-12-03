@@ -383,7 +383,8 @@ public actor GraphMailProvider: MailProvider {
     /// Invitation answers and reactions go as the MIME message itself, since only it has room
     /// for their parts.
     public func send(_ draft: Draft) async throws {
-        if draft.calendar != nil || draft.reaction != nil {
+        // A read receipt goes as the MIME report itself too: Graph has no field for one.
+        if draft.calendar != nil || draft.reaction != nil || draft.readReceipt != nil {
             let mime = Data(MessageBuilder.build(draft))
             var sending = try await request(url("\(root)/sendMail"), method: "POST")
             sending.setValue("text/plain", forHTTPHeaderField: "Content-Type")
@@ -473,6 +474,9 @@ public actor GraphMailProvider: MailProvider {
         // which on Outlook.com can be another alias than the one this mailbox was added with
         // (added as you@outlook.com, sent as you@hotmail.com).
         message["from"] = GraphMailRecipient.json(draft.from)
+        // Microsoft writes the request headers itself and keeps the answers with the message.
+        if draft.receipts?.read == true { message["isReadReceiptRequested"] = true }
+        if draft.receipts?.delivery == true { message["isDeliveryReceiptRequested"] = true }
         return message
     }
 
@@ -585,8 +589,35 @@ public actor GraphMailProvider: MailProvider {
     }
 
     /// Sends requests 20 at a time (Graph's JSON batching) and returns each answer by its id.
+    ///
+    /// Outlook runs a batch's requests at once but takes only a few at a time per mailbox, and
+    /// answers the rest "too many requests": those are sent again after the wait it asks for,
+    /// so marking forty conversations done doesn't leave half of them in the inbox.
     func batch(_ items: [GraphBatchItem]) async throws -> [String: (status: Int, body: Data)] {
         var answers: [String: (status: Int, body: Data)] = [:]
+        var waiting = items
+        for attempt in 0..<Self.batchAttempts {
+            let (answered, retryAfter) = try await batchOnce(waiting)
+            answers.merge(answered) { $1 }
+            waiting = waiting.filter { Self.isBusy(answered[$0.id]?.status) }
+            guard !waiting.isEmpty, attempt < Self.batchAttempts - 1 else { break }
+            let seconds = min(max(retryAfter ?? 0, Double(1 << attempt)), 30)
+            try await Task.sleep(for: .seconds(seconds * Self.batchWaitScale))
+        }
+        return answers
+    }
+
+    static let batchAttempts = 6
+    /// 1 in the app; tests make the waits instant.
+    nonisolated(unsafe) static var batchWaitScale = 1.0
+
+    /// Throttled or briefly unavailable: worth asking again.
+    static func isBusy(_ status: Int?) -> Bool { [429, 503, 504].contains(status ?? 0) }
+
+    /// One pass over the items, and the longest wait any throttled answer asked for.
+    private func batchOnce(_ items: [GraphBatchItem]) async throws -> ([String: (status: Int, body: Data)], TimeInterval?) {
+        var answers: [String: (status: Int, body: Data)] = [:]
+        var retryAfter: TimeInterval?
         var start = 0
         while start < items.count {
             let chunk = items[start..<min(start + 20, items.count)]
@@ -611,9 +642,14 @@ public actor GraphMailProvider: MailProvider {
                 let status = response["status"] as? Int ?? 500
                 let body = response["body"].flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
                 answers[id] = (status, body)
+                if Self.isBusy(status), let headers = response["headers"] as? [String: Any],
+                   let wait = headers.first(where: { $0.key.caseInsensitiveCompare("Retry-After") == .orderedSame })?.value,
+                   let seconds = (wait as? NSNumber)?.doubleValue ?? (wait as? String).flatMap(Double.init) {
+                    retryAfter = max(retryAfter ?? 0, seconds)
+                }
             }
         }
-        return answers
+        return (answers, retryAfter)
     }
 }
 

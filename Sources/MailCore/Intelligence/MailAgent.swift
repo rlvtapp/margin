@@ -212,17 +212,17 @@ extension AssistantProvider {
     /// depend on the server and the model, so Margin checks (or finds out on the first try).
     public var actionSupport: ActionSupport {
         switch self {
-        // Claude Code keeps its own tools off and names Margin's in its answer
-        // (`CommandLineAgent`). Codex only answers.
-        case .off, .codex: .no
-        case .onDevice, .claude, .claudeCode, .chatGPT, .gemini, .grok: .yes
+        // Claude Code and Codex name Margin's tools in an answer of a fixed shape
+        // (`CommandLineAgent`), their own tools kept off.
+        case .off: .no
+        case .onDevice, .claude, .claudeCode, .codex, .chatGPT, .gemini, .grok: .yes
         case .ollama, .lmStudio, .custom: .dependsOnModel
         }
     }
 
     /// The order Automatic picks a provider for actions in: hosted ones first, since actions
     /// over a whole inbox need a large context and many steps; Apple's on-device model last.
-    public static let actionOrder: [AssistantProvider] = [.claude, .chatGPT, .gemini, .grok, .claudeCode, .custom, .lmStudio, .ollama, .onDevice]
+    public static let actionOrder: [AssistantProvider] = [.claude, .chatGPT, .gemini, .grok, .claudeCode, .codex, .custom, .lmStudio, .ollama, .onDevice]
 }
 
 extension AssistantSettings {
@@ -241,12 +241,13 @@ extension AssistantSettings {
     public func makeAgent(apiKey: String?) -> (any MailAgentModel)? {
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines)
         switch provider {
-        case .off, .codex:
+        case .off:
             return nil
-        case .claudeCode:
+        case .claudeCode, .codex:
             #if os(macOS)
-            guard let executable = CommandLineTool.claude.locate() else { return nil }
-            return CommandLineAgent(executable: executable, model: model)
+            let tool: CommandLineTool = provider == .codex ? .codex : .claude
+            guard let executable = tool.locate() else { return nil }
+            return CommandLineAgent(tool: tool, executable: executable, model: model)
             #else
             return nil
             #endif

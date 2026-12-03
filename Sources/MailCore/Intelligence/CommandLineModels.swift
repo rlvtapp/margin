@@ -401,21 +401,32 @@ public struct CommandLineModel: MailLanguageModel {
 /// same handlers and permission switches as for every other provider. Each step starts the
 /// tool afresh, so a run takes a few seconds a step.
 public struct CommandLineAgent: AgentStepModel {
+    /// Claude Code, or Codex (ChatGPT with the person's subscription), which works the same
+    /// way: its answer held to the shape below (`--output-schema`), its own shell sandboxed
+    /// read-only and its tool servers off.
+    public let tool: CommandLineTool
     public let executable: String
-    /// "haiku", "sonnet", "opus"; empty for its default.
+    /// "haiku", "sonnet", "opus" or a Codex model; empty for its default.
     public let model: String
 
-    public init(executable: String, model: String) {
+    public init(tool: CommandLineTool = .claude, executable: String, model: String) {
+        self.tool = tool
         self.executable = executable
         self.model = model
     }
 
-    public var attribution: String { String(localized: "by Claude Code", comment: "Who wrote an assistant answer") }
+    public var attribution: String {
+        switch tool {
+        case .claude: String(localized: "by Claude Code", comment: "Who wrote an assistant answer")
+        case .codex: String(localized: "by ChatGPT", comment: "Who wrote an assistant answer")
+        }
+    }
     /// The whole conversation is sent again each step, so results are kept shorter than for
     /// the hosted providers.
     public var resultBudget: Int { 20_000 }
 
     public func next(instructions: String, entries: [AgentEntry], tools: [MCPTool]) async throws -> AgentTurn {
+        if tool == .codex { return try await codexNext(instructions: instructions, entries: entries, tools: tools) }
         let arguments = Self.arguments(system: Self.system(instructions, tools: tools), model: model)
         var lines: [String] = []
         // Lines, not a blocking run: stopping the run ends the stream, which ends the tool.
@@ -427,8 +438,46 @@ public struct CommandLineAgent: AgentStepModel {
         return try Self.turn(from: lines.joined(separator: "\n"), step: entries.count)
     }
 
-    /// What every answer must look like: words, and the calls to make (none when done).
-    static let answerSchema = #"{"type":"object","properties":{"say":{"type":"string"},"calls":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"arguments_json":{"type":"string"}},"required":["name","arguments_json"]}}},"required":["say","calls"]}"#
+    /// What every answer must look like: words, and the calls to make (none when done). Closed
+    /// to other fields, as OpenAI's structured output requires.
+    static let answerSchema = #"{"type":"object","properties":{"say":{"type":"string"},"calls":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"arguments_json":{"type":"string"}},"required":["name","arguments_json"],"additionalProperties":false}}},"required":["say","calls"],"additionalProperties":false}"#
+
+    /// One step with Codex: the instructions and tools as its prompt, the conversation so far
+    /// on stdin, and the answer read from the file it writes its last message to.
+    private func codexNext(instructions: String, entries: [AgentEntry], tools: [MCPTool]) async throws -> AgentTurn {
+        let folder = CommandLineModel.workFolder
+        let run = UUID().uuidString
+        let schema = folder.appending(path: "codex-schema-\(run).json")
+        let last = folder.appending(path: "codex-answer-\(run).txt")
+        defer {
+            try? FileManager.default.removeItem(at: schema)
+            try? FileManager.default.removeItem(at: last)
+        }
+        try Data(Self.answerSchema.utf8).write(to: schema)
+        let arguments = Self.codexArguments(system: Self.system(instructions, tools: tools), model: model, schema: schema.path, last: last.path)
+        var lines: [String] = []
+        for try await line in CommandLineRunner.lines(executable: executable, arguments: arguments, input: Self.transcript(entries),
+                                                      timeout: 300, directory: folder) {
+            lines.append(line)
+        }
+        try Task.checkCancellation()
+        guard let text = try? String(contentsOf: last, encoding: .utf8), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            let said = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            throw AssistantError.badResponse(String((said.isEmpty ? String(localized: "It stopped without an answer.") : said).suffix(300)))
+        }
+        return Self.turn(answer: (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any], step: entries.count)
+    }
+
+    /// Codex once, with nothing saved, its shell read-only, none of its tool servers (one of
+    /// which can be Margin itself), and the answer held to `schema`.
+    static func codexArguments(system: String, model: String, schema: String, last: String) -> [String] {
+        var arguments = ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
+                         "-c", "model_reasoning_effort=low", "-c", "mcp_servers={}",
+                         "--output-schema", schema, "--output-last-message", last]
+        if !model.isEmpty { arguments += ["--model", model] }
+        arguments.append(system + "\n\nYour own shell and tools aren't needed: everything goes through the \"calls\" field. The conversation so far follows.")
+        return arguments
+    }
 
     /// Print mode with no tools of its own, no MCP servers, nothing saved, and the answer in
     /// the shape above.
@@ -495,6 +544,11 @@ public struct CommandLineAgent: AgentStepModel {
         }
         let answer = object["structured_output"] as? [String: Any]
             ?? (object["result"] as? String).flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
+        return turn(answer: answer, step: step)
+    }
+
+    /// An answer object (`say` and `calls`) as a turn.
+    static func turn(answer: [String: Any]?, step: Int) -> AgentTurn {
         guard let answer, let rawCalls = answer["calls"] as? [[String: Any]] else {
             return AgentTurn(text: "", calls: [AgentToolCall(
                 id: "s\(step)-0", name: "", arguments: [:],

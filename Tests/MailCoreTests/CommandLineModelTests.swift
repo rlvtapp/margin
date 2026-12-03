@@ -152,7 +152,42 @@ import Testing
         let retry = try await CommandLineAgent(executable: prose.tool.path, model: "").next(instructions: "", entries: [.request("x")], tools: [tool])
         #expect(retry.calls.count == 1 && retry.calls[0].problem != nil)
 
-        #expect(AssistantSettings(provider: .codex).makeAgent(apiKey: nil) == nil)
+    }
+
+    /// Codex the same way: the answer's shape in a file (`--output-schema`), its shell
+    /// read-only, its tool servers off, and the answer read from the last message it writes.
+    @Test func codexTakesActionsTheSameWay() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "fake-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let log = folder.appending(path: "log.txt")
+        let script = folder.appending(path: "codex")
+        let answer = #"{"say":"Archiving it.","calls":[{"name":"archive","arguments_json":"{\"id\":\"t1\"}"}]}"#
+        try """
+        #!/bin/sh
+        for a in "$@"; do printf '%s\\n' "ARG:$a" >> "\(log.path)"; done
+        printf 'STDIN:%s\\n' "$(cat)" >> "\(log.path)"
+        last=""; schema=""
+        while [ $# -gt 0 ]; do
+          case "$1" in --output-last-message) last="$2";; --output-schema) schema="$2";; esac
+          shift
+        done
+        cat "$schema" >> "\(log.path)"
+        printf '%s' '\(answer)' > "$last"
+        echo "working"
+        """.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        let tool = MCPTool(name: "archive", description: "Archives a conversation.",
+                           inputSchema: #"{"type":"object","properties":{"id":{"type":"string"}}}"#)
+        let agent = CommandLineAgent(tool: .codex, executable: script.path, model: "small")
+        let turn = try await agent.next(instructions: "Be brief.", entries: [.request("Archive t1")], tools: [tool])
+        #expect(turn.text == "Archiving it.")
+        #expect(turn.calls.count == 1 && turn.calls[0].arguments == ["id": .string("t1")] && turn.calls[0].problem == nil)
+        let text = try String(contentsOf: log, encoding: .utf8)
+        #expect(text.contains("ARG:--sandbox\nARG:read-only") && text.contains("ARG:mcp_servers={}") && text.contains("ARG:--ephemeral"))
+        #expect(text.contains("ARG:--model\nARG:small") && text.contains("- archive: Archives a conversation."))
+        #expect(text.contains("STDIN:Request:\nArchive t1") && text.contains(#""additionalProperties":false"#))
+        #expect(agent.attribution == String(localized: "by ChatGPT", comment: "Who wrote an assistant answer"))
     }
 
     @Test func theToolsAreLookedForWhereTheyInstallThemselves() {
@@ -160,7 +195,7 @@ import Testing
         #expect(claude.contains("/Users/x/.local/bin/claude") && claude.contains("/opt/homebrew/bin/claude") && claude.contains("/Users/x/.claude/local/claude"))
         #expect(CommandLineTool.codex.candidates(home: "/Users/x").contains("/opt/homebrew/bin/codex"))
         #expect(AssistantProvider.claudeCode.usesCommandLine && AssistantProvider.claudeCode.actionSupport == .yes)
-        #expect(AssistantProvider.codex.actionSupport == .no)
+        #expect(AssistantProvider.codex.actionSupport == .yes)
         #expect(AssistantSettings(provider: .claudeCode).model == "haiku")   // the fastest, for mail
         #expect(AssistantSettings(provider: .claude).model == "claude-haiku-5-5")
         #expect(CommandLineTool.codex.candidates(home: "/Users/x").first == "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")

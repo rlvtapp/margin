@@ -1,2 +1,7 @@
 /* Margin composer translations. Keep format specifiers and escaped newlines intact. */
 "%lld (Normal)" = "%lld (Normal)";
+"Ask for a Read Receipt" = "Ask for a Read Receipt";
+"Ask for a Delivery Report" = "Ask for a Delivery Report";
+"Their mail app or server decides whether to answer." = "Their mail app or server decides whether to answer.";
+"Receipts" = "Receipts";
+"Read receipt and delivery report" = "Read receipt and delivery report";

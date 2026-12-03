@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "Sağlayıcınızın bu adresten gönderime izin vermesi gerekir. Bu posta kutusunun Gönderen olarak listesine eklenir.";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "Okundu bilgisi iste";
+"Ask for a Delivery Report" = "Teslim raporu iste";
+"Their mail app or server decides whether to answer." = "Yanıt verip vermemeye onların e-posta uygulaması ya da sunucusu karar verir.";
+"Receipts" = "Bildirimler";
+"Read receipt and delivery report" = "Okundu bilgisi ve teslim raporu";

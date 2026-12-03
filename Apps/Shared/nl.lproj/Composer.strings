@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "Je provider moet versturen vanaf dit adres toestaan. Het wordt toegevoegd aan de lijst Versturen als van deze mailbox.";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "Leesbevestiging vragen";
+"Ask for a Delivery Report" = "Afleverbericht vragen";
+"Their mail app or server decides whether to answer." = "Hun mail-app of server bepaalt of er antwoord komt.";
+"Receipts" = "Bevestigingen";
+"Read receipt and delivery report" = "Leesbevestiging en afleverbericht";

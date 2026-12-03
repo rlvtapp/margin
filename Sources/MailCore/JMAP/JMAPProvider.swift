@@ -120,6 +120,11 @@ public actor JMAPProvider: MailProvider {
     }
 
     public func send(_ draft: Draft) async throws {
+        // Answering a read receipt needs a report message JMAP can't compose (RFC 9007's MDN
+        // methods aren't used here); the reader offers Send only where it works.
+        guard draft.readReceipt == nil else {
+            throw MailError.notSupported(String(localized: "This account can't send read receipts."))
+        }
         let session = try await connected()
         guard let drafts = folders.first(where: { $0.role == .drafts })?.id,
               let sent = folders.first(where: { $0.role == .sent })?.id else {
@@ -146,6 +151,10 @@ public actor JMAPProvider: MailProvider {
             email["attachments"] = parts
         }
         if let inReplyTo = draft.inReplyTo { email["inReplyTo"] = [inReplyTo] }
+        // A read receipt asked for (RFC 8098), in JMAP's header form (RFC 8621 §4.1.3).
+        if draft.receipts?.read == true {
+            email["header:Disposition-Notification-To:asAddresses"] = [["name": draft.from.name ?? "", "email": draft.from.address]]
+        }
         if !draft.references.isEmpty { email["references"] = draft.references }
         let responses = try await call([
             ["Email/set", ["accountId": session.accountID, "create": ["draft": email]], "c"],

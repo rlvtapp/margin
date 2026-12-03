@@ -49,15 +49,23 @@ actor SMTPClient {
         try expectAuth(response)
     }
 
-    func send(from sender: String, to recipients: [String], message: [UInt8]) async throws {
+    /// Whether the server sends delivery reports when asked (the DSN extension, RFC 3461).
+    var offersDeliveryReports: Bool { extensions.contains("DSN") }
+
+    /// Sends one message. `deliveryReport` asks the receiving servers to say when it was
+    /// delivered (or not), labelled with that envelope id, where this server offers it.
+    func send(from sender: String, to recipients: [String], message: [UInt8], deliveryReport envelopeID: String? = nil) async throws {
         guard !recipients.isEmpty else { throw MailError.invalidAddress("") }
         for address in [sender] + recipients where address.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "<" || $0 == ">" }) {
             throw MailError.invalidAddress(address)
         }
         let utf8 = extensions.contains("SMTPUTF8") && (sender + recipients.joined()).unicodeScalars.contains { !$0.isASCII }
-        try expect(try await command("MAIL FROM:<\(sender)>\(utf8 ? " SMTPUTF8" : "")"), 250)
+        let report = envelopeID.flatMap { offersDeliveryReports ? $0 : nil }
+        let envelope = report.map { " RET=HDRS ENVID=\(MailReport.xtext($0))" } ?? ""
+        try expect(try await command("MAIL FROM:<\(sender)>\(utf8 ? " SMTPUTF8" : "")\(envelope)"), 250)
         for recipient in recipients {
-            let response = try await command("RCPT TO:<\(recipient)>")
+            let notify = report == nil ? "" : " NOTIFY=SUCCESS,FAILURE"
+            let response = try await command("RCPT TO:<\(recipient)>\(notify)")
             guard response.code == 250 || response.code == 251 else {
                 throw MailError.serverRejected("\(recipient): \(response.text)")
             }

@@ -243,6 +243,53 @@ seconds by default) before it goes: `MailModel.queueSend`.
   its answer. Only plain SMTP sending tells this apart; Microsoft 365 and JMAP don't yet.
 - Tests: `UndoSendTests`, `UnconfirmedSendTests`, and the SMTP drop cases in `LiveProtocolTests`.
 
+## Read receipts and delivery reports
+
+The envelope-badge menu next to the reminder asks, for one message, for a **read receipt**
+(RFC 8098) and/or a **delivery report** (RFC 3461). Only what the protocols offer: no tracking
+pixels, no server of ours. Whether an answer comes is up to the recipient's app or server.
+
+- **Asking.** A read receipt adds `Disposition-Notification-To: <sender>` (`MessageBuilder`);
+  Microsoft accounts set `isReadReceiptRequested` instead, JMAP writes the same header. A
+  delivery report goes in the SMTP envelope when the server offers `DSN`
+  (`MAIL FROM … RET=HDRS ENVID=<Message-ID>`, `RCPT TO … NOTIFY=SUCCESS,FAILURE`,
+  `SMTPClient.send(deliveryReport:)`); Microsoft sets `isDeliveryReceiptRequested`. Where the
+  server doesn't offer DSN the message goes out as usual. The SMTP send now chooses the
+  Message-ID itself (`MessageBuilder.newMessageID`), so reports and the Sent copy name the same one.
+- **Answers.** A report is a `multipart/report` email. IMAP knows one from its structure
+  (`MailMessage.reportType`); the clock reads such mail now and then (`findReports`), notes what
+  it says against the sent message's Message-ID (`receipts.json`, `MailModel.receipts`) and
+  archives it, so reports don't sit in the inbox. Any report opened on any account is noted too.
+  Under the sent message the reader shows "Delivered to …", "Read by …", "Not delivered yet" or
+  "Couldn't be delivered" with the time (`ReceiptLine`): only what a report confirmed, never
+  "not read".
+- **Being asked.** An email with `Disposition-Notification-To` shows a quiet banner: Send
+  Receipt or Don't Send (`ReadReceiptBanner`), once per email (`receipt-requests-answered.json`).
+  Settings → Writing → Read receipts: Ask each time (default), Never send, Always send. Always
+  only sends by itself to the address that wrote the email (RFC 8098 §2.1); anything else is
+  asked about. The receipt is a `multipart/report; report-type=disposition-notification` with
+  "displayed", from the address the email came to, and isn't filed in Sent. JMAP accounts can't
+  send one yet.
+- **Showing them.** Under a sent message, one quiet line (`ReceiptLine`): "Delivered · 14:30",
+  then "Read · 14:32"; names only when it went to several people ("Read by Sam and Noor"), every
+  time on hover; a failure on its own red line. A receipt or report email opened in the reader
+  shows as a card (`ReportCard`): "Read by …" with the subject of your message and the time,
+  and Show message for its text.
+- **Microsoft 365 answers by itself.** Exchange sends a read receipt on the server when a
+  message is marked read, following the mailbox's own setting (Outlook on the web → Settings →
+  Mail → Message handling → Read receipts). Graph has no way to mark mail read without it, so for
+  those accounts Margin's setting applies only when that one is "Ask me" or "Never".
+- Tests: `MailReportsTests`, `ReceiptsTests`, and the DSN case in `LiveProtocolTests`.
+
+## Headers iCloud accepts
+
+iCloud's server refuses messages whose headers bend the rules ([HM108]). Headers are written
+strictly (`MessageBuilder`, `MIMEWords`): text with other than plain ASCII as UTF-8 encoded words
+of at most 64 characters, split between characters; header lines folded at spaces under 76; a
+name never quoted around an encoded word; a blank name left out instead of a stray space before
+the address (`EmailAddress.encodedHeaderValue`). `EmailAddress.headerValue` stays the readable
+form for recipient fields and the assistant. Tests: `HeaderEncodingTests`.
+
 ## Replying to one message
 
 The toolbar has Reply, Reply all and Forward for the conversation's latest message. Every

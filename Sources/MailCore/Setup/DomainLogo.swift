@@ -35,7 +35,8 @@ public actor DomainLogos {
         if let folder { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         if let folder {
             // Older builds noted a miss when the network failed too, which hid a logo for a week.
-            try? FileManager.default.removeItem(at: folder.appending(path: "misses.json"))
+            // misses-2 came before the schema.org image and the square check, which find more logos.
+            for old in ["misses.json", "misses-2.json"] { try? FileManager.default.removeItem(at: folder.appending(path: old)) }
             if let data = try? Data(contentsOf: folder.appending(path: Self.missesFile)),
                let saved = try? JSONDecoder().decode([String: Date].self, from: data) {
                 misses = saved
@@ -43,7 +44,7 @@ public actor DomainLogos {
         }
     }
 
-    static let missesFile = "misses-2.json"
+    static let missesFile = "misses-3.json"
 
     /// Whether a domain could have a logo of its own.
     public static func isCompanyDomain(_ domain: String) -> Bool {
@@ -159,6 +160,16 @@ public actor DomainLogos {
             let score = (rel.contains("apple-touch-icon") ? 10_000 : 0) + side
             found.append((url, score))
         }
+        // The logo a page gives search engines (google.com names no icon big enough, only this).
+        if let meta = try? NSRegularExpression(pattern: #"<meta\b[^>]*>"#, options: .caseInsensitive) {
+            for match in meta.matches(in: html, range: range) {
+                guard let tagRange = Range(match.range, in: html) else { continue }
+                let tag = String(html[tagRange])
+                guard attribute("itemprop", in: tag)?.lowercased() == "image", let content = attribute("content", in: tag),
+                      !content.lowercased().hasSuffix(".svg"), let url = URL(string: content, relativeTo: base)?.absoluteURL else { continue }
+                found.append((url, -1))
+            }
+        }
         return found.sorted { $0.score > $1.score }.map(\.url)
     }
 
@@ -172,7 +183,7 @@ public actor DomainLogos {
         return nil
     }
 
-    /// A bitmap at least `minimumSide` pixels on its shorter side.
+    /// A square bitmap at least `minimumSide` pixels on its shorter side.
     static func isUsableImage(_ data: Data) -> Bool { usableImage(data) != nil }
 
     /// The picture at least `minimumSide` pixels on its shorter side, or nil. A favicon.ico
@@ -183,6 +194,8 @@ public actor DomainLogos {
             guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
                   let width = properties[kCGImagePropertyPixelWidth] as? Int,
                   let height = properties[kCGImagePropertyPixelHeight] as? Int else { return 0 }
+            // A wide banner isn't a logo: it would be cropped to its middle.
+            guard max(width, height) * 4 <= min(width, height) * 5 else { return 0 }
             return min(width, height)
         }
         guard let best = sides.indices.max(by: { sides[$0] < sides[$1] }), sides[best] >= minimumSide else { return nil }
@@ -246,7 +259,7 @@ public enum SenderLogos: String, CaseIterable, Sendable {
 
     /// An address a system sends from rather than a person: no-reply, orders, news and the like.
     public static func isServiceAddress(_ address: String) -> Bool {
-        let local = address.split(separator: "@").first.map { $0.lowercased() } ?? ""
+        let local = LiveCard.unrelayed(address).split(separator: "@").first.map { $0.lowercased() } ?? ""
         let words = local.split(whereSeparator: { !$0.isLetter }).map(String.init)
         if local.contains("noreply") || local.contains("donotreply") || local.contains("no-reply") || local.contains("no_reply") { return true }
         return words.contains { serviceWords.contains($0) }

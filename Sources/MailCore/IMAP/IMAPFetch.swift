@@ -17,6 +17,8 @@ struct IMAPFetchItem: Sendable {
     var bodyStructureHasAttachment = false
     /// The METHOD of a calendar part in BODYSTRUCTURE (see `MailMessage.calendarMethod`).
     var calendarMethod: String?
+    /// `disposition-notification` or `delivery-status` for a `multipart/report` message.
+    var reportType: String?
     /// The part a preview is read from, found in BODYSTRUCTURE.
     var textPart: IMAPTextPart?
     /// `X-GM-LABELS`, decoded (see `IMAPLabels`); nil when the response didn't carry them.
@@ -49,6 +51,7 @@ struct IMAPFetchItem: Sendable {
             case "BODYSTRUCTURE", "BODY":
                 bodyStructureHasAttachment = Self.containsAttachment(value)
                 calendarMethod = Self.calendarMethod(in: value)
+                reportType = Self.reportType(in: value)
                 textPart = IMAPTextPart.find(in: value)
             default:
                 if key.hasPrefix("BODY[") || key.hasPrefix("BINARY[") {
@@ -85,6 +88,19 @@ struct IMAPFetchItem: Sendable {
             return ""
         }
         for item in items { if let found = calendarMethod(in: item) { return found } }
+        return nil
+    }
+
+    /// The report type of a message whose top level is `multipart/report` (RFC 6522):
+    /// `(part)(part) "REPORT" ("REPORT-TYPE" "delivery-status" "BOUNDARY" "…") …`, lowercased.
+    static func reportType(in value: IMAPValue) -> String? {
+        guard let items = value.list, let index = items.firstIndex(where: { $0.string?.uppercased() == "REPORT" }),
+              index > 0, items[index - 1].list != nil, index + 1 < items.count, let params = items[index + 1].list else { return nil }
+        var i = 0
+        while i + 1 < params.count {
+            if params[i].string?.uppercased() == "REPORT-TYPE" { return params[i + 1].string?.lowercased() }
+            i += 2
+        }
         return nil
     }
 

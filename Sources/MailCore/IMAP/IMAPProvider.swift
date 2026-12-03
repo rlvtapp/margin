@@ -477,7 +477,9 @@ public actor IMAPProvider: MailProvider {
     }
 
     public func send(_ draft: Draft) async throws {
-        let message = MessageBuilder.build(draft)
+        // The Message-ID labels a delivery report too, so reports find the message they're about.
+        let messageID = MessageBuilder.newMessageID(for: draft)
+        let message = MessageBuilder.build(draft, messageID: messageID)
         let smtp = try SMTPClient(endpoint: outgoing)
         try await smtp.open(security: outgoing.security)
         switch account.auth {
@@ -488,11 +490,19 @@ public actor IMAPProvider: MailProvider {
         case .token:
             throw MailError.notSupported(String(localized: "Sending needs a password or a sign-in."))
         }
-        try await smtp.send(from: draft.from.address, to: draft.recipients.map(\.address), message: message)
-        await smtp.quit()
-        // SMTP doesn't keep a copy; file one in Sent. Some servers (Gmail, Outlook) already do.
-        if !Self.serverFilesSent(incoming.host), let sent = folder(.sent) {
-            try? await checkedConnection().append(to: sent.id, message: message)
+        try await smtp.send(from: draft.from.address, to: draft.recipients.map(\.address), message: message,
+                            deliveryReport: draft.receipts?.delivery == true ? messageID : nil)
+        // The server has the message: it counts as sent now. Saying goodbye and filing the copy
+        // in Sent happen afterwards, so "Sent" shows without waiting for them; uploading the
+        // copy (attachments and all) to a busy IMAP connection took seconds.
+        // SMTP doesn't keep a copy; some servers (Gmail, Outlook) file one themselves. A read
+        // receipt isn't kept: it's a notice, not a message you wrote.
+        let filesCopy = draft.readReceipt == nil && !Self.serverFilesSent(incoming.host)
+        Task {
+            await smtp.quit()
+            if filesCopy, let sent = folder(.sent) {
+                _ = try? await checkedConnection().append(to: sent.id, message: message)
+            }
         }
     }
 
@@ -1017,6 +1027,7 @@ public actor IMAPProvider: MailProvider {
             listHeaders: InboxSplit.compact(headers.fields),
             calendarMethod: item.calendarMethod
         )
+        message.reportType = item.reportType
         message.labels = IMAPLabels.adding(folderLabels[mailbox], to: item.labels)
         message.threadID = item.threadID
         message.serverID = item.serverID

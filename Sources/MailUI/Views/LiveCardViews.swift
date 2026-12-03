@@ -38,6 +38,56 @@ struct LiveCardBar: View {
     }
 }
 
+/// Several cards at the same time (one shop's parcels, or more than fit side by side): one
+/// bar with the shop's logo and how many, and the list of them when clicked.
+struct LiveCardStackBar: View {
+    let model: MailModel
+    let cards: [LiveCard]
+    let height: CGFloat
+    @AppStorage(LiveCardTitles.key) private var titles = LiveCardTitles.standard
+    @State private var showsCards = false
+
+    private var tint: Color { Palette.account(model.account(cards.first?.accountID)?.colorIndex ?? 0) }
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: LiveCardBar.width / 2, style: .continuous)
+            .fill(tint.opacity(cards.allSatisfy { $0.isCollapsed() } ? 0.35 : 0.9))
+            .overlay {
+                Stripes(spacing: 5).stroke(Paper.panel.opacity(0.22), lineWidth: 1.5)
+                    .clipShape(RoundedRectangle(cornerRadius: LiveCardBar.width / 2, style: .continuous))
+            }
+            .overlay(alignment: .top) {
+                VStack(spacing: 2) {
+                    if let first = cards.first, Set(cards.map { $0.logoDomain ?? "" }).count == 1 {
+                        LiveCardMark(card: first, size: LiveCardBar.width - 3, tint: tint, round: true)
+                    }
+                    Text(verbatim: "\(cards.count)")
+                        .font(.system(size: Look.size(8.5), weight: .bold).monospacedDigit())
+                        .foregroundStyle(Paper.panel)
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                }
+                .padding(.top, 1.5)
+            }
+            .frame(width: LiveCardBar.width, height: max(height, LiveCardBar.width * 2 + 4))
+            .contentShape(Rectangle())
+            .onTapGesture { showsCards = true }
+            .popover(isPresented: $showsCards, arrowEdge: .trailing) {
+                // They share the day and window the calendar already shows: each says where it is instead.
+                ScrollView {
+                    VStack(spacing: 0) { ForEach(cards) { LiveCardStateRow(model: model, card: $0) } }.padding(.vertical, 8)
+                }
+                .frame(width: 300)
+                .frame(maxHeight: 420)
+            }
+            .help(cards.map { $0.shownTitle(titles) }.joined(separator: "\n"))
+            .accessibilityElement()
+            .accessibilityLabel(Text(verbatim: cards.map { $0.shownTitle(titles) }.joined(separator: ", ")))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { showsCards = true }
+    }
+}
+
 /// A card without a time (a parcel "arriving Tuesday"), in the all-day strip.
 struct LiveCardChip: View {
     let model: MailModel
@@ -93,6 +143,67 @@ struct LiveCardRow: View {
         .onTapGesture { showsCard = true }
         .contextMenu { LiveCardMenu(model: model, card: card) }
         .popover(isPresented: $showsCard, arrowEdge: .trailing) { LiveCardDetail(model: model, card: card) }
+    }
+}
+
+/// One of several cards in the same window: what it is, where it has got to, and its steps as
+/// a bar of segments, filled up to the one reached. No day or time: they all share it.
+struct LiveCardStateRow: View {
+    let model: MailModel
+    let card: LiveCard
+    @State private var showsCard = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: card.shownTitle(.contents))
+                    .font(.system(size: Look.size(13), weight: .medium))
+                    .foregroundStyle(Ink.primary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if let state = card.state {
+                    Text(verbatim: state)
+                        .font(TypeScale.caption)
+                        .foregroundStyle(card.isFinished ? Ink.tertiary : Ink.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+            if let progress = card.progress, progress.steps.count > 1 {
+                HStack(spacing: 3) {
+                    ForEach(progress.steps.indices, id: \.self) { step in
+                        Capsule()
+                            .fill(step <= progress.current ? Ink.primary : Fill.two)
+                            .frame(height: 3)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .opacity(card.isCollapsed() ? 0.55 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture { showsCard = true }
+        .contextMenu { LiveCardMenu(model: model, card: card) }
+        .popover(isPresented: $showsCard, arrowEdge: .trailing) { LiveCardDetail(model: model, card: card) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+extension LiveCard {
+    /// Its steps and the last one reached, from its progress block.
+    var progress: (steps: [String], current: Int)? {
+        for block in blocks { if case .progress(let steps, let current) = block { return (steps, current) } }
+        return nil
+    }
+
+    /// Where it has got to, in the card's own words: the step reached, or the header's status.
+    var state: String? {
+        if let progress, progress.steps.indices.contains(progress.current) { return progress.steps[progress.current] }
+        for block in blocks { if case .header(_, let status, _) = block, let status, !status.isEmpty { return status } }
+        return nil
     }
 }
 

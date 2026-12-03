@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "제공업체가 이 주소로 보내는 것을 허용해야 합니다. 이 메일함의 ‘다른 이름으로 보내기’ 목록에 추가됩니다.";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "읽음 확인 요청";
+"Ask for a Delivery Report" = "전달 보고서 요청";
+"Their mail app or server decides whether to answer." = "응답 여부는 상대방의 메일 앱이나 서버가 결정합니다.";
+"Receipts" = "확인";
+"Read receipt and delivery report" = "읽음 확인 및 전달 보고서";

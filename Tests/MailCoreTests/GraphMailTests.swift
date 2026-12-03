@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import MailCore
 
@@ -215,6 +216,30 @@ private struct FixedToken: CredentialSource {
         try await graph.perform(.star, on: [thread])
         batched = fake.batched().filter { $0["method"] as? String == "PATCH" }
         #expect(((batched.first?["body"] as? [String: Any])?["flag"] as? [String: String])?["flagStatus"] == "flagged")
+    }
+
+    /// Outlook takes only a few requests of a batch at a time per mailbox and answers the rest
+    /// 429: those go again, alone, and nothing is reported as failed.
+    @Test func throttledRequestsAreSentAgain() async throws {
+        GraphMailProvider.batchWaitScale = 0
+        let sent = Mutex<[[String]]>([])
+        let send: @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse) = { request in
+            let object = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
+            let ids = (object?["requests"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+            let round = sent.withLock { $0.append(ids); return $0.count }
+            let answers = ids.map { id in
+                round == 1 && id == "m2"
+                    ? #"{"id":"m2","status":429,"headers":{"Retry-After":"0"},"body":{"error":{"code":"ApplicationThrottled"}}}"#
+                    : #"{"id":"\#(id)","status":201,"body":{}}"#
+            }
+            let body = Data(#"{"responses":[\#(answers.joined(separator: ","))]}"#.utf8)
+            return (body, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!)
+        }
+        let graph = try GraphMailProvider(account: Self.me, credentials: FixedToken(), send: send)
+        let items = ["m1", "m2"].map { GraphBatchItem(id: $0, method: "POST", url: "/me/messages/\($0)/move", body: ["destinationId": "archive"]) }
+        let answers = try await graph.batch(items)
+        #expect(answers["m1"]?.status == 201 && answers["m2"]?.status == 201)
+        #expect(sent.withLock { $0 } == [["m1", "m2"], ["m2"]])
     }
 
     @Test func trashMovesToDeletedItemsAndDeletesWhatsAlreadyThere() async throws {

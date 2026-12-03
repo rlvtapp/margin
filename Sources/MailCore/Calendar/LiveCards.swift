@@ -105,8 +105,23 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
 
     /// The company's own domain for an address: "bezorging@mail.ah.nl" is ah.nl, "x@shop.co.uk"
     /// is shop.co.uk. Nil for free mail (gmail.com) and anything without a company of its own.
+    /// Mail to a Hide My Email address comes from iCloud, naming the real sender in the local
+    /// part: "your_order_NL_at_orders_apple_com_6fmvzxcsh95467_a0554f49@icloud.com" is
+    /// your_order_NL@orders.apple.com.
+    public static func unrelayed(_ address: String) -> String {
+        let trimmed = address.trimmingCharacters(in: CharacterSet(charactersIn: "<> "))
+        let parts = trimmed.split(separator: "@")
+        guard parts.count == 2, parts[1].lowercased() == "icloud.com",
+              let at = parts[0].range(of: "_at_", options: .backwards) else { return address }
+        // The sender's domain with dots as underscores, then two codes iCloud adds.
+        let tokens = parts[0][at.upperBound...].split(separator: "_", omittingEmptySubsequences: false)
+        guard tokens.count >= 4, tokens.allSatisfy({ !$0.isEmpty }) else { return address }
+        let domain = tokens.dropLast(2).joined(separator: ".")
+        return parts[0][..<at.lowerBound] + "@" + domain
+    }
+
     public static func companyDomain(of address: String) -> String? {
-        guard let host = address.split(separator: "@").last.map({ $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "> ")) }) else { return nil }
+        guard let host = unrelayed(address).split(separator: "@").last.map({ $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "> ")) }) else { return nil }
         let labels = host.split(separator: ".").map(String.init)
         guard labels.count >= 2 else { return nil }
         // "co.uk", "com.au": a country's own second level keeps one more label.

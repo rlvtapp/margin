@@ -137,6 +137,7 @@ struct ReplyEditor: View {
                 TemplatesMenu(model: model, state: $state)
                 SignatureMenu(model: model, state: $state)
                 ReplyReminderMenu(state: $state)
+                ReceiptsMenu(state: $state)
             }
             #else
             // In a narrow pane the tools slide sideways instead of pushing the reader wider.
@@ -174,6 +175,7 @@ struct ReplyEditor: View {
             TemplatesMenu(model: model, state: $state)
             SignatureMenu(model: model, state: $state)
             ReplyReminderMenu(state: $state)
+                ReceiptsMenu(state: $state)
             if expandedHeight != nil { sizeToggle }
             Button(String(localized: "Draft", table: "Composer")) { model.writeReply(.draft(note: nil)) }
                 .keyboardShortcut("j", modifiers: .command)
@@ -340,6 +342,7 @@ struct ComposeSheet: View {
                     TemplatesMenu(model: model, state: $state)
                     SignatureMenu(model: model, state: $state)
                     ReplyReminderMenu(state: $state)
+                ReceiptsMenu(state: $state)
                 }
                 .labelStyle(.iconOnly)
                 Spacer()

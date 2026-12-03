@@ -51,6 +51,78 @@ struct PlacedMeeting: Identifiable {
     }
 }
 
+/// Live cards with a time, placed down the left of a day. One shop's cards with exactly the
+/// same window are one bar with how many (six Amazon parcels, all 18:00–22:00); other
+/// windows and other shops sit side by side, as overlapping meetings do. Past `maxLanes`, the rest of an
+/// overlapping group shares the last lane as one bar.
+struct PlacedCard: Identifiable {
+    enum Bar { case card(LiveCard), more([LiveCard]) }
+    let bar: Bar
+    let start: Date
+    let end: Date
+    let lane: Int
+
+    var id: String {
+        switch bar {
+        case .card(let card): card.id
+        case .more(let cards): "more-" + cards.map(\.id).joined(separator: ",")
+        }
+    }
+
+    static let maxLanes = 3
+
+    /// The bars, and how many lanes the busiest moment of the day takes.
+    static func layout(_ cards: [LiveCard]) -> (bars: [PlacedCard], lanes: Int) {
+        // One shop's cards with the very same start and end become one unit.
+        var units: [(cards: [LiveCard], start: Date, end: Date)] = []
+        for card in cards.sorted(by: { ($0.start, $0.title) < ($1.start, $1.title) }) {
+            let shop = card.logoDomain ?? card.id
+            if let index = units.lastIndex(where: { ($0.cards[0].logoDomain ?? $0.cards[0].id) == shop && card.start == $0.start && card.end == $0.end }) {
+                units[index].cards.append(card)
+            } else {
+                units.append(([card], card.start, card.end))
+            }
+        }
+        let sorted = units.sorted { ($0.start, $1.end) < ($1.start, $0.end) }
+        var bars: [PlacedCard] = []
+        var widest = 0
+        var group: [(unit: (cards: [LiveCard], start: Date, end: Date), lane: Int)] = []
+        var laneEnds: [Date] = []
+        var groupEnd = Date.distantPast
+        func close() {
+            defer { group = []; laneEnds = [] }
+            guard !group.isEmpty else { return }
+            func bar(_ cards: [LiveCard], lane: Int) -> PlacedCard {
+                PlacedCard(bar: cards.count == 1 ? .card(cards[0]) : .more(cards),
+                           start: cards.map(\.start).min()!, end: cards.map(\.end).max()!, lane: lane)
+            }
+            if laneEnds.count <= maxLanes {
+                bars += group.map { bar($0.unit.cards, lane: $0.lane) }
+                widest = max(widest, laneEnds.count)
+                return
+            }
+            bars += group.filter { $0.lane < maxLanes - 1 }.map { bar($0.unit.cards, lane: $0.lane) }
+            bars.append(bar(group.filter { $0.lane >= maxLanes - 1 }.flatMap(\.unit.cards), lane: maxLanes - 1))
+            widest = maxLanes
+        }
+        for unit in sorted {
+            if unit.start >= groupEnd { close() }
+            let lane: Int
+            if let free = laneEnds.firstIndex(where: { $0 <= unit.start }) {
+                lane = free
+                laneEnds[free] = unit.end
+            } else {
+                lane = laneEnds.count
+                laneEnds.append(unit.end)
+            }
+            groupEnd = max(groupEnd, unit.end)
+            group.append((unit, lane))
+        }
+        close()
+        return (bars, widest)
+    }
+}
+
 /// A day or a week: a column per day with the hours down the side, all-day events and
 /// reminders in a strip above, and a line for now.
 struct CalendarTimeline: View {
@@ -484,8 +556,8 @@ struct CalendarTimeline: View {
                 // Empty time: drag down it to make an event that long, or double-click for an hour.
                 NewEventSurface(day: day, hourHeight: hourHeight, width: proxy.size.width)
                 // Live cards run down the left of the day; meetings move over to make room.
-                let cards = model.liveCards(on: day, among: items).filter { !$0.isAllDay }
-                let inset: CGFloat = cards.isEmpty ? 0 : LiveCardBar.width + 3
+                let cards = PlacedCard.layout(model.liveCards(on: day, among: items).filter { !$0.isAllDay })
+                let inset = CGFloat(cards.lanes) * (LiveCardBar.width + 3)
                 ForEach(meetings) { meeting in
                     let top = offset(of: meeting.start, on: day)
                     let height = max(offset(of: meeting.end, on: day) - top, 18)
@@ -495,10 +567,16 @@ struct CalendarTimeline: View {
                         .frame(width: max(laneWidth - 2, 8), height: height - 2)
                         .offset(x: inset + 2 + laneWidth * CGFloat(meeting.lane), y: top + 1)
                 }
-                ForEach(cards) { card in
-                    let top = max(offset(of: card.start, on: day), 0)
-                    LiveCardBar(model: model, card: card, height: min(offset(of: card.end, on: day), hourHeight * 24) - top - 2)
-                        .offset(x: 2, y: top + 1)
+                ForEach(cards.bars) { placed in
+                    let top = max(offset(of: placed.start, on: day), 0)
+                    let height = min(offset(of: placed.end, on: day), hourHeight * 24) - top - 2
+                    Group {
+                        switch placed.bar {
+                        case .card(let card): LiveCardBar(model: model, card: card, height: height)
+                        case .more(let more): LiveCardStackBar(model: model, cards: more, height: height)
+                        }
+                    }
+                    .offset(x: 2 + CGFloat(placed.lane) * (LiveCardBar.width + 3), y: top + 1)
                 }
                 if Calendar.current.isDate(now, inSameDayAs: day) {
                     HStack(spacing: 0) {

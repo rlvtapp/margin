@@ -72,3 +72,8 @@
 "Your provider has to allow sending from it. It's added to this mailbox's Send as list." = "プロバイダがこのアドレスからの送信を許可している必要があります。このメールボックスの送信元一覧に追加されます。";
 "https://" = "https://";
 "name@example.com" = "name@example.com";
+"Ask for a Read Receipt" = "開封確認を要求";
+"Ask for a Delivery Report" = "配信レポートを要求";
+"Their mail app or server decides whether to answer." = "応答するかどうかは相手のメールアプリやサーバが決めます。";
+"Receipts" = "確認";
+"Read receipt and delivery report" = "開封確認と配信レポート";

@@ -399,7 +399,8 @@ private struct TouchMessageCard: View {
     }
 
     private var recipients: String {
-        let names = (message.to + message.cc).map(\.displayName)
+        // Addresses, not names: which of your addresses (an alias, Hide My Email) a mail went to.
+        let names = (message.to + message.cc).map(\.address)
         return names.isEmpty ? "" : String(localized: "to \(names.joined(separator: ", "))")
     }
 

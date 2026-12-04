@@ -67,6 +67,13 @@ public enum LiveCardInput {
         card.generalTitle = clip(arguments["general_title"]?.string.map { withoutTrailingDay($0, calendar: calendar) }, 80)
         let given = numbers(.array([arguments["reference"] ?? .null] + (arguments["references"]?.arrayValue ?? [])))
         if !given.isEmpty { card.references = given }
+        // The Amazon order the mail is about, when it names exactly one (a carrier's mail
+        // linking to "Track package" on amazon.nl): kept on the card by Margin itself, so the
+        // carrier's card and Amazon's join on their day without the assistant having to.
+        let orders = LiveCard.amazonOrders(in: sourceText)
+        if orders.count == 1, !(card.references ?? []).contains(where: LiveCard.isAmazonOrder) {
+            card.references = Array(((card.references ?? []) + orders).prefix(maxNumbers))
+        }
         let parcels = numbers(arguments["tracking_numbers"])
         if !parcels.isEmpty { card.tracking = parcels }
         card.kind = arguments["kind"]?.string.flatMap(LiveCardKind.init(rawValue:))?.rawValue

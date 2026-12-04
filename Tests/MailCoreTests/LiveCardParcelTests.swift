@@ -223,6 +223,66 @@ import Testing
         let card = try #require(try Self.dhl(at: 0).card)
         #expect([card].matching(LiveCardQuery(company: "apple", kind: .delivery)).count == 1)
     }
+
+    // MARK: A carrier's mail linking to the Amazon order
+
+    static let amazonOrder = "402-2179800-4849941"
+    /// Amazon's "Track package" link, as it sits in Amazon's own redirect.
+    static let amazonTrack = "https://www.amazon.nl/gp/r.html?C=VPULNWVUGM5T&K=6GSL72ETXRUN&R=33RL9YTI09ML5&T=C&U=https%3A%2F%2Fwww.amazon.nl%2Fprogress-tracker%2Fpackage%3F_encoding%3DUTF8%26orderId%3D402-2179800-4849941%26packageIndex%3D0%26shipmentId%3DTG5DjPgt2%26vt%3DNOTIFICATIONS&H=PYWR4OD5Y0PJCSAMGI8UDHGALDIA"
+
+    /// Amazon's own card: all day on Friday, the items and the order number.
+    static func amazon(at offset: TimeInterval) throws -> LiveCardEvent {
+        try put([
+            "key": "amazon order 402-2179800 fri 4 dec", "title": "Headband", "start": "2026-12-04", "reference": amazonOrder,
+            "kind": "delivery", "watch_senders": ["amazon.nl"], "items": [["name": "Headband", "price": "€12"]],
+            "blocks": [
+                ["type": "header", "title": "Amazon", "status": "Arriving today", "subtitle": "Order \(amazonOrder)"],
+                ["type": "list", "rows": [["label": "Headband", "value": "€12"]]],
+            ] as [Any],
+        ], sender: "verzending-volgen@amazon.nl", conversation: "c-amazon", at: offset)
+    }
+
+    /// Dragonfly's card: a window that evening and its own tracking code, no order number given.
+    static func dragonfly(source: String, at offset: TimeInterval) throws -> LiveCardEvent {
+        try put([
+            "key": "dragonfly AMZNL000012345678", "title": "Parcel", "start": "2026-12-04T17:10:00+01:00",
+            "end": "2026-12-04T21:10:00+01:00", "kind": "delivery", "tracking_numbers": ["AMZNL000012345678"],
+            "blocks": [["type": "header", "title": "Amazon", "status": "Bezorgt vandaag", "subtitle": "Dragonfly"]] as [Any],
+        ], sender: "noreply@notifications.nl.dragonflyinternational.com", conversation: "c-dragonfly", at: offset, source: source)
+    }
+
+    @Test func amazonOrdersAreReadFromWrappedLinks() {
+        let html = #"<a href="\#(Self.amazonTrack.replacingOccurrences(of: "&", with: "&amp;"))">Volg je pakket</a>"#
+        #expect(LiveCard.amazonOrders(in: html) == [Self.amazonOrder])
+        // Wrapped once more by a carrier's click tracker.
+        let tracked = "https://notifications.nl.dragonflyinternational.com/CL0/"
+            + Self.amazonTrack.addingPercentEncoding(withAllowedCharacters: .alphanumerics)! + "/1/abc=258"
+        #expect(LiveCard.amazonOrders(in: tracked) == [Self.amazonOrder])
+        #expect(LiveCard.amazonOrders(in: "Bestelling #\(Self.amazonOrder) is onderweg") == [Self.amazonOrder])
+        #expect(LiveCard.amazonOrders(in: "Trackingcode # AMZNL000012345678").isEmpty)
+    }
+
+    /// Dragonfly's mail links to the Amazon order: its card gets the number, and the calendar
+    /// shows one card on that day, Amazon's items in Dragonfly's window, whichever came first.
+    @Test func aCarriersLinkToTheAmazonOrderJoinsTheCards() throws {
+        let dragonfly = try Self.dragonfly(source: #"<a href="\#(Self.amazonTrack)">Bekijk je bestelling</a>"#, at: Self.hour)
+        #expect(dragonfly.card?.has(reference: Self.amazonOrder) == true)
+        let amazon = try Self.amazon(at: 0)
+        let cards = LiveCardLedger.project([amazon, dragonfly])
+        #expect(cards.count == 1)
+        let card = try #require(cards.first)
+        #expect(card.title == "Headband" && card.logoDomain == "amazon.nl")
+        #expect(card.start == LiveCardInput.date("2026-12-04T17:10:00+01:00") && !card.isAllDay)
+        #expect(card.has(reference: "AMZNL000012345678"))
+        #expect(LiveCardLedger.project([dragonfly, amazon]).count == 1)
+    }
+
+    /// Mail naming two Amazon orders doesn't say which one the parcel is: no number is added.
+    @Test func twoAmazonOrdersInOneMailAddNothing() throws {
+        let dragonfly = try Self.dragonfly(source: "402-2179800-4849941 and 403-2649913-4180313", at: 0)
+        #expect(dragonfly.card?.references == nil)
+        #expect(LiveCardLedger.project([try Self.amazon(at: 0), dragonfly]).count == 2)
+    }
 }
 
 private extension MCPValue {

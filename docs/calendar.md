@@ -380,7 +380,12 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   numbers (`tracking`), given by the assistant from the shop's dispatch mail or the carrier's
   own. There's no list of carriers: mail naming a card's number (ten or more letters and
   digits, labelled or not, "Ihre Sendung 00340434…") reaches that card on the device, and the
-  rest of the delivery mail is sorted into Orders like any shop's. The carrier's mail gets a
+  rest of the delivery mail is sorted into Orders like any shop's. When a card's mail names
+  exactly one Amazon order number, in its words or inside its links (Amazon's "Track package"
+  link in a carrier's mail, unwrapped from the carrier's click tracker and Amazon's redirect),
+  Margin adds it to the card itself (`LiveCard.amazonOrders`), so a carrier's card that only
+  knows its own tracking code (Dragonfly's `AMZNL…`) joins Amazon's card on that day without
+  the assistant having to give the number. The carrier's mail gets a
   card of its own (its key, time, status, track link and the tracking number), even beside the
   shop's; when the shop's card is clearly the same parcel but has no number yet, the assistant
   adds it there. Each company's card moves on by its own events; when they're the same parcel

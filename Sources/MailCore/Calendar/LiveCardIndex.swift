@@ -86,6 +86,41 @@ extension LiveCard {
         }
         return found
     }
+
+    private static let webLink = try! NSRegularExpression(pattern: #"https?(?::|%3A)[^\s"'<>]+"#, options: [.caseInsensitive])
+
+    /// Amazon order numbers a mail names, as written: in its words, or inside its links even
+    /// when they're wrapped in another company's click tracker
+    /// (`…/CL0/https:%2F%2Fwww.amazon.nl%2Fgp%2Fr.html%3F…orderId%253D402-…`), so a carrier's
+    /// mail that links to the Amazon order says which order its parcel is.
+    public static func amazonOrders(in source: String) -> [String] {
+        var texts = [source]
+        let range = NSRange(source.startIndex..., in: source)
+        for match in webLink.matches(in: source, range: range) {
+            guard let r = Range(match.range, in: source) else { continue }
+            var link = String(source[r]).replacingOccurrences(of: "&amp;", with: "&")
+            for _ in 0..<3 {
+                guard let decoded = link.removingPercentEncoding, decoded != link else { break }
+                link = decoded
+                texts.append(link)
+            }
+        }
+        var found: [String] = []
+        for text in texts {
+            let range = NSRange(text.startIndex..., in: text)
+            for match in amazonOrder.matches(in: text, range: range) {
+                guard let r = Range(match.range, in: text) else { continue }
+                let number = String(text[r])
+                if !found.contains(where: { normalized($0) == normalized(number) }) { found.append(number) }
+            }
+        }
+        return found
+    }
+
+    static func isAmazonOrder(_ number: String) -> Bool {
+        let digits = normalized(number)
+        return digits.count == 17 && digits.allSatisfy(\.isNumber)
+    }
 }
 
 /// Small changes to a card, made by Margin itself rather than by putting the whole card again:

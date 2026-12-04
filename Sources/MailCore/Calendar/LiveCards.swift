@@ -20,7 +20,7 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     public var format: Int?
 
     /// Raise when the instructions change what a card holds (titles, header, progress…).
-    public static let currentFormat = 4
+    public static let currentFormat = 5
     /// An SF Symbol from `LiveCard.symbols`, so mail can't choose what's drawn.
     public var symbol: String
     public var start: Date

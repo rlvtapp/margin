@@ -29,6 +29,17 @@ public enum Changelog {
     /// Newest first. Add a release at the top when tagging a new version.
     public static var releases: [ChangelogRelease] {
         [
+            ChangelogRelease(version: "2026.12.6", isFix: true, changes: [
+                .init(symbol: "checkmark.circle", hue: 0,
+                      title: String(localized: "Tick off what's done", table: "Changelog-2026.12.6"),
+                      detail: String(localized: "Mark a delivery or booking done yourself, from its card's header or its last step.", table: "Changelog-2026.12.6")),
+                .init(symbol: "envelope.open", hue: 1,
+                      title: String(localized: "Newsletters open in full", table: "Changelog-2026.12.6"),
+                      detail: String(localized: "Mail from LinkedIn and some newsletters that opened blank now shows in full, with its pictures in shape.", table: "Changelog-2026.12.6")),
+                .init(symbol: "calendar", hue: 2,
+                      title: String(localized: "Smoother weeks", table: "Changelog-2026.12.6"),
+                      detail: String(localized: "Swiping to the next week and back in the calendar no longer stutters.", table: "Changelog-2026.12.6")),
+            ]),
             ChangelogRelease(version: "2026.12.3", changes: [
                 .init(symbol: "shippingbox", hue: 0,
                       title: String(localized: "Your orders at a glance", table: "Changelog-2026.12.3"),

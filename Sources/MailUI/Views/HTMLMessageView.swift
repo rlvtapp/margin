@@ -141,7 +141,7 @@ struct HTMLMessageView: View {
           html, body { margin: 0; padding: 0; background: \(ground); }
           body { font: 14px/1.55 -apple-system, system-ui, sans-serif; color: \(dark ? "#EDEDED" : "#1F1F1F");
                  overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; }
-          img { max-width: 100% !important; height: auto; }
+          img:not([style*="height" i]) { max-width: 100%; height: auto; }
           table { max-width: 100% !important; }
           pre { white-space: pre-wrap; }
           \(touch ? "body { font-size: 17px; padding: 4px 20px 20px; }" : "")

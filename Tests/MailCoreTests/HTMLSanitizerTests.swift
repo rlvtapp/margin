@@ -41,6 +41,15 @@ import Testing
         #expect(HTMLSanitizer.sanitize("<style>@media (prefers-color-scheme: dark) { body { color: #fff } }</style>").supportsDarkMode)
         #expect(!HTMLSanitizer.sanitize("<p>Plain</p>").supportsDarkMode)
     }
+
+    /// A combining mark immediately after `>` (such as LinkedIn's `\u{034F}&nbsp;` preheader spacer)
+    /// must not hide the `>` from the attribute scanner and corrupt the following `</div>`.
+    @Test func preservesClosingTagAfterCombiningMark() {
+        let input = "<div style=\"height:0;overflow:hidden\">\u{034F}&nbsp;</div><table><tr><td>Jobs</td></tr></table>"
+        let safe = HTMLSanitizer.sanitize(input, blockTrackers: true).html
+        #expect(safe.contains("</div><table>"))
+        #expect(!safe.contains("< div>"))
+    }
 }
 
 @Suite struct DarkModePictureTests {

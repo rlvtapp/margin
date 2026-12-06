@@ -1,4 +1,5 @@
 import Foundation
+import MailCore
 import Testing
 import WebKit
 @testable import MailUI
@@ -61,6 +62,38 @@ import WebKit
         webView.frame.size.height = 120
         try await Task.sleep(for: .milliseconds(100))
         #expect(try await number(HTMLWebCoordinator.fitScript, in: webView) >= 900)
+    }
+
+    /// Mail with a combining mark right after a hidden preheader's closing `>` (LinkedIn's
+    /// `\u{034F}&nbsp;` spacer) must keep its `</div>` intact so the rest of the mail stays visible.
+    @Test func preheaderWithCombiningMarkAfterTagCloseDoesNotHideBody() async throws {
+        let raw = """
+        <div style="visibility:hidden;height:0px;max-height:0;overflow:hidden">\u{034F}&nbsp;\u{034F}&nbsp;</div>
+        <table><tr><td><div style="height:600px">LinkedIn job alert</div></td></tr></table>
+        """
+        let safe = HTMLSanitizer.sanitize(raw, blockTrackers: true)
+        let webView = try await page(safe.html, width: 600)
+        webView.frame.size.height = 120
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(try await number(HTMLWebCoordinator.fitScript, in: webView) >= 600)
+    }
+
+    /// An image with an explicit inline height inside a narrower wrapper (such as LinkedIn's
+    /// 101×37 logo inside an 84px link or 64×64 logo inside a 48px cell) must not have its width
+    /// clamped without its height, which squishes it.
+    @Test func explicitHeightImagesAreNotSquishedByNarrowWrappers() async throws {
+        let mail = """
+        <a style="display:inline-block;width:84px">
+          <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='101' height='37'/%3E"
+               style="width:101px;height:37px" width="101" height="37">
+        </a>
+        """
+        let webView = try await page(mail, width: 600)
+        _ = try await number(HTMLWebCoordinator.fitScript, in: webView)
+        let w = try await number("document.querySelector('img').getBoundingClientRect().width", in: webView)
+        let h = try await number("document.querySelector('img').getBoundingClientRect().height", in: webView)
+        #expect(abs(w - 101) < 1)
+        #expect(abs(h - 37) < 1)
     }
 }
 

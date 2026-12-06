@@ -95,95 +95,99 @@ public enum HTMLSanitizer {
             + count(in: html, pattern: "@import\\s+[\"']\\s*(?:https?:)?//")
     }
 
-    /// Scans HTML start tags respecting quoted values and removes event-handler attributes (`on*`),
-    /// `srcdoc`, and neutralizes dangerous URL attributes without touching text outside tags or
-    /// harmless attribute values.
+    /// Scans HTML start tags by Unicode scalar (not grapheme cluster, so a combining mark like
+    /// U+034F right after `>` in preheader spacers cannot merge with `>` and hide the tag end),
+    /// respecting quoted values and removing event-handler attributes (`on*`), `srcdoc`, and
+    /// neutralizing dangerous URL attributes without touching text outside tags or harmless values.
     private static func sanitizeTagAttributes(_ html: String) -> String {
-        guard html.contains("<") else { return html }
+        let scalars = html.unicodeScalars
+        guard scalars.contains("<") else { return html }
         var output = ""
         output.reserveCapacity(html.count)
-        let end = html.endIndex
-        var cursor = html.startIndex
+        let end = scalars.endIndex
+        var cursor = scalars.startIndex
 
         while cursor < end {
-            guard let lt = html[cursor...].firstIndex(of: "<") else {
-                output.append(contentsOf: html[cursor...])
+            guard let lt = scalars[cursor...].firstIndex(of: "<") else {
+                output.unicodeScalars.append(contentsOf: scalars[cursor...])
                 break
             }
-            output.append(contentsOf: html[cursor..<lt])
-            let afterLT = html.index(after: lt)
-            guard afterLT < end, isASCIIAlpha(html[afterLT]) else {
-                output.append("<")
+            output.unicodeScalars.append(contentsOf: scalars[cursor..<lt])
+            let afterLT = scalars.index(after: lt)
+            guard afterLT < end, isASCIIAlpha(scalars[afterLT]) else {
+                output.unicodeScalars.append("<")
                 cursor = afterLT
                 continue
             }
             // Read tag name.
             var pos = afterLT
-            while pos < end, isTagNameChar(html[pos]) { pos = html.index(after: pos) }
-            output.append(contentsOf: html[lt..<pos])
+            while pos < end, isTagNameChar(scalars[pos]) { pos = scalars.index(after: pos) }
+            output.unicodeScalars.append(contentsOf: scalars[lt..<pos])
 
             // Parse attributes until `>` (respecting quoted attribute values).
             while pos < end {
-                let ch = html[pos]
-                if ch == ">" {
-                    output.append(">")
-                    pos = html.index(after: pos)
+                let sc = scalars[pos]
+                if sc == ">" {
+                    output.unicodeScalars.append(">")
+                    pos = scalars.index(after: pos)
                     break
                 }
-                if ch.isWhitespace || ch == "/" {
+                if isWhitespace(sc) || sc == "/" {
                     let sepStart = pos
-                    while pos < end, html[pos].isWhitespace || html[pos] == "/" {
-                        pos = html.index(after: pos)
+                    var sawSlash = false
+                    while pos < end, isWhitespace(scalars[pos]) || scalars[pos] == "/" {
+                        if scalars[pos] == "/" { sawSlash = true }
+                        pos = scalars.index(after: pos)
                     }
                     // Keep self-closing `/>` or plain whitespace; normalize slashes before attributes to space.
-                    if pos < end, html[pos] == ">" {
-                        output.append(contentsOf: html[sepStart..<pos])
-                    } else if html[sepStart..<pos].contains("/") {
-                        output.append(" ")
+                    if pos < end, scalars[pos] == ">" {
+                        output.unicodeScalars.append(contentsOf: scalars[sepStart..<pos])
+                    } else if sawSlash {
+                        output.unicodeScalars.append(" ")
                     } else {
-                        output.append(contentsOf: html[sepStart..<pos])
+                        output.unicodeScalars.append(contentsOf: scalars[sepStart..<pos])
                     }
                     continue
                 }
                 // Attribute name.
                 let attrStart = pos
                 while pos < end {
-                    let c = html[pos]
-                    if c == "=" || c == ">" || c == "/" || c.isWhitespace { break }
-                    pos = html.index(after: pos)
+                    let c = scalars[pos]
+                    if c == "=" || c == ">" || c == "/" || isWhitespace(c) { break }
+                    pos = scalars.index(after: pos)
                 }
-                let attrName = String(html[attrStart..<pos])
+                let attrName = String(scalars[attrStart..<pos])
                 let lowerName = attrName.lowercased()
 
                 // Optional whitespace before `=`.
                 var look = pos
-                while look < end, html[look].isWhitespace { look = html.index(after: look) }
+                while look < end, isWhitespace(scalars[look]) { look = scalars.index(after: look) }
 
                 var hasValue = false
-                var valueQuote: Character? = nil
+                var valueQuote: Unicode.Scalar? = nil
                 var valueInnerStart = pos
                 var valueInnerEnd = pos
                 var valueEnd = pos
                 var beforeValueEnd = pos
 
-                if look < end, html[look] == "=" {
+                if look < end, scalars[look] == "=" {
                     hasValue = true
-                    var valPos = html.index(after: look)
-                    while valPos < end, html[valPos].isWhitespace { valPos = html.index(after: valPos) }
+                    var valPos = scalars.index(after: look)
+                    while valPos < end, isWhitespace(scalars[valPos]) { valPos = scalars.index(after: valPos) }
                     beforeValueEnd = valPos
-                    if valPos < end, html[valPos] == "\"" || html[valPos] == "'" {
-                        let q = html[valPos]
+                    if valPos < end, scalars[valPos] == "\"" || scalars[valPos] == "'" {
+                        let q = scalars[valPos]
                         valueQuote = q
-                        valueInnerStart = html.index(after: valPos)
+                        valueInnerStart = scalars.index(after: valPos)
                         var qEnd = valueInnerStart
-                        while qEnd < end, html[qEnd] != q { qEnd = html.index(after: qEnd) }
+                        while qEnd < end, scalars[qEnd] != q { qEnd = scalars.index(after: qEnd) }
                         valueInnerEnd = qEnd
-                        valueEnd = qEnd < end ? html.index(after: qEnd) : qEnd
+                        valueEnd = qEnd < end ? scalars.index(after: qEnd) : qEnd
                     } else {
                         valueInnerStart = valPos
                         var uEnd = valPos
-                        while uEnd < end, !html[uEnd].isWhitespace && html[uEnd] != ">" {
-                            uEnd = html.index(after: uEnd)
+                        while uEnd < end, !isWhitespace(scalars[uEnd]) && scalars[uEnd] != ">" {
+                            uEnd = scalars.index(after: uEnd)
                         }
                         valueInnerEnd = uEnd
                         valueEnd = uEnd
@@ -192,38 +196,43 @@ public enum HTMLSanitizer {
                 }
 
                 let isEventHandler = hasValue && lowerName.hasPrefix("on") && lowerName.count > 2
-                    && lowerName.dropFirst(2).allSatisfy(isASCIIAlpha)
+                    && lowerName.unicodeScalars.dropFirst(2).allSatisfy(isASCIIAlpha)
                 if isEventHandler || lowerName == "srcdoc" {
-                    output.append(" ")
+                    output.unicodeScalars.append(" ")
                     continue
                 }
                 if hasValue, urlAttributeNames.contains(lowerName) {
-                    let rawValue = String(html[valueInnerStart..<valueInnerEnd])
+                    let rawValue = String(scalars[valueInnerStart..<valueInnerEnd])
                     if isDangerousURL(rawValue) {
-                        output.append(contentsOf: html[attrStart..<beforeValueEnd])
+                        output.unicodeScalars.append(contentsOf: scalars[attrStart..<beforeValueEnd])
                         if let q = valueQuote {
-                            output.append(q)
-                            output.append("#")
-                            output.append(q)
+                            output.unicodeScalars.append(q)
+                            output.unicodeScalars.append("#")
+                            output.unicodeScalars.append(q)
                         } else {
-                            output.append("#")
+                            output.unicodeScalars.append("#")
                         }
                         continue
                     }
                 }
-                output.append(contentsOf: html[attrStart..<pos])
+                output.unicodeScalars.append(contentsOf: scalars[attrStart..<pos])
             }
             cursor = pos
         }
         return output
     }
 
-    private static func isASCIIAlpha(_ ch: Character) -> Bool {
-        ch.isASCII && ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z"))
+    private static func isASCIIAlpha(_ sc: Unicode.Scalar) -> Bool {
+        (sc.value >= 0x61 && sc.value <= 0x7A) || (sc.value >= 0x41 && sc.value <= 0x5A)
     }
 
-    private static func isTagNameChar(_ ch: Character) -> Bool {
-        isASCIIAlpha(ch) || (ch.isASCII && ch.isNumber) || ch == "-" || ch == ":"
+    private static func isTagNameChar(_ sc: Unicode.Scalar) -> Bool {
+        isASCIIAlpha(sc) || (sc.value >= 0x30 && sc.value <= 0x39) || sc == "-" || sc == ":"
+    }
+
+    private static func isWhitespace(_ sc: Unicode.Scalar) -> Bool {
+        sc.value == 0x20 || sc.value == 0x09 || sc.value == 0x0A || sc.value == 0x0C || sc.value == 0x0D
+            || sc.properties.isWhitespace
     }
 
     static func neutralizingURLs(_ html: String) -> String {

@@ -62,7 +62,7 @@ enum LiveCardTools {
                       "items":{"type":"array","maxItems":200,"description":"What was ordered or booked, as data (the list block shows it): each with name, quantity, price as the mail writes it, and state.","items":{"type":"object","properties":{"name":{"type":"string"},"quantity":{"type":"integer"},"price":{"type":"string"},"state":{"type":"string","enum":["ordered","dispatched","out_for_delivery","delivered","cancelled","returned"]}},"required":["name"]}},
                       "total":{"type":"string","description":"The total as the mail writes it."},
                       "symbol":{"type":"string","enum":["shippingbox","box.truck","airplane","tram","car","bed.double","fork.knife","ticket","bag","cross.case","wrench.and.screwdriver","doc.text","creditcard","calendar","star"]},
-                      "start":{"type":"string","description":"ISO 8601 with offset; a date alone (2026-12-01) only when the mail gives no time. When it gives a window ('between 6 pm and 10 pm'), start is the window's start and end its end, not a whole day. The date or time the mail gives for the thing itself (delivery window, departure, booking), never when the mail was sent. When the mail gives none, don't put a card on."},
+                      "start":{"type":"string","description":"ISO 8601 with offset; a date alone (2026-12-01) only when the mail gives no time. When it gives a window ('between 6 pm and 10 pm'), start is the window's start and end its end, not a whole day. Relative days in the mail ('tomorrow', 'Monday', 'next Monday', 'this Friday', 'in 2 days') DO count: work out the exact YYYY-MM-DD date from the message's sent day/date. Never use the sent date itself as the delivery date; only skip when the mail gives no delivery or event day at all."},
                       "end":{"type":"string","description":"ISO 8601; the end of the window. Defaults to an hour after start."},
                       "all_day":{"type":"boolean"},
                       "conversation_ids":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":10,"description":"The conversations it comes from (from search_mail). Links must appear in them."},
@@ -120,7 +120,7 @@ extension MailModel {
                                       from: arguments["from"]?.string.flatMap(LiveCardInput.date), to: arguments["to"]?.string.flatMap(LiveCardInput.date))
             // Without a number or dates: what's coming and the last week, as before.
             if query.reference == nil, query.from == nil, query.to == nil { query.from = Date().addingTimeInterval(-7 * 86_400) }
-            return json(liveCards.matching(query).map(Self.cardJSON))
+            return json(liveCards.filter(isVisible).matching(query).map(Self.cardJSON))
         case "edit_calendar_card":
             let card = try cardToEdit(arguments)
             let source = await cardEventMail(arguments)
@@ -145,7 +145,7 @@ extension MailModel {
             guard !ids.isEmpty else { throw MCPToolError("“conversation_ids” needs the conversations the card comes from.") }
             // Updating a card: its older mail may have been archived since, and its links were
             // checked against that mail when they were first put on.
-            let existing = liveCards.first { LiveCard.normalized($0.key) == LiveCard.normalized(arguments["key"]?.string ?? "") }
+            let existing = liveCards.first { isVisible($0) && LiveCard.normalized($0.key) == LiveCard.normalized(arguments["key"]?.string ?? "") }
             var threads: [MailThread] = []
             for id in ids.prefix(10) {
                 do {
@@ -198,7 +198,7 @@ extension MailModel {
             }
         case "remove_calendar_card":
             let key = LiveCard.normalized(arguments["key"]?.string ?? "")
-            guard let card = liveCards.first(where: { LiveCard.normalized($0.key) == key }) else {
+            guard let card = liveCards.first(where: { isVisible($0) && LiveCard.normalized($0.key) == key }) else {
                 throw MCPToolError("No card with that key. Use list_calendar_cards.")
             }
             let source = await cardEventMail(arguments)
@@ -227,14 +227,19 @@ extension MailModel {
         return (from.map(\.date).max() ?? Date(), threads.map(\.id), from.map(\.id))
     }
 
+    private func isVisible(_ card: LiveCard) -> Bool {
+        card.accountID.map { !connectionSettings.hiddenAccounts.contains($0) } ?? true
+    }
+
     /// The card an edit is for: by key, or by order number and, for an order over several days, the day.
     func cardToEdit(_ arguments: [String: MCPValue]) throws -> LiveCard {
+        let visible = liveCards.filter(isVisible)
         if let key = arguments["key"]?.string.map(LiveCard.normalized), !key.isEmpty {
-            guard let card = liveCards.first(where: { LiveCard.normalized($0.key) == key }) else { throw MCPToolError("No card with that key. Use list_calendar_cards.") }
+            guard let card = visible.first(where: { LiveCard.normalized($0.key) == key }) else { throw MCPToolError("No card with that key. Use list_calendar_cards.") }
             return card
         }
         guard let reference = arguments["reference"]?.string else { throw MCPToolError("Give the card's key, or its order or booking number.") }
-        var cards = liveCards.matching(LiveCardQuery(reference: reference))
+        var cards = visible.matching(LiveCardQuery(reference: reference))
         if let day = arguments["day"]?.string.flatMap(LiveCardInput.date) {
             cards = cards.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
         }

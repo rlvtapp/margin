@@ -141,8 +141,17 @@ public struct SieveScript: Equatable, Sendable {
             uses.insert("fileinto")
             actions.append("fileinto \(quoted(folder));")
         }
-        var lines = ["# rule:[\(rule.title.replacingOccurrences(of: "\n", with: " "))]"]
-        lines.append((rule.isEnabled ? "if " : "if false # ") + test)
+        let safeTitle = rule.title
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\0", with: "")
+        var lines = ["# rule:[\(safeTitle)]"]
+        if rule.isEnabled {
+            lines.append("if " + test)
+        } else {
+            let disabledTests = tests.isEmpty ? ["false"] : ["false"] + tests
+            lines.append("if allof (" + disabledTests.joined(separator: ", ") + ")")
+        }
         lines.append("{")
         lines += actions.map { "\t" + $0 }
         lines.append("}")
@@ -150,7 +159,11 @@ public struct SieveScript: Equatable, Sendable {
     }
 
     static func quoted(_ text: String) -> String {
-        "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        let safe = text
+            .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\n", with: "")
+            .replacingOccurrences(of: "\0", with: "")
+        return "\"" + safe.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
     // MARK: Reading
@@ -351,6 +364,10 @@ enum SieveRuleReader {
         if let first = test.first, first == .word("allof") || first == .word("anyof") {
             guard test.count >= 3, test[1] == .symbol("("), test.last == .symbol(")") else { return false }
             tests = Array(test[2..<(test.count - 1)]).split(separator: .symbol(",")).map(Array.init)
+            if first == .word("allof"), tests.first == [.word("false")] {
+                rule.isEnabled = false
+                tests.removeFirst()
+            }
             // "Any of" only means the same as "all of" with a single test.
             if first == .word("anyof"), tests.count > 1 { return false }
         } else {

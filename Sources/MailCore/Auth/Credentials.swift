@@ -43,23 +43,44 @@ public struct Keychain: Sendable {
     private func memoryKey(_ key: String) -> String { service + "|" + key }
 
     public func save(_ value: String, key: String) throws {
-        delete(key: key)
-        defer { Self.memory.set(memoryKey(key), value) }
+        let data = Data(value.utf8)
         if synchronizes {
             // iCloud Keychain lives in the data protection keychain. A build that isn't signed
             // for it can't write there; the secret then stays on this device.
-            var item = base(key)
-            item[kSecUseDataProtectionKeychain as String] = true
-            item[kSecAttrSynchronizable as String] = true
-            item[kSecValueData as String] = Data(value.utf8)
-            item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-            if SecItemAdd(item as CFDictionary, nil) == errSecSuccess { return }
+            if upsert(key: key, data: data, synchronizable: true) == errSecSuccess {
+                deleteCopy(key: key, synchronizable: false)
+                Self.memory.set(memoryKey(key), value)
+                return
+            }
         }
-        var item = base(key)
-        item[kSecValueData as String] = Data(value.utf8)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(item as CFDictionary, nil)
+        let status = upsert(key: key, data: data, synchronizable: false)
         guard status == errSecSuccess else { throw KeychainError(status: status) }
+        if !synchronizes { deleteCopy(key: key, synchronizable: true) }
+        Self.memory.set(memoryKey(key), value)
+    }
+
+    private func upsert(key: String, data: Data, synchronizable: Bool) -> OSStatus {
+        var query = base(key)
+        query[kSecAttrSynchronizable as String] = synchronizable
+        if synchronizable { query[kSecUseDataProtectionKeychain as String] = true }
+        let accessible = synchronizable ? kSecAttrAccessibleAfterFirstUnlock : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let updates: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: accessible,
+        ]
+        let updated = SecItemUpdate(query as CFDictionary, updates as CFDictionary)
+        if updated != errSecItemNotFound { return updated }
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = accessible
+        return SecItemAdd(item as CFDictionary, nil)
+    }
+
+    private func deleteCopy(key: String, synchronizable: Bool) {
+        var query = base(key)
+        query[kSecAttrSynchronizable as String] = synchronizable
+        if synchronizable { query[kSecUseDataProtectionKeychain as String] = true }
+        SecItemDelete(query as CFDictionary)
     }
 
     public func read(key: String) -> String? {
@@ -140,9 +161,31 @@ public actor KeychainCredentials: CredentialSource {
     /// Refreshes under way, by account and kind: everyone who needs the same new token waits
     /// for the one request instead of each sending their own.
     private var refreshing: [String: Task<OAuthTokens, Error>] = [:]
+    /// Serializes Microsoft token refreshes per account across `oauth`/`push`/`profile`/`api` so
+    /// concurrent calls cannot race rotating refresh tokens.
+    private var microsoftRefreshActive: Set<UUID> = []
+    private var microsoftRefreshWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
     /// Refreshes that failed, and until when not to try again. Asking over and over is what
     /// makes Microsoft answer "client request loop" (AADSTS50196) and refuse every sign-in.
     private var paused: [String: (error: Error, until: Date)] = [:]
+
+    private func acquireMicrosoftRefreshLock(for accountID: UUID) async {
+        while microsoftRefreshActive.contains(accountID) {
+            await withCheckedContinuation { continuation in
+                microsoftRefreshWaiters[accountID, default: []].append(continuation)
+            }
+        }
+        microsoftRefreshActive.insert(accountID)
+    }
+
+    private func releaseMicrosoftRefreshLock(for accountID: UUID) {
+        microsoftRefreshActive.remove(accountID)
+        if var queue = microsoftRefreshWaiters[accountID], !queue.isEmpty {
+            let next = queue.removeFirst()
+            microsoftRefreshWaiters[accountID] = queue.isEmpty ? nil : queue
+            next.resume()
+        }
+    }
     private let refresh: @Sendable (OAuthClient, OAuthTokens) async throws -> OAuthTokens
     private let now: @Sendable () -> Date
 
@@ -215,6 +258,9 @@ public actor KeychainCredentials: CredentialSource {
         guard case .oauth(let provider, _) = account.auth else { return try await secret(for: account) }
         if provider == .google { return try await secret(for: account) }
         if let cached = pushTokens[account.id], !cached.isExpiring { return cached.accessToken }
+        await acquireMicrosoftRefreshLock(for: account.id)
+        defer { releaseMicrosoftRefreshLock(for: account.id) }
+        if let cached = pushTokens[account.id], !cached.isExpiring { return cached.accessToken }
         guard let stored = keychain.read(account: account.id, kind: "oauth"),
               let tokens = try? JSONDecoder().decode(OAuthTokens.self, from: Data(stored.utf8)),
               var client = oauth.client(for: .microsoft) else { throw MailError.missingCredentials }
@@ -232,22 +278,41 @@ public actor KeychainCredentials: CredentialSource {
     private func keepNewestRefreshToken(from fresh: OAuthTokens, for account: MailAccount) {
         guard let newest = fresh.refreshToken,
               let stored = keychain.read(account: account.id, kind: "oauth"),
-              var tokens = try? JSONDecoder().decode(OAuthTokens.self, from: Data(stored.utf8)),
-              tokens.refreshToken != newest,
-              let encoded = try? JSONEncoder().encode({ tokens.refreshToken = newest; return tokens }()) else { return }
-        try? keychain.save(String(decoding: encoded, as: UTF8.self), account: account.id, kind: "oauth")
+              var tokens = try? JSONDecoder().decode(OAuthTokens.self, from: Data(stored.utf8)) else { return }
+        let old = tokens.refreshToken
+        if old != newest {
+            tokens.refreshToken = newest
+            if let encoded = try? JSONEncoder().encode(tokens) {
+                try? keychain.save(String(decoding: encoded, as: UTF8.self), account: account.id, kind: "oauth")
+            }
+        }
+        if let old, newest != old,
+           var api = storedAPITokens(account), api.tokens.refreshToken == old {
+            api.tokens.refreshToken = newest
+            try? saveAPITokens(api, for: account)
+        }
     }
 
     /// The addresses a Microsoft 365 mailbox also receives at (its aliases), from the account's
     /// own profile; empty when Microsoft won't say (personal accounts, or no consent to read it).
     public func microsoftAliases(for account: MailAccount) async -> [String] {
-        guard case .oauth(.microsoft, _) = account.auth,
-              let stored = keychain.read(account: account.id, kind: "oauth"),
-              let tokens = try? JSONDecoder().decode(OAuthTokens.self, from: Data(stored.utf8)),
-              var client = oauth.client(for: .microsoft) else { return [] }
-        client.scopes = ["https://graph.microsoft.com/User.Read", "offline_access"]
-        guard let fresh = try? await refreshed(tokens, key: "\(account.id.uuidString).profile", with: client) else { return [] }
-        keepNewestRefreshToken(from: fresh, for: account)
+        guard case .oauth(.microsoft, _) = account.auth else { return [] }
+        let fresh: OAuthTokens?
+        do {
+            await acquireMicrosoftRefreshLock(for: account.id)
+            defer { releaseMicrosoftRefreshLock(for: account.id) }
+            guard let stored = keychain.read(account: account.id, kind: "oauth"),
+                  let tokens = try? JSONDecoder().decode(OAuthTokens.self, from: Data(stored.utf8)),
+                  var client = oauth.client(for: .microsoft) else { return [] }
+            client.scopes = ["https://graph.microsoft.com/User.Read", "offline_access"]
+            if let renewed = try? await refreshed(tokens, key: "\(account.id.uuidString).profile", with: client) {
+                keepNewestRefreshToken(from: renewed, for: account)
+                fresh = renewed
+            } else {
+                fresh = nil
+            }
+        }
+        guard let fresh else { return [] }
         guard var request = Optional(URLRequest(url: URL(string: "https://graph.microsoft.com/v1.0/me?$select=proxyAddresses")!)) else { return [] }
         request.setValue("Bearer \(fresh.accessToken)", forHTTPHeaderField: "Authorization")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
@@ -282,9 +347,13 @@ public actor KeychainCredentials: CredentialSource {
 
     /// A fresh access token for the account's contacts, calendar and rooms APIs.
     public func apiToken(for account: MailAccount) async throws -> String {
-        guard case .oauth(let provider, _) = account.auth, let stored = storedAPITokens(account) else {
+        guard case .oauth(let provider, _) = account.auth, let initial = storedAPITokens(account) else {
             throw MailError.missingCredentials
         }
+        if !initial.tokens.isExpiring { return initial.tokens.accessToken }
+        if provider == .microsoft { await acquireMicrosoftRefreshLock(for: account.id) }
+        defer { if provider == .microsoft { releaseMicrosoftRefreshLock(for: account.id) } }
+        guard let stored = storedAPITokens(account) else { throw MailError.missingCredentials }
         if !stored.tokens.isExpiring { return stored.tokens.accessToken }
         guard let client = oauth.client(for: provider, access: stored.access) else { throw MailError.missingCredentials }
         let key = "\(account.id.uuidString).api"
@@ -311,7 +380,14 @@ public actor KeychainCredentials: CredentialSource {
         case .token:
             guard let token = keychain.read(account: account.id, kind: "token") else { throw MailError.missingCredentials }
             return token
-        case .oauth:
+        case .oauth(let provider, _):
+            guard let initialStored = keychain.read(account: account.id, kind: "oauth"),
+                  let initialTokens = try? JSONDecoder().decode(OAuthTokens.self, from: Data(initialStored.utf8)) else {
+                throw MailError.missingCredentials
+            }
+            if !initialTokens.isExpiring { return initialTokens.accessToken }
+            if provider == .microsoft { await acquireMicrosoftRefreshLock(for: account.id) }
+            defer { if provider == .microsoft { releaseMicrosoftRefreshLock(for: account.id) } }
             guard let stored = keychain.read(account: account.id, kind: "oauth"),
                   let tokens = try? JSONDecoder().decode(OAuthTokens.self, from: Data(stored.utf8)) else {
                 throw MailError.missingCredentials

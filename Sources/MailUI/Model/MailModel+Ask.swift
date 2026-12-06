@@ -138,20 +138,24 @@ extension MailModel {
         Task { await apply(.markRead, to: threads, announce: false) }
     }
 
-    func recordAsk(_ question: String, answer: String, sources: [MailThread], isError: Bool = false, actions: [AskCalendarAction] = [], events: [AskEvent] = []) {
+    func recordAsk(_ question: String, answer: String, sources: [MailThread], isError: Bool = false,
+                   actions: [AskCalendarAction] = [], events: [AskEvent] = [], targetChatID: UUID?? = nil) {
         loadAskChatsIfNeeded()
+        let chatID = targetChatID ?? currentAskChatID
         let turn = AskTurn(question: question, answer: answer, isError: isError,
                            sources: sources.map { AskSource(threadID: $0.id, accountID: $0.accountID,
                                                             messages: $0.messages.map { var m = $0; m.body = nil; return m }) },
                            actions: actions.isEmpty ? nil : actions, events: events.isEmpty ? nil : events)
-        if let index = askChats.firstIndex(where: { $0.id == currentAskChatID }) {
+        if let chatID, let index = askChats.firstIndex(where: { $0.id == chatID }) {
             askChats[index].turns.append(turn)
             askChats[index].date = Date()
             let chat = askChats.remove(at: index)
             askChats.insert(chat, at: 0)
         } else {
             let chat = AskChat(turns: [turn])
-            currentAskChatID = chat.id
+            if targetChatID == nil || currentAskChatID == chatID {
+                currentAskChatID = chat.id
+            }
             askChats.insert(chat, at: 0)
         }
         if askChats.count > 50 { askChats.removeLast(askChats.count - 50) }
@@ -216,19 +220,35 @@ extension MailModel {
     /// Asks about specific conversations instead of searching for them.
     func ask(_ question: String, restrictedTo threads: [MailThread], shownAs label: String) {
         guard let intelligence else { return }
+        askTask?.cancel()
+        let targetChatID = currentAskChatID
+        let runID = UUID()
+        askRunID = runID
         assistantWork.insert("ask")
         askProgress = .reading(threads.count)
-        Task {
-            defer { assistantWork.remove("ask"); askProgress = nil }
+        askTask = Task {
+            defer {
+                if askRunID == runID {
+                    assistantWork.remove("ask")
+                    askProgress = nil
+                    askTask = nil
+                }
+            }
             let context = await askContext(threads)
+            guard !Task.isCancelled, askRunID == runID else { return }
             let me = accounts.first?.address ?? EmailAddress(address: "me@example.com")
             do {
-                let answer = try await intelligence.ask(question, about: context, me: me, style: askPreferences.style) { [weak self] text in
-                    await MainActor.run { self?.askProgress = .writing(text) }
+                let answer = try await intelligence.ask(question, about: context, me: me, style: askPreferences.style) { [weak self = self] text in
+                    await MainActor.run {
+                        guard let self, self.askRunID == runID else { return }
+                        self.askProgress = .writing(text)
+                    }
                 }
-                recordAsk(label, answer: answer.text, sources: threads)
+                guard !Task.isCancelled, askRunID == runID else { return }
+                recordAsk(label, answer: answer.text, sources: threads, targetChatID: .some(targetChatID))
             } catch {
-                recordAsk(label, answer: error.localizedDescription, sources: [], isError: true)
+                guard !Task.isCancelled, askRunID == runID else { return }
+                recordAsk(label, answer: error.localizedDescription, sources: [], isError: true, targetChatID: .some(targetChatID))
             }
         }
     }

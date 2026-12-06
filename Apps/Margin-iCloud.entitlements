@@ -4,11 +4,12 @@
 <dict>
 	<!-- Use these instead of Margin.entitlements when building with your own Apple developer
 	     team, to turn on "Sync with iCloud". See docs/icloud.md. -->
-	<!-- Not sandboxed: Margin is a direct download, so it can run Claude Code and Codex for
-	     the assistant. Its own defences: email HTML cleaned and shown without scripts, links
-	     limited to the web and mail, attachments marked as downloaded and apps and scripts
-	     never opened from mail (Tests/*/SafetyTests). Data from the sandboxed versions is
-	     moved over once (SandboxMigration). The keys below are the Hardened Runtime's. -->
+	<!-- Not sandboxed: Margin is a direct download, so it can run CLI assistants (Claude Code,
+	     Codex, Antigravity, Grok). Its own defences: email HTML cleaned and shown without scripts,
+	     links limited to the web and mail, attachments marked as downloaded, and apps and scripts
+	     never opened from mail (Tests/*/SafetyTests). Data from earlier sandboxed versions is
+	     moved over once (SandboxMigration). -->
+	<!-- Retained sandbox-era network and file keys (no-ops without com.apple.security.app-sandbox). -->
 	<key>com.apple.security.network.client</key>
 	<true/>
 	<!-- Files you choose: attaching them, and Save As for attachments. -->
@@ -17,6 +18,7 @@
 	<!-- Only for the MCP connection, which listens on 127.0.0.1 when turned on. -->
 	<key>com.apple.security.network.server</key>
 	<true/>
+	<!-- Hardened Runtime resource-access entitlements. -->
 	<!-- Only when you turn on contacts from the Contacts app, for address suggestions. -->
 	<key>com.apple.security.personal-information.addressbook</key>
 	<true/>

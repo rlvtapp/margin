@@ -103,11 +103,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    /// A Done or Trash still inside its undo window is sent first, but quitting never waits
-    /// more than a few seconds for a slow or unreachable server.
+    /// Pending sends, changes still inside their undo window, and unsent drafts are flushed first,
+    /// but quitting never waits more than a few seconds for a slow or unreachable server.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if snapshot != nil { return .terminateNow }
-        Relaunch.finish({ [model] in await model.flushPendingChange() }, atMost: .seconds(3)) {
+        Relaunch.finish({ [model] in await model.flushBeforeClosing() }, atMost: .seconds(3)) {
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -183,7 +183,6 @@ struct MarginCommands: Commands {
                 .keyboardShortcut("r", modifiers: [.command, .shift])
             Button("Forward") { model.startForward() }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
-            Divider()
             Divider()
             // The standard Mac mail keys, always there whichever single-key set is chosen.
             Button("Archive") { model.perform(.done) }

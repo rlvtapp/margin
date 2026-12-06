@@ -173,7 +173,8 @@ extension MailModel {
     func applyInboxRules() {
         let threads = inboxThreads(nil)
         let seenKey = "rules.seen"
-        var seen = Set(environment.defaults.stringArray(forKey: seenKey) ?? [])
+        var seenOrder = environment.defaults.stringArray(forKey: seenKey) ?? []
+        var seen = Set(seenOrder)
         let firstRun = environment.defaults.object(forKey: seenKey) == nil
         let blocked = blockedSenders, muted = mutedThreads, rules = mailRules
         var actions: [MailAction: [MailThread]] = [:]
@@ -185,7 +186,9 @@ extension MailModel {
         var leaving = Set<String>()
         for thread in threads {
             let message = thread.latest
-            guard seen.insert(message.id).inserted, !firstRun else { continue }
+            guard seen.insert(message.id).inserted else { continue }
+            seenOrder.append(message.id)
+            guard !firstRun else { continue }
             if blocked.contains(message.from.address.lowercased()) {
                 actions[.trash, default: []].append(thread); leaving.insert(thread.id); continue
             }
@@ -206,6 +209,10 @@ extension MailModel {
                 case .label(let name): addLabel(name, to: thread)
                 case .forward, .answer:
                     guard autoSends.count < Self.autoSendsPerRun, mayAutoSend(action, to: message, ruleID: rule.id) else { did = false; break }
+                    if case .answer = action {
+                        // Marked synchronously before awaiting send so duplicate messages in the same batch don't double-answer.
+                        ruleAnswers["\(rule.id.uuidString)|\(message.from.address.lowercased())"] = Date()
+                    }
                     autoSends.append((rule, action, thread))
                 case .quiet: break   // `isQuietByRule` keeps its alert away
                 }
@@ -216,8 +223,8 @@ extension MailModel {
               }
             }
         }
-        // Kept to a few thousand, which covers any inbox view.
-        environment.defaults.set(Array(seen.suffix(5000)), forKey: seenKey)
+        // Kept in arrival order to a few thousand, so older IDs are evicted rather than recent ones.
+        environment.defaults.set(Array(seenOrder.suffix(5000)), forKey: seenKey)
         if !done.isEmpty { ruleActivity = Array((done.reversed() + ruleActivity).prefix(Self.ruleActivityKept)) }
         if !autoSends.isEmpty { Task { await send(autoSends) } }
         guard !actions.isEmpty || !ruleMoves.isEmpty else { return }
@@ -288,7 +295,7 @@ extension MailModel {
             switch action {
             case .forward(let address):
                 let body = try? await provider.body(of: message)
-                let subject = "Fwd: " + (Subject.isReply(message.subject) ? String(message.subject.dropFirst(4)) : message.subject)
+                let subject = "Fwd: " + Self.strippingReplyPrefix(message.subject)
                 draft = Draft(from: account.address, to: EmailAddress.parseList(address) ?? [], subject: subject)
                 let original = ForwardedOriginal(message: message, body: body)
                 if original.html.isEmpty {

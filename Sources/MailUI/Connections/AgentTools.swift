@@ -271,7 +271,8 @@ extension MailModel {
     func runAgentTool(_ name: String, _ arguments: [String: MCPValue]) async throws -> String? {
         switch name {
         case "list_outbox":
-            return json(outbox.map { item -> [String: Any] in
+            let visibleIDs = Set(visibleAccounts.map(\.id))
+            return json(outbox.filter { visibleIDs.contains($0.accountID) }.map { item -> [String: Any] in
                 [
                     "id": item.id.uuidString, "mailbox": account(item.accountID)?.label ?? "",
                     "to": item.draft.to.map(\.headerValue).joined(separator: ", "), "subject": item.draft.subject,
@@ -335,8 +336,10 @@ extension MailModel {
             agentJunk = found
             // Senders and subjects only: what's inside Junk never goes to AI apps.
             return json(found.sorted { $0.date > $1.date }.map { thread -> [String: Any] in
-                ["id": thread.id, "mailbox": account(thread.accountID)?.label ?? "", "from": thread.latest.from.headerValue,
-                 "subject": thread.subject, "date": ISO8601DateFormatter().string(from: thread.date)]
+                let code = signInCode(in: thread)
+                let subject = code.map { Self.hidingCode($0, in: thread.subject) } ?? thread.subject
+                return ["id": thread.id, "mailbox": account(thread.accountID)?.label ?? "", "from": thread.latest.from.headerValue,
+                        "subject": subject, "date": ISO8601DateFormatter().string(from: thread.date)]
             })
         case "not_spam":
             guard case .array(let values)? = arguments["ids"] else { throw MCPToolError("“ids” is needed: ids from list_spam.") }
@@ -557,6 +560,7 @@ extension MailModel {
         for message in thread.messages {
             guard let attachment = body(of: message, in: thread)?.attachments.first(where: { $0.filename == wanted }) else { continue }
             let url = try await attachmentFile(attachment, of: message, in: thread)
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
             let type = attachment.mimeType.lowercased()
             var text: String?
             if type.hasPrefix("text/") || type.contains("json") || type.contains("csv") || type.contains("xml") {
@@ -629,6 +633,7 @@ extension MailModel {
             // A picture can show a sign-in code, and those never go to AI apps.
             guard signInCode(in: thread) == nil else { throw MCPToolError("This conversation has a sign-in code, so its pictures aren't shared.") }
             let url = try await attachmentFile(attachment, of: message, in: thread)
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
             guard let original = try? Data(contentsOf: url), let small = ImageResizer.resized(original, maxPixels: 1568, asJPEG: true) else { return nil }
             var words = await AskAttachment.recognizeText(url) ?? ""
             if let code = signInCode(in: thread) { words = Self.hidingCode(code, in: words) }

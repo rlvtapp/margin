@@ -272,7 +272,7 @@ extension MailModel {
                 guard let date = ISO8601DateFormatter().date(from: text) ?? Self.looseDate(text), date > Date() else {
                     throw MCPToolError("“send_at” must be a future ISO 8601 date and time.")
                 }
-                schedule(state, at: date, isReply: arguments["reply_to_id"]?.string != nil)
+                schedule(state, at: date, isReply: arguments["reply_to_id"]?.string != nil, clearComposer: false)
                 return "Scheduled for \(date.formatted()). It's in list_outbox."
             }
             guard await send(state) else { throw MCPToolError(notice?.text ?? "Sending failed.") }
@@ -378,11 +378,17 @@ extension MailModel {
 
     func composeState(_ arguments: [String: MCPValue]) throws -> ComposeState {
         var state: ComposeState
-        if let id = arguments["reply_to_id"]?.string, let thread = (inboxThreads(nil) + folder).first(where: { $0.id == id }),
-           let account = account(thread.accountID) {
+        if let id = arguments["reply_to_id"]?.string {
+            guard let thread = (inboxThreads(nil) + folder + visibleThreads).first(where: { $0.id == id && isVisible($0) }),
+                  let account = account(thread.accountID), visibleAccounts.contains(where: { $0.id == account.id }) else {
+                throw MCPToolError("No conversation with that id is loaded. Find it with search_mail first.")
+            }
             state = ComposeState(account: account, draft: Draft.reply(to: thread, from: account.address))
         } else {
-            state = ComposeState(account: currentAccount)
+            guard let defaultAccount = visibleAccounts.first(where: { $0.id == currentAccount.id }) ?? visibleAccounts.first else {
+                throw MCPToolError("No mailboxes are shared with AI apps.")
+            }
+            state = ComposeState(account: defaultAccount)
         }
         // From a mailbox, or one of its send-as addresses.
         if let from = arguments["from"]?.string {
@@ -423,7 +429,12 @@ extension MailModel {
     }
 
     private func openDraft(_ arguments: [String: MCPValue]) throws {
-        compose = try composeState(arguments)
+        let state = try composeState(arguments)
+        // Preserve any unsaved compose work in Drafts instead of wiping it.
+        if let existing = compose, existing.hasContent, !isComposePutAway {
+            saveToDrafts(existing)
+        }
+        compose = state
         #if canImport(AppKit)
         NSApplication.shared.activate()
         #endif
@@ -432,17 +443,20 @@ extension MailModel {
     // MARK: JSON
 
     func summaryJSON(_ thread: MailThread) -> [String: Any] {
-        [
+        let code = signInCode(in: thread)
+        let subject = code.map { Self.hidingCode($0, in: thread.subject) } ?? thread.subject
+        let preview = code.map { Self.hidingCode($0, in: thread.latest.snippet) } ?? thread.latest.snippet
+        return [
             "id": thread.id,
             "mailbox": account(thread.accountID)?.label ?? "",
-            "subject": thread.subject,
+            "subject": subject,
             "from": thread.latest.from.headerValue,
             "date": ISO8601DateFormatter().string(from: thread.date),
             "messages": thread.messages.count,
             "unread": thread.isUnread,
             "starred": thread.isStarred,
             "labels": labels(for: thread),
-            "preview": thread.latest.snippet,
+            "preview": preview,
         ]
     }
 
@@ -469,14 +483,20 @@ extension MailModel {
             if let html = body?.html, HTMLText.keepingCents(html) != html { text = String(HTMLText.plain(html).prefix(20_000)) }
             // Sign-in codes never go to AI apps.
             if let code { text = Self.hidingCode(code, in: text) }
-            return [
+            var item: [String: Any] = [
                 "from": message.from.headerValue,
                 "to": message.to.map(\.headerValue).joined(separator: ", "),
                 "cc": message.cc.map(\.headerValue).joined(separator: ", "),
-                "date": ISO8601DateFormatter().string(from: message.date),
+                "date": Self.iso(message.date),
+                "day": "\(Self.weekday(message.date)), \(Self.day(message.date))",
                 "text": text,
                 "attachments": (body?.attachments ?? []).map(\.filename),
             ]
+            if let html = body?.html {
+                let links = LiveCardPictures.actionLinks(in: html)
+                if !links.isEmpty { item["links"] = links.map { ["label": $0.label, "url": $0.url] } }
+            }
+            return item
         }
         return result
     }

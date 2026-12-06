@@ -41,7 +41,7 @@ private struct RowSwipe: ViewModifier {
             .background(alignment: .trailing) {
                 if offset < 0 { actions(trailing, edge: .trailing).frame(width: -offset) }
             }
-            .background { SwipeCatcher(began: began, changed: changed, ended: ended) }
+            .background { SwipeCatcher(began: began, changed: changed, ended: ended, close: close) }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             // A click on an open row closes it instead of opening the conversation.
             .overlay {
@@ -51,7 +51,10 @@ private struct RowSwipe: ViewModifier {
                         .onTapGesture { close() }
                 }
             }
-            .onChange(of: thread.id) { _, _ in offset = 0 }
+            .onChange(of: thread.id) { _, _ in
+                offset = 0
+                pastFull = false
+            }
             // Told to the row's hover buttons, which stay away while the swipe actions show.
             .preference(key: RowSwipeIsOpen.self, value: offset != 0)
     }
@@ -86,22 +89,25 @@ private struct RowSwipe: ViewModifier {
         // Past the end it gets heavier, so the edge is felt.
         let limit = width * 0.85
         if abs(next) > limit { next = (next > 0 ? 1 : -1) * (limit + (abs(next) - limit) * 0.2) }
-        // A light interactive spring evens out the trackpad's uneven steps.
-        withAnimation(.interactiveSpring(response: 0.14, dampingFraction: 0.9)) { offset = next }
+        // 1:1 with the trackpad while dragging; spring only when settling or expanding full-swipe.
+        offset = next
         let past = abs(next) > fullDistance
         if past != pastFull {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             withAnimation(.spring(response: 0.22, dampingFraction: 0.82)) { pastFull = past }
         }
     }
 
-    private func ended() {
+    private func ended(_ velocity: CGFloat) {
         let list = offset > 0 ? leading : trailing
         if pastFull, let first = list.first {
             run(first)
             return
         }
         let open = offset > 0 ? openLeading : openTrailing
-        let staysOpen = abs(offset) > open * 0.5
+        let flickedOpen = abs(velocity) > 8 && offset * velocity > 0 && abs(offset) > open * 0.2
+        let flickedClosed = abs(velocity) > 8 && offset * velocity < 0
+        let staysOpen = !flickedClosed && (abs(offset) > open * 0.45 || flickedOpen)
         withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
             offset = staysOpen ? (offset > 0 ? open : -open) : 0
         }
@@ -199,12 +205,131 @@ private struct SwipeTile: View {
     private var color: Color { action.color }
 }
 
+/// One shared scroll-wheel monitor for every visible row: avoids installing dozens of local
+/// `NSEvent` monitors, keeps only one row open at a time, and clears momentum state cleanly.
+@MainActor
+private final class RowSwipeDispatcher {
+    static let shared = RowSwipeDispatcher()
+    private var views: [ObjectIdentifier: WeakCatcher] = [:]
+    private var monitor: Any?
+    private weak var active: SwipeCatcher.CatcherView?
+    private weak var openRow: SwipeCatcher.CatcherView?
+    private weak var swipeWindow: NSWindow?
+    private var sideways: Bool?
+    private var total = CGSize.zero
+    private var lastDX: CGFloat = 0
+
+    private final class WeakCatcher {
+        weak var view: SwipeCatcher.CatcherView?
+        init(_ view: SwipeCatcher.CatcherView) { self.view = view }
+    }
+
+    func register(_ view: SwipeCatcher.CatcherView) {
+        views[ObjectIdentifier(view)] = WeakCatcher(view)
+        if monitor == nil {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+                nonisolated(unsafe) let event = event
+                let keep = MainActor.assumeIsolated { RowSwipeDispatcher.shared.handle(event) }
+                return keep ? nil : event
+            }
+        }
+    }
+
+    func unregister(_ view: SwipeCatcher.CatcherView) {
+        views.removeValue(forKey: ObjectIdentifier(view))
+        if active === view { active = nil; sideways = nil; swipeWindow = nil }
+        if openRow === view { openRow = nil }
+        if views.isEmpty, let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+    }
+
+    private func handle(_ event: NSEvent) -> Bool {
+        guard event.hasPreciseScrollingDeltas, let window = event.window else {
+            sideways = nil
+            swipeWindow = nil
+            return false
+        }
+        if !event.momentumPhase.isEmpty {
+            let over = event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled)
+            let sameWindow = swipeWindow === window
+            let swallow = active == nil && sideways == true && sameWindow
+            if over || !sameWindow {
+                sideways = nil
+                swipeWindow = nil
+            }
+            return swallow
+        }
+        if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
+            sideways = nil
+            swipeWindow = nil
+            total = .zero
+            lastDX = 0
+            active = views.values.compactMap(\.view).first { view in
+                view.window === window && !view.isHiddenOrHasHiddenAncestor
+                    && view.visibleRect.contains(view.convert(event.locationInWindow, from: nil))
+            }
+            if let openRow, openRow !== active { openRow.close(); self.openRow = nil }
+            active?.began()
+            return false
+        }
+        guard let active, active.window === window else {
+            if event.phase.isEmpty || event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+                self.active = nil
+                sideways = nil
+                swipeWindow = nil
+            }
+            return false
+        }
+        if event.phase.contains(.changed) {
+            let flip: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+            let dx = event.scrollingDeltaX * flip
+            total.width += dx
+            total.height += event.scrollingDeltaY
+            if sideways == nil, hypot(total.width, total.height) > 6 {
+                sideways = abs(total.width) > abs(total.height) * 1.4
+                if sideways == false, let openRow {
+                    openRow.close()
+                    self.openRow = nil
+                }
+            }
+            guard sideways == true else { return false }
+            lastDX = dx
+            active.changed(total.width)
+            return true
+        }
+        if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+            let current = active
+            self.active = nil
+            guard sideways == true else {
+                sideways = nil
+                swipeWindow = nil
+                return false
+            }
+            if event.phase.contains(.cancelled) {
+                sideways = nil
+                swipeWindow = nil
+            } else {
+                swipeWindow = window
+            }
+            openRow = current
+            current.ended(lastDX)
+            return true
+        }
+        sideways = nil
+        swipeWindow = nil
+        return false
+    }
+}
+
 /// Watches the trackpad for a sideways two-finger swipe that starts over this row, and keeps
 /// it from scrolling the list; anything mostly up and down passes through untouched.
 private struct SwipeCatcher: NSViewRepresentable {
     let began: () -> Void
     let changed: (CGFloat) -> Void
-    let ended: () -> Void
+    let ended: (CGFloat) -> Void
+    let close: () -> Void
 
     func makeNSView(context: Context) -> CatcherView { CatcherView() }
 
@@ -212,67 +337,24 @@ private struct SwipeCatcher: NSViewRepresentable {
         view.began = began
         view.changed = changed
         view.ended = ended
+        view.close = close
     }
 
     final class CatcherView: NSView {
         var began: () -> Void = {}
         var changed: (CGFloat) -> Void = { _ in }
-        var ended: () -> Void = {}
-        private var monitor: Any?
-        private var tracking = false
-        /// nil until the swipe has moved enough to tell sideways from up and down.
-        private var sideways: Bool?
-        private var total = CGSize.zero
+        var ended: (CGFloat) -> Void = { _ in }
+        var close: () -> Void = {}
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                nonisolated(unsafe) let event = event
-                let keep = MainActor.assumeIsolated { self?.takes(event) ?? false }
-                return keep ? nil : event
-            }
+            if window != nil { RowSwipeDispatcher.shared.register(self) } else { RowSwipeDispatcher.shared.unregister(self) }
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-        /// Whether this row keeps the event (a sideways swipe over it) instead of the list.
-        private func takes(_ event: NSEvent) -> Bool {
-            guard event.window === window, event.hasPreciseScrollingDeltas else { return false }
-            // The coasting after the fingers lift belongs to whoever had the swipe.
-            if event.momentumPhase != [] { return tracking == false && sideways == true }
-            if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
-                tracking = bounds.contains(convert(event.locationInWindow, from: nil))
-                sideways = nil
-                total = .zero
-                if tracking { began() }
-                return false
-            }
-            guard tracking else { return false }
-            if event.phase.contains(.changed) {
-                // Content follows the fingers whichever way the scroll direction is set.
-                let flip: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
-                total.width += event.scrollingDeltaX * flip
-                total.height += event.scrollingDeltaY
-                if sideways == nil, hypot(total.width, total.height) > 6 {
-                    sideways = abs(total.width) > abs(total.height) * 1.4
-                }
-                guard sideways == true else { return false }
-                changed(total.width)
-                return true
-            }
-            if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
-                tracking = false
-                guard sideways == true else { return false }
-                ended()
-                return true
-            }
-            return false
-        }
-
         isolated deinit {
-            if let monitor { NSEvent.removeMonitor(monitor) }
+            RowSwipeDispatcher.shared.unregister(self)
         }
     }
 }

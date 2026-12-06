@@ -83,7 +83,7 @@ struct CommandPalette: View {
             if !model.paletteSeed.isEmpty { query = model.paletteSeed; model.paletteSeed = "" }
         }
         .onChange(of: query) { _, _ in highlighted = 0 }
-        .onKeyPress(.downArrow) { highlighted = min(highlighted + 1, commands.count - 1); return .handled }
+        .onKeyPress(.downArrow) { highlighted = max(0, min(highlighted + 1, commands.count - 1)); return .handled }
         .onKeyPress(.upArrow) { highlighted = max(highlighted - 1, 0); return .handled }
         .onKeyPress(.escape) { close(); return .handled }
     }
@@ -124,11 +124,37 @@ struct CommandPalette: View {
 
     static func matches(_ text: String, _ query: String) -> Bool { score(text, query) != nil }
 
-    /// A command's fit: by its title, or a little lower by one of its other words.
+    /// A command's fit: by its title, its English title (for people typing English in another
+    /// language), one of its other words, or typed words spread across its title and other words
+    /// ("find orders", "find packages").
     static func score(_ command: MailCommand, _ typed: String) -> Int? {
         let byTitle = score(command.title, typed)
+        let byEnglish = command.englishTitle != command.title ? score(command.englishTitle, typed).map { $0 - 50 } : nil
         let byWord = command.keywords.compactMap { score($0, typed) }.max().map { $0 - 150 }
-        return [byTitle, byWord].compactMap { $0 }.max()
+        let byParts = crossFieldScore(command, typed)
+        return [byTitle, byEnglish, byWord, byParts].compactMap { $0 }.max()
+    }
+
+    /// Multi-word queries whose words land across the title and keywords ("find orders", "find
+    /// parcels", "refresh deliveries").
+    private static func crossFieldScore(_ command: MailCommand, _ typed: String) -> Int? {
+        let parts = words(in: typed)
+        guard parts.count > 1 else { return nil }
+        var pool = words(in: command.title)
+        if command.englishTitle != command.title { pool += words(in: command.englishTitle) }
+        for keyword in command.keywords { pool += words(in: keyword) }
+        if parts.allSatisfy({ part in pool.contains { $0.hasPrefix(part) } }) { return 550 }
+        if parts.allSatisfy({ part in pool.contains { starts($0, with: part) } }) { return 525 }
+        return nil
+    }
+
+    private static func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    private static func words(in text: String) -> [String] {
+        folded(text).split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 
     /// A typed word starts a title's word, allowing for another ending: "delivery" finds
@@ -144,16 +170,16 @@ struct CommandPalette: View {
     /// words' initials ("md" for Mark done), and last letters in order close together ("mkd").
     /// Letters scattered across a long title don't count: they matched nearly everything.
     static func score(_ title: String, _ typed: String) -> Int? {
-        let text = title.lowercased()
-        let query = typed.lowercased().trimmingCharacters(in: .whitespaces)
+        let text = folded(title)
+        let query = folded(typed)
         guard !query.isEmpty else { return 0 }
         if text == query { return 1000 }
         if text.hasPrefix(query) { return 900 }
         let words = text.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         if let index = words.firstIndex(where: { $0.hasPrefix(query) }) { return 800 - min(index, 50) }
-        let parts = query.split(separator: " ").map(String.init)
+        let parts = query.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         if parts.count > 1, parts.allSatisfy({ part in words.contains { $0.hasPrefix(part) } }) { return 700 }
-        if parts.allSatisfy({ part in words.contains { starts($0, with: part) } }) { return 650 }
+        if !parts.isEmpty, parts.allSatisfy({ part in words.contains { starts($0, with: part) } }) { return 650 }
         if query.count >= 3, text.contains(query) { return 600 }
         if query.count >= 2, !query.contains(" "), String(words.compactMap(\.first)).hasPrefix(query) { return 500 }
         // Letters in order, starting a word and close together.

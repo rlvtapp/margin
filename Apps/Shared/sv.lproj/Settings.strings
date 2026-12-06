@@ -437,7 +437,9 @@
 "Show mail as" = "Visa e-post som";
 "Show this mailbox's calendar" = "Visa brevlådans kalender";
 "Sign In Again…" = "Logga in igen…";
+"Sign In…" = "Logga in…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Logga in igen för att fortsätta få mejl. Margin ber om allt det behöver på en gång.";
+"Sign in needed" = "Inloggning krävs";
 "Sign-in codes" = "Inloggningskoder";
 "Signature" = "Signatur";
 "Signature %lld" = "Signatur %lld";
@@ -446,6 +448,7 @@
 "Signatures" = "Signaturer";
 "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu." = "Signaturer kan ha formatering, länkar och bilder, och skickas som du ser dem. Välj en annan medan du skriver i signaturmenyn.";
 "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures." = "Signaturer för alla inkorgar, en arbetsyta eller en inkorg, med formatering och bilder.";
+"Signing in in your browser…" = "Loggar in i webbläsaren…";
 "Single keys" = "Enskilda tangenter";
 "Single keys and swipes for the message list." = "Enskilda tangenter och svepningar för meddelandelistan.";
 "Single-key shortcuts (E, R, J, K…)" = "Kortkommandon med en tangent (E, R, J, K…)";
@@ -485,6 +488,7 @@
 "Sync Now" = "Synkronisera nu";
 "Sync with iCloud" = "Synkronisera med iCloud";
 "Synced %@" = "Synkroniserat %@";
+"System (%@)" = "System (%@)";
 "Templates" = "Mallar";
 "Text" = "Text";
 "Text size" = "Textstorlek";

@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "Yanıt verip vermemeye onların e-posta uygulaması ya da sunucusu karar verir.";
 "Receipts" = "Bildirimler";
 "Read receipt and delivery report" = "Okundu bilgisi ve teslim raporu";
+"Earlier mail" = "Önceki e-posta";
+"Hide the earlier mail" = "Önceki e-postayı gizle";
+"Leave Out" = "Hariç Tut";
+"On %@, %@ wrote:" = "%@ tarihinde %@ yazdı:";
+"Send the reply without the earlier mail" = "Yanıtı önceki e-posta olmadan gönder";
+"Show the earlier mail sent along with this reply" = "Bu yanıtla birlikte gönderilen önceki e-postayı göster";

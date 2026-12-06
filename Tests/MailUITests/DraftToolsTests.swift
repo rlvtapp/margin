@@ -16,10 +16,19 @@ import Testing
 
     @Test func offersTheDraftingTools() async {
         let model = MailModel(environment: .preview())
-        let names = await MailToolbox(model: model).tools().map(\.name)
-        #expect(names.contains("save_draft"))
-        #expect(names.contains("update_draft"))
-        #expect(names.contains("get_writing_style"))
+        let readOnly = await MailToolbox(model: model).tools().map(\.name)
+        #expect(!readOnly.contains("save_draft"))
+        #expect(!readOnly.contains("update_draft"))
+        #expect(!readOnly.contains("delete_draft"))
+        #expect(readOnly.contains("list_drafts"))
+        #expect(readOnly.contains("get_writing_style"))
+
+        model.connectionSettings.allowChanges = true
+        let withChanges = await MailToolbox(model: model).tools().map(\.name)
+        #expect(withChanges.contains("save_draft"))
+        #expect(withChanges.contains("update_draft"))
+        #expect(withChanges.contains("delete_draft"))
+        #expect(withChanges.contains("get_writing_style"))
     }
 }
 

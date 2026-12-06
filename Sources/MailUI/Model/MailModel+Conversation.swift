@@ -41,14 +41,16 @@ extension MailModel {
         guard !environment.isPreview, let sent = mailboxes[account.id]?.first(where: { $0.role == .sent }) else { return }
         await loadSavedSentMail(for: account)
         if let loaded = sentMailLoaded[account.id], Date().timeIntervalSince(loaded) < 120 { return }
-        sentMailLoaded[account.id] = Date()
+        guard loadingSentMail.insert(account.id).inserted else { return }
+        defer { loadingSentMail.remove(account.id) }
         guard let provider = try? provider(for: account), let threads = try? await provider.threads(in: sent, limit: 200) else { return }
+        sentMailLoaded[account.id] = Date()
         let fresh = threads.flatMap(\.messages)
         let before = sentMail[account.id] ?? []
         // Keep what was just sent from here until the server's Sent has its own copy.
         let pending = (sentMail[account.id] ?? []).filter { local in
             local.messageID?.hasPrefix(Self.localSentPrefix) == true && Date().timeIntervalSince(local.date) < 600
-                && !fresh.contains { $0.subject == local.subject && abs($0.date.timeIntervalSince(local.date)) < 300 }
+                && !fresh.contains { Self.matchesLocalSent($0, local: local) }
         }
         sentMail[account.id] = fresh + pending
         // The newest 200 only: older Sent mail saved here (scrolled to, or downloaded in the
@@ -56,6 +58,24 @@ extension MailModel {
         await environment.cache.saveThreads(threads, account: account.id, mailbox: sent.id, limit: 200)
         await keepWrittenTexts(of: before, in: fresh, account: account.id)
         learnSenderName(from: fresh, account: account)
+    }
+
+    /// Whether a server Sent message corresponds to a locally synthesized sent copy.
+    nonisolated static func matchesLocalSent(_ remote: MailMessage, local: MailMessage) -> Bool {
+        guard remote.subject == local.subject, abs(remote.date.timeIntervalSince(local.date)) < 300 else { return false }
+        let localRecipients = Set((local.to + local.cc).map { $0.address.lowercased() })
+        let remoteRecipients = Set((remote.to + remote.cc).map { $0.address.lowercased() })
+        if !localRecipients.isEmpty, !remoteRecipients.isEmpty, localRecipients != remoteRecipients {
+            return false
+        }
+        let localPrefix = local.snippet.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40)
+        let remotePrefix = remote.snippet.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40)
+        if !localPrefix.isEmpty, !remotePrefix.isEmpty,
+           localPrefix.caseInsensitiveCompare(remotePrefix) != .orderedSame,
+           !remote.snippet.localizedCaseInsensitiveContains(localPrefix.prefix(20)) {
+            return false
+        }
+        return true
     }
 
     /// A mailbox without a sender name takes the one its own Sent mail goes out under (the most
@@ -240,7 +260,7 @@ extension MailModel {
     func keepWrittenTexts(of local: [MailMessage], in fresh: [MailMessage], account: UUID) async {
         for written in local where written.messageID?.hasPrefix(Self.localSentPrefix) == true {
             guard let body = written.body,
-                  let copy = fresh.first(where: { $0.subject == written.subject && abs($0.date.timeIntervalSince(written.date)) < 300 }) else { continue }
+                  let copy = fresh.first(where: { Self.matchesLocalSent($0, local: written) }) else { continue }
             let key = Self.bodyKey(account, copy.id)
             guard bodies[key] == nil, await environment.cache.body(of: copy.id, account: account) == nil else { continue }
             bodies[key] = body

@@ -28,6 +28,7 @@ public enum CalendarTimeZones {
     /// The `VTIMEZONE` definitions in a calendar, by `TZID`.
     static func definitions(in lines: [String]) -> [String: ZoneRules] {
         var result: [String: ZoneRules] = [:]
+        var inTimeZone = false
         var tzid: String?
         var observances: [ZoneRules.Observance] = []
         var current: [String: String]?
@@ -35,19 +36,25 @@ public enum CalendarTimeZones {
         for line in lines {
             let upper = line.uppercased()
             switch upper {
-            case "BEGIN:VTIMEZONE": tzid = nil; observances = []
-            case "END:VTIMEZONE":
-                if let tzid, !observances.isEmpty { result[tzid] = ZoneRules(observances: observances) }
+            case "BEGIN:VTIMEZONE":
+                inTimeZone = true
                 tzid = nil
-            case "BEGIN:STANDARD", "BEGIN:DAYLIGHT": current = [:]; isDaylight = upper == "BEGIN:DAYLIGHT"
-            case "END:STANDARD", "END:DAYLIGHT":
+                observances = []
+                current = nil
+            case "END:VTIMEZONE":
+                if inTimeZone, let tzid, !observances.isEmpty { result[tzid] = ZoneRules(observances: observances) }
+                inTimeZone = false
+                tzid = nil
+                current = nil
+            case "BEGIN:STANDARD" where inTimeZone, "BEGIN:DAYLIGHT" where inTimeZone:
+                current = [:]; isDaylight = upper == "BEGIN:DAYLIGHT"
+            case "END:STANDARD" where inTimeZone, "END:DAYLIGHT" where inTimeZone:
                 if let fields = current, let observance = ZoneRules.Observance(fields: fields, isDaylight: isDaylight) {
                     observances.append(observance)
                 }
                 current = nil
-            case "BEGIN:VEVENT": return result
             default:
-                guard let colon = CalendarInvite.valueColon(in: line) else { continue }
+                guard inTimeZone, let colon = CalendarInvite.valueColon(in: line) else { continue }
                 let name = line[..<colon].split(separator: ";").first.map { String($0).uppercased() } ?? ""
                 let value = String(line[line.index(after: colon)...])
                 if var fields = current {
@@ -342,8 +349,9 @@ struct ZoneRules: Sendable {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         guard let sign = trimmed.first, sign == "+" || sign == "-" else { return nil }
         let digits = trimmed.dropFirst()
-        guard digits.count == 4 || digits.count == 6, digits.allSatisfy(\.isNumber) else { return nil }
-        let numbers = Array(digits).map { Int(String($0))! }
+        guard digits.count == 4 || digits.count == 6, digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        let numbers = digits.compactMap(\.wholeNumberValue)
+        guard numbers.count == digits.count else { return nil }
         let hours = numbers[0] * 10 + numbers[1], minutes = numbers[2] * 10 + numbers[3]
         let seconds = digits.count == 6 ? numbers[4] * 10 + numbers[5] : 0
         let total = hours * 3600 + minutes * 60 + seconds

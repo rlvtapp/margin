@@ -66,6 +66,7 @@ final class HoldSpaceDictation {
         guard !event.isARepeat,
               event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
               let text = event.window?.firstResponder as? NSTextView, text.isEditable,
+              !text.hasMarkedText(),
               !(text.delegate is NSSecureTextField) else { return false }
         cancel()
         editor = text

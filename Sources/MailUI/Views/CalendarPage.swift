@@ -105,6 +105,7 @@ struct CalendarPage: View {
             }
         }
         .task(id: month) { await model.refreshCalendar(around: month) }
+        .onChange(of: model.firstWeekday) { _, _ in weekStart = nil }
         .calendarEditing(editor)
     }
 
@@ -198,7 +199,9 @@ struct CalendarPage: View {
 
     private var monthView: some View {
         MonthGrid(month: $month, day: $day,
-                  marked: model.daysWithEvents(from: MonthGrid.firstShown(in: month), to: MonthGrid.lastShown(in: month)))
+                  marked: model.daysWithEvents(from: MonthGrid.firstShown(in: month, calendar: model.calendar),
+                                               to: MonthGrid.lastShown(in: month, calendar: model.calendar)),
+                  calendar: model.calendar)
     }
 
     private var agendaView: some View {
@@ -212,7 +215,7 @@ struct CalendarPage: View {
     /// The days in view: Week as the region starts weeks, until scrolling moves it a day at a time.
     private func shownDays(_ mode: CalendarMode) -> [Date] {
         let calendar = Calendar.current
-        guard mode == .week, let weekStart else { return Self.days(for: mode, around: day) }
+        guard mode == .week, let weekStart else { return Self.days(for: mode, around: day, calendar: model.calendar) }
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: weekStart) }
     }
 
@@ -261,21 +264,20 @@ struct CalendarPage: View {
         return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day
     }
 
-    /// The days a day or week shows: the day, or its week as the region starts weeks.
-    static func days(for mode: CalendarMode, around day: Date) -> [Date] {
-        let calendar = Calendar.current
+    /// The days a day or week shows: the day, or its week as the person starts weeks.
+    static func days(for mode: CalendarMode, around day: Date, calendar: Calendar = .current) -> [Date] {
         guard mode == .week else { return [calendar.startOfDay(for: day)] }
         let first = calendar.dateInterval(of: .weekOfYear, for: day)?.start ?? day
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: first) }
     }
 
     /// "Thursday 19 November", "16 – 22 November 2026", "November 2026".
-    static func title(for mode: CalendarMode, day: Date, month: Date, week: [Date]? = nil) -> String {
+    static func title(for mode: CalendarMode, day: Date, month: Date, week: [Date]? = nil, calendar: Calendar = .current) -> String {
         switch mode {
         case .day:
             return day.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
         case .week:
-            let days = week ?? Self.days(for: .week, around: day)
+            let days = week ?? Self.days(for: .week, around: day, calendar: calendar)
             guard let first = days.first, let last = days.last else { return "" }
             return (first..<last).formatted(.interval.day().month(.wide).year())
         case .month, .agenda:
@@ -292,25 +294,24 @@ struct MonthGrid: View {
     @Binding var month: Date
     @Binding var day: Date
     let marked: Set<Date>
+    var calendar: Calendar = .current
 
-    static func firstShown(in month: Date) -> Date {
-        let calendar = Calendar.current
+    static func firstShown(in month: Date, calendar: Calendar = .current) -> Date {
         let weekday = calendar.component(.weekday, from: month)
         let offset = (weekday - calendar.firstWeekday + 7) % 7
         return calendar.date(byAdding: .day, value: -offset, to: month) ?? month
     }
 
-    static func lastShown(in month: Date) -> Date {
-        Calendar.current.date(byAdding: .day, value: 42, to: firstShown(in: month)) ?? month
+    static func lastShown(in month: Date, calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .day, value: 42, to: firstShown(in: month, calendar: calendar)) ?? month
     }
 
     private var days: [Date] {
-        let first = Self.firstShown(in: month)
-        return (0..<42).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: first) }
+        let first = Self.firstShown(in: month, calendar: calendar)
+        return (0..<42).compactMap { calendar.date(byAdding: .day, value: $0, to: first) }
     }
 
     private var weekdaySymbols: [String] {
-        let calendar = Calendar.current
         let symbols = calendar.veryShortStandaloneWeekdaySymbols
         let start = calendar.firstWeekday - 1
         return Array(symbols[start...] + symbols[..<start])
@@ -446,7 +447,7 @@ private struct AgendaList: View {
                 ForEach(days, id: \.day) { entry in
                     let isToday = Calendar.current.isDateInToday(entry.day)
                     Section {
-                        ForEach(model.liveCards(on: entry.day).filter { $0.end > now }) { card in
+                        ForEach(model.liveCards(on: entry.day, among: entry.items).filter { $0.end > now }) { card in
                             LiveCardRow(model: model, card: card)
                         }
                         ForEach(model.reminders(on: entry.day)) { reminder in

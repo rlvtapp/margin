@@ -34,9 +34,19 @@ extension MailModel {
             if !message.to.isEmpty { html += " · " + escape(message.to.map(\.headerValue).joined(separator: ", ")) }
             html += "</div>"
             if let rich = body?.html, !prefersPlainText {
-                // Safe, and nothing fetched from the web while printing.
-                html += "<div>" + HTMLSanitizer.sanitize(rich, blockTrackers: true).html
-                    .replacingOccurrences(of: #"(src|srcset|background)\s*=\s*["']?https?://[^"'\s>]*["']?"#, with: "", options: .regularExpression) + "</div>"
+                // Safe, and nothing fetched from the web while printing (including CSS url(...) and protocol-relative //).
+                var safe = HTMLSanitizer.sanitize(rich, blockTrackers: true).html
+                safe = safe.replacingOccurrences(
+                    of: #"(src|srcset|background)\s*=\s*(?:"[^"]*(?:https?:)?//[^"]*"|'[^']*(?:https?:)?//[^']*'|[^\s>]*(?:https?:)?//[^\s>]*)"#,
+                    with: "",
+                    options: [.regularExpression, .caseInsensitive]
+                )
+                safe = safe.replacingOccurrences(
+                    of: #"url\(\s*["']?\s*(?:https?:)?//[^)]*\)"#,
+                    with: "none",
+                    options: [.regularExpression, .caseInsensitive]
+                )
+                html += "<div>" + safe + "</div>"
             } else {
                 html += "<div class=\"text\">\(escape(body?.text ?? message.snippet))</div>"
             }
@@ -54,7 +64,7 @@ extension MailModel {
             #if canImport(AppKit)
             guard let data = html.data(using: .utf8),
                   let text = NSAttributedString(html: data, options: [.characterEncoding: String.Encoding.utf8.rawValue], documentAttributes: nil) else { return }
-            let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+            let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
             info.horizontalPagination = .fit
             info.isVerticallyCentered = false
             let width = info.paperSize.width - info.leftMargin - info.rightMargin

@@ -101,8 +101,7 @@ extension GoogleCalendarClient: CalendarListing {
     }
 
     public func events(in calendar: AccountCalendar, from start: Date, to end: Date) async throws -> [CalendarEvent] {
-        let id = calendar.isDefault ? "primary"
-            : (calendar.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/@"))) ?? calendar.id)
+        let id = calendar.isDefault ? "primary" : calendar.id
         return try await events(inCalendar: id, from: start, to: end).map { calendar.tag($0) }
     }
 }

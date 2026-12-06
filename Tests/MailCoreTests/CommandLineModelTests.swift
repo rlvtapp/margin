@@ -201,5 +201,120 @@ import Testing
         #expect(CommandLineTool.codex.candidates(home: "/Users/x").first == "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
         #expect(AssistantProvider.codex.title == "ChatGPT (your subscription)" && AssistantProvider.codex.name == "ChatGPT")
     }
+
+    /// A non-zero exit carrying Claude Code's JSON error extracts `result` cleanly instead of
+    /// slicing raw JSON, and turns "Not logged in" into `AssistantError.needsSignIn`.
+    @Test func claudeJSONErrorsAreParsedCleanlyOnNonZeroExit() async throws {
+        let padding = String(repeating: "x", count: 400)
+        let notLoggedIn = #"{"padding":"\#(padding)","is_error":true,"num_turns":1,"subtype":"success","result":"Not logged in · Please run /login","type":"result"}"#
+        let fakeLogin = try fakeTool(answer: notLoggedIn, status: 1)
+        let tool = MCPTool(name: "archive", description: "Archives.", inputSchema: #"{"type":"object","properties":{}}"#)
+        await #expect(throws: AssistantError.needsSignIn("Claude Code")) {
+            _ = try await CommandLineAgent(tool: .claude, executable: fakeLogin.tool.path, model: "haiku")
+                .next(instructions: "", entries: [.request("x")], tools: [tool])
+        }
+        await #expect(throws: AssistantError.needsSignIn("Claude Code")) {
+            _ = try await CommandLineModel(tool: .claude, executable: fakeLogin.tool.path, model: "haiku")
+                .reply(ModelRequest(task: .reply, instructions: "Write.", prompt: "x"))
+        }
+        #expect(AssistantError.needsSignIn("Claude Code").localizedDescription == "Claude Code isn't signed in. Sign in from Settings → AI.")
+
+        let rateLimit = #"{"padding":"\#(padding)","is_error":true,"result":"You've reached your Haiku limit.","type":"result"}"#
+        let fakeLimit = try fakeTool(answer: rateLimit, status: 1)
+        await #expect(throws: AssistantError.badResponse("You've reached your Haiku limit.")) {
+            _ = try await CommandLineAgent(tool: .claude, executable: fakeLimit.tool.path, model: "haiku")
+                .next(instructions: "", entries: [.request("x")], tools: [tool])
+        }
+    }
+
+    /// Claude Desktop's downloaded Claude Code binary is picked up newest version first.
+    @Test func claudeDesktopExecutablesAreFoundNewestFirst() throws {
+        let home = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "home-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let older = home.appending(path: "Library/Application Support/Claude/claude-code/2.1.9/claude")
+        let newer = home.appending(path: "Library/Application Support/Claude/claude-code/2.1.330/4262a127/claude.app/Contents/MacOS/claude")
+        for binary in [older, newer] {
+            try FileManager.default.createDirectory(at: binary.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try "#!/bin/sh\n".write(to: binary, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+        }
+        let found = CommandLineTool.claudeDesktopExecutables(home: home.path).map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
+        #expect(found == [newer.resolvingSymlinksInPath().path, older.resolvingSymlinksInPath().path])
+        #expect(CommandLineTool.claude.candidates(home: home.path).map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }.contains(newer.resolvingSymlinksInPath().path))
+    }
+
+    /// Sign-in status checks and one-click browser sign-in (`claude auth login`, `codex login`).
+    @Test func signInStatusAndSignInFlowWorkForBothTools() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "auth-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let claudeFlag = folder.appending(path: "claude-ok")
+        let claude = folder.appending(path: "claude")
+        try """
+        #!/bin/sh
+        if [ "$1" = "auth" ] && [ "$2" = "status" ]; then
+          if [ -f "\(claudeFlag.path)" ]; then echo '{"loggedIn":true}'; else echo '{"loggedIn":false}'; fi
+          exit 0
+        fi
+        if [ "$1" = "auth" ] && [ "$2" = "login" ]; then
+          touch "\(claudeFlag.path)"
+          exit 0
+        fi
+        exit 1
+        """.write(to: claude, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: claude.path)
+
+        #expect(CommandLineTool.claude.isSignedIn(executable: claude.path) == false)
+        #expect(try await CommandLineTool.claude.signIn(executable: claude.path) == true)
+        #expect(CommandLineTool.claude.isSignedIn(executable: claude.path) == true)
+
+        let codexFlag = folder.appending(path: "codex-ok")
+        let codex = folder.appending(path: "codex")
+        try """
+        #!/bin/sh
+        if [ "$1" = "login" ] && [ "$2" = "status" ]; then
+          if [ -f "\(codexFlag.path)" ]; then echo "Logged in"; exit 0; else echo "Not logged in"; exit 1; fi
+        fi
+        if [ "$1" = "login" ]; then
+          touch "\(codexFlag.path)"
+          exit 0
+        fi
+        exit 1
+        """.write(to: codex, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: codex.path)
+
+        #expect(CommandLineTool.codex.isSignedIn(executable: codex.path) == false)
+        #expect(try await CommandLineTool.codex.signIn(executable: codex.path) == true)
+        #expect(CommandLineTool.codex.isSignedIn(executable: codex.path) == true)
+    }
+
+    /// Google Antigravity (`agy`) and Grok Build (`grok`) both run in headless JSON mode and parse
+    /// their model lists cleanly.
+    @Test func agyAndGrokTakeActionsAndParseModels() async throws {
+        let agyModels = CommandLineTool.parseAgyModels("Fetching available models...\ngemini-4-neon-low\tGemini 4 Neon (Low)\nclaude-sonnet-5-5-low\tClaude Sonnet 5.5 (Low)\n")
+        #expect(agyModels.map(\.id) == ["gemini-4-neon-low", "claude-sonnet-5-5-low"])
+        #expect(agyModels.first?.name == "Gemini 4 Neon (Low)")
+
+        let grokModels = CommandLineTool.parseGrokModels("Available models:\n  * grok-4.7 (default)\n  - grok-4.7-build-fast\n")
+        #expect(grokModels.map(\.id) == ["grok-4.7", "grok-4.7-build-fast"])
+
+        let tool = MCPTool(name: "archive", description: "Archives.", inputSchema: #"{"type":"object","properties":{"id":{"type":"string"}}}"#)
+        let agyFake = try fakeTool(answer: #"{"status":"SUCCESS","response":"{\"say\":\"Done.\",\"calls\":[]}","structured_output":{"say":"Done.","calls":[{"name":"archive","arguments_json":"{\"id\":\"t1\"}"}]}}"#)
+        let agyTurn = try await CommandLineAgent(tool: .agy, executable: agyFake.tool.path, model: "gemini-4-neon-low")
+            .next(instructions: "Be brief.", entries: [.request("Archive t1")], tools: [tool])
+        #expect(agyTurn.text == "Done." && agyTurn.calls.count == 1 && agyTurn.calls[0].arguments == ["id": .string("t1")])
+        let agyLog = try String(contentsOf: agyFake.log, encoding: .utf8)
+        #expect(agyLog.contains("ARG:--sandbox") && agyLog.contains("ARG:--mode\nARG:plan"))
+        #expect(agyLog.contains("ARG:--disable-slash-commands") && agyLog.contains("ARG:--json-schema") && agyLog.contains("ARG:-p"))
+
+        let grokFake = try fakeTool(answer: #"{"text":"{\"say\":\"Archived.\",\"calls\":[{\"name\":\"archive\",\"arguments_json\":\"{\\\"id\\\":\\\"t2\\\"}\"}]}","stopReason":"end_turn"}"#)
+        let grokTurn = try await CommandLineAgent(tool: .grok, executable: grokFake.tool.path, model: "grok-4.7-build-fast")
+            .next(instructions: "Be brief.", entries: [.request("Archive t2")], tools: [tool])
+        #expect(grokTurn.text == "Archived." && grokTurn.calls.count == 1 && grokTurn.calls[0].arguments == ["id": .string("t2")])
+        let grokLog = try String(contentsOf: grokFake.log, encoding: .utf8)
+        #expect(grokLog.contains("ARG:--sandbox\nARG:enabled") && grokLog.contains("ARG:--system-prompt-file") && grokLog.contains("ARG:--prompt-file"))
+        #expect(grokLog.contains("ARG:--no-memory") && grokLog.contains("ARG:--disable-web-search") && grokLog.contains("ARG:--json-schema"))
+    }
 }
 #endif

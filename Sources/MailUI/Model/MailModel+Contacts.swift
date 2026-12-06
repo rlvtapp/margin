@@ -110,7 +110,7 @@ extension MailModel {
         let tokens = try await client.exchange(callback: callback, verifier: request.verifier, state: request.state)
         // Another account said yes (one already signed in, picked by mistake): keep nothing.
         let mine = Set(([account.address] + (account.aliases ?? [])).map { $0.address.lowercased() })
-        if let who = tokens.signedInAs, !mine.contains(who) {
+        if let who = tokens.signedInAs, !mine.contains(who.lowercased()) {
             throw MailError.authenticationFailed(String(localized: "You signed in as \(who). Connect again and choose \(account.address.address)."))
         }
         try await credentials.saveAPITokens(APITokens(tokens: tokens, access: access), for: account)
@@ -217,8 +217,14 @@ extension MailModel {
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .notDetermined {
             guard try await store.requestAccess(for: .contacts) else { throw ContactsDenied() }
-        } else if status != .authorized {
-            throw ContactsDenied()
+        } else {
+            var allowed = status == .authorized
+            #if os(iOS)
+            if #available(iOS 18.0, *) {
+                if status == .limited { allowed = true }
+            }
+            #endif
+            if !allowed { throw ContactsDenied() }
         }
         let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactOrganizationNameKey, CNContactEmailAddressesKey,
                     CNContactNicknameKey, CNContactThumbnailImageDataKey] as [CNKeyDescriptor]

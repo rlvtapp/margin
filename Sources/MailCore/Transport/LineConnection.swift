@@ -94,18 +94,25 @@ actor LineConnection {
 
     private func fill() async throws {
         guard !isClosed else { throw MailError.connectionClosed }
+        try Task.checkCancellation()
         let result: (Data?, Bool)
+        let streamTask = task
         do {
-            result = try await withCheckedThrowingContinuation { continuation in
-                let completion = StreamCompletion(continuation)
-                task.readData(ofMinLength: 1, maxLength: 256 * 1024, timeout: timeout) { @Sendable [session, task] data, ended, error in
-                    withExtendedLifetime((session, task)) {
-                        if let error { completion.resume(.failure(error)) }
-                        else { completion.resume(.success((data, ended))) }
+            result = try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    let completion = StreamCompletion(continuation)
+                    streamTask.readData(ofMinLength: 1, maxLength: 256 * 1024, timeout: timeout) { @Sendable [session, streamTask] data, ended, error in
+                        withExtendedLifetime((session, streamTask)) {
+                            if let error { completion.resume(.failure(error)) }
+                            else { completion.resume(.success((data, ended))) }
+                        }
                     }
                 }
+            } onCancel: {
+                streamTask.cancel()
             }
         } catch {
+            if Task.isCancelled || error is CancellationError { throw CancellationError() }
             throw Self.map(error)
         }
         guard !isClosed else { throw MailError.connectionClosed }

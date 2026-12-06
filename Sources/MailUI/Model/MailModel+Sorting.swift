@@ -161,6 +161,7 @@ extension MailModel {
                 : sorted == 1 ? String(localized: "Sorted 1 conversation") : String(localized: "Sorted \(sorted) conversations"))
             // Other devices pick up the sorting, and don't redo it.
             Task { await self.syncNow() }
+            if sorted > 0 { Task { await self.refreshLiveCards() } }
         }
     }
 

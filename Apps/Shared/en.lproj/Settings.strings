@@ -437,7 +437,9 @@
 "Show mail as" = "Show mail as";
 "Show this mailbox's calendar" = "Show this mailbox's calendar";
 "Sign In Again…" = "Sign In Again…";
+"Sign In…" = "Sign In…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Sign in again to keep getting mail. Margin asks for everything it needs at once.";
+"Sign in needed" = "Sign in needed";
 "Sign-in codes" = "Sign-in codes";
 "Signature" = "Signature";
 "Signature %lld" = "Signature %lld";
@@ -446,6 +448,7 @@
 "Signatures" = "Signatures";
 "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu." = "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu.";
 "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures." = "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures.";
+"Signing in in your browser…" = "Signing in in your browser…";
 "Single keys" = "Single keys";
 "Single keys and swipes for the message list." = "Single keys and swipes for the message list.";
 "Single-key shortcuts (E, R, J, K…)" = "Single-key shortcuts (E, R, J, K…)";
@@ -485,6 +488,7 @@
 "Sync Now" = "Sync Now";
 "Sync with iCloud" = "Sync with iCloud";
 "Synced %@" = "Synced %@";
+"System (%@)" = "System (%@)";
 "Templates" = "Templates";
 "Text" = "Text";
 "Text size" = "Text size";

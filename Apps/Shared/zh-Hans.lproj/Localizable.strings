@@ -25,6 +25,8 @@
 "%@ is no longer a VIP" = "%@不再是VIP";
 "%@ is on now." = "%@ 正在进行。";
 "%@ isn't installed." = "未安装 %@。";
+"%@ isn't signed in, so %@ took over." = "%1$@ 尚未登录，因此由 %2$@ 接手。";
+"%@ isn't signed in. Sign in from Settings → AI." = "%@ 尚未登录。请在设置 → AI 中登录。";
 "%@ might come" = "%@ 可能参加";
 "%@ opened to add Margin." = "已打开 %@ 以添加 Margin。";
 "%@ reacted to your message" = "%@ 回应了你的邮件";
@@ -140,6 +142,7 @@
 "Accept" = "接受";
 "Accepted" = "已接受";
 "Accepted: %@" = "已接受：%@";
+"Account" = "账户";
 "Account column" = "账户栏";
 "Accounts in the EU data center use imap.zoho.eu and smtp.zoho.eu." = "欧盟数据中心的账户使用 imap.zoho.eu 和 smtp.zoho.eu。";
 "Act on these conversations" = "处理这些对话";
@@ -213,6 +216,7 @@
 "Answer with…" = "回复内容…";
 "Answer “%@”" = "回复“%@”";
 "Answers in Ask, drafts, summaries, rules in your words and translations." = "Ask 中的回答、草稿、摘要、用自己的话写的规则和翻译。";
+"Antigravity (Google)" = "Antigravity（Google）";
 "Any bills I still need to pay?" = "还有要付的账单吗？";
 "App icon" = "App 图标";
 "App password" = "App 专用密码";
@@ -228,7 +232,7 @@
 "Apps can't watch for mail in the background, so Margin's relay taps this device the moment something new arrives." = "App 无法在后台盯着邮件，所以一有新邮件，Margin 的中继就会提醒这台设备。";
 "Archive" = "归档";
 "Archive all %lld" = "全部归档（%lld 项）";
-"Archive all %lld from %@" = "归档来自 %@ 的全部 %lld 项";
+"Archive all %lld from %@" = "归档来自 %2$@ 的全部 %1$lld 项";
 "Archive all %lld from sender" = "归档该发件人的全部 %lld 项";
 "Archive everything from %@" = "归档来自 %@ 的所有邮件";
 "Archive it" = "归档";
@@ -469,6 +473,7 @@
 "Everything on this page works. The switch on the AI page turns all of it off." = "此页面上的功能都可使用。AI 页面上的开关可将其全部关闭。";
 "Everything's handled. Enjoy the quiet." = "全部处理完了。享受这份清静吧。";
 "Expanded" = "已展开";
+"Fastest" = "最快";
 "Fastest and cheapest" = "最快最便宜";
 "Fill in at least one condition." = "请至少填写一个条件。";
 "Filter" = "筛选";
@@ -476,6 +481,7 @@
 "Find in Sent Mail" = "在已发送邮件中查找";
 "Finding labels…" = "正在查找标签…";
 "Finished after %lld steps." = "已完成，共 %lld 步。";
+"First day of week" = "每周的第一天";
 "Fix it in Settings" = "在设置中修复";
 "Fold" = "折叠";
 "Folder" = "文件夹";
@@ -528,6 +534,7 @@
 "Good morning" = "早上好";
 "Graphite" = "石墨色";
 "Green" = "绿色";
+"Grok (your subscription)" = "Grok（你的订阅）";
 "Group your mailboxes, like Work and Personal. Pick one at the top of the sidebar, or with ⌥⌘1, ⌥⌘2…, to see only its mail. The others keep checking quietly: no alerts except sign-in codes." = "将邮箱分组，例如“工作”和“个人”。在边栏顶部或使用 ⌥⌘1、⌥⌘2… 选择一个，即可只看其中的邮件。其他分组会继续静默检查邮件：除登录码外不发送提醒。";
 "Guests are told" = "会通知受邀者";
 "Haiku answers in about a second and is plenty for mail." = "Haiku 大约一秒就能回答,处理邮件足够了。";
@@ -920,6 +927,7 @@
 "Open in browser" = "在浏览器中打开";
 "Open recent mail instantly" = "立即打开近期邮件";
 "Opens this message" = "打开此邮件";
+"Opens your browser to sign in with your subscription." = "打开浏览器以使用你的订阅登录。";
 "Optional" = "可选";
 "Opus: most capable, slowest" = "Opus:能力最强、最慢";
 "Or write to %@." = "或写信至 %@。";
@@ -1046,6 +1054,8 @@
 "Runs Claude Code on this Mac with your own Claude sign-in. The conversation you ask about goes to Anthropic; nothing goes through Margin. Each answer takes a few seconds." = "在这台 Mac 上用你自己的 Claude 登录运行 Claude Code。你询问的会话会发送给 Anthropic,不经过 Margin。每次回答需要几秒钟。";
 "Runs Codex on this Mac with your own sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds." = "在这台 Mac 上用你自己的登录运行 Codex。你询问的会话会发送给 OpenAI,不经过 Margin。每次回答需要几秒钟。";
 "Runs Codex, from the ChatGPT app or installed on its own, on this Mac with your ChatGPT sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds." = "在这台 Mac 上用你的 ChatGPT 登录运行 Codex(ChatGPT 应用自带的或单独安装的)。你询问的会话会发送给 OpenAI,不经过 Margin。每次回答需要几秒钟。";
+"Runs Google Antigravity (agy) on this Mac with your Google sign-in. The conversation you ask about goes to Google; nothing goes through Margin. Each answer takes a few seconds." = "使用你的 Google 登录在这台 Mac 上运行 Google Antigravity (agy)。你询问的对话会发送到 Google，不经过 Margin。每次回答需要几秒钟。";
+"Runs Grok Build on this Mac with your xAI sign-in. The conversation you ask about goes to xAI; nothing goes through Margin. Each answer takes a few seconds." = "使用你的 xAI 登录在这台 Mac 上运行 Grok Build。你询问的对话会发送到 xAI，不经过 Margin。每次回答需要几秒钟。";
 "Runs on Apple's on-device model. Mail never leaves this Mac." = "在 Apple 的设备端模型上运行。邮件不会离开这台 Mac。";
 "Runs on Apple's on-device model. Mail never leaves this device." = "在 Apple 的设备端模型上运行。邮件不会离开这台设备。";
 "Runs on a model on this computer. Mail never leaves it." = "在这台电脑上的模型运行。邮件不会离开它。";
@@ -1285,7 +1295,7 @@
 "That password doesn't open this backup." = "此密码无法打开这个备份。";
 "That picture is too large to send." = "这张图片太大，无法发送。";
 "The API key was refused. Check it in Settings → AI." = "API 密钥被拒绝。请在“设置 → AI”中检查。";
-"The address book server answered %lld for %@." = "通讯录服务器对 %@ 返回了 %lld。";
+"The address book server answered %lld for %@." = "通讯录服务器对 %2$@ 返回了 %1$lld。";
 "The address book server redirected too many times." = "通讯录服务器重定向次数过多。";
 "The answer couldn't be read." = "无法读取响应。";
 "The answer stopped." = "回答中断了。";
@@ -1496,6 +1506,7 @@
 "Whether %@ can take actions depends on the model." = "%@ 能否执行操作取决于模型。";
 "Which AI answers, and what it may do." = "由哪个 AI 回答,以及它能做什么。";
 "Which assistant and model answers" = "由哪个助手和模型回答";
+"Which day starts each week in your calendar." = "决定日历中每周从星期几开始。";
 "While writing, hold the space bar and speak. A short press is still a space." = "写邮件时按住空格键并说话。短按仍然输入空格。";
 "While you address mail. Contacts stay on this device." = "在填写收件人时。联系人仅保存在此设备上。";
 "White" = "白色";
@@ -1547,6 +1558,9 @@
 "You're not going" = "你不参加";
 "You're not going · %@ has been told" = "你不参加 · 已通知 %@";
 "Your @icloud.com address" = "你的 @icloud.com 地址";
+"Your ChatGPT subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "你的 ChatGPT 订阅，已在这台 Mac 上登录。也能把快递和预订放进你的日历。";
+"Your Google Antigravity CLI (agy), signed in on this Mac. Can also put deliveries and bookings on your calendar." = "你的 Google Antigravity CLI (agy)，已在这台 Mac 上登录。也能把快递和预订放进你的日历。";
+"Your Grok subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "你的 Grok 订阅，已在这台 Mac 上登录。也能把快递和预订放进你的日历。";
 "Your mail" = "你的邮件";
 "Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "在同一页面允许邮件和日历。你的邮件和设置保持不变。";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "你的邮件和设置保持不变。如果你的服务商使用应用专用密码，请输入其中一个。";
@@ -1571,11 +1585,13 @@
 "bills to open" = "张账单待查看";
 /* Who wrote an assistant answer: a server or provider name */
 "by %@" = "由 %@ 提供";
+"by Antigravity" = "由 Antigravity 生成";
 "by ChatGPT" = "由 ChatGPT 生成";
 /* Who wrote an assistant answer: a server or provider name */
 "by Claude" = "由 Claude 提供";
 "by Claude Code" = "由 Claude Code 生成";
 "by Codex" = "由 Codex 生成";
+"by Grok" = "由 Grok 生成";
 "code" = "验证码";
 "contains" = "包含";
 "https://" = "https://";

@@ -113,7 +113,7 @@ struct WritingProfileView: View {
                 if isStudying { ProgressView().controlSize(.small) }
             }
             if let studyError {
-                Text(verbatim: studyError).font(TypeScale.caption).foregroundStyle(.red)
+                Text(verbatim: studyError).font(TypeScale.caption).foregroundStyle(Status.danger)
             }
         } header: {
             Text("Your voice", tableName: "Settings")
@@ -147,7 +147,7 @@ struct WritingProfileView: View {
                 }
             }
             if let tryError {
-                Text(verbatim: tryError).font(TypeScale.caption).foregroundStyle(.red)
+                Text(verbatim: tryError).font(TypeScale.caption).foregroundStyle(Status.danger)
             }
             if let tryResult {
                 VStack(alignment: .leading, spacing: 6) {

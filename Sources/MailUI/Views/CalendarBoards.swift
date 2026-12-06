@@ -92,17 +92,22 @@ struct PlacedCard: Identifiable {
         func close() {
             defer { group = []; laneEnds = [] }
             guard !group.isEmpty else { return }
-            func bar(_ cards: [LiveCard], lane: Int) -> PlacedCard {
-                PlacedCard(bar: cards.count == 1 ? .card(cards[0]) : .more(cards),
-                           start: cards.map(\.start).min()!, end: cards.map(\.end).max()!, lane: lane)
+            func bar(_ cards: [LiveCard], lane: Int) -> PlacedCard? {
+                guard let first = cards.first,
+                      let start = cards.map(\.start).min(),
+                      let end = cards.map(\.end).max() else { return nil }
+                return PlacedCard(bar: cards.count == 1 ? .card(first) : .more(cards),
+                                  start: start, end: end, lane: lane)
             }
             if laneEnds.count <= maxLanes {
-                bars += group.map { bar($0.unit.cards, lane: $0.lane) }
+                bars += group.compactMap { bar($0.unit.cards, lane: $0.lane) }
                 widest = max(widest, laneEnds.count)
                 return
             }
-            bars += group.filter { $0.lane < maxLanes - 1 }.map { bar($0.unit.cards, lane: $0.lane) }
-            bars.append(bar(group.filter { $0.lane >= maxLanes - 1 }.flatMap(\.unit.cards), lane: maxLanes - 1))
+            bars += group.filter { $0.lane < maxLanes - 1 }.compactMap { bar($0.unit.cards, lane: $0.lane) }
+            if let overflow = bar(group.filter { $0.lane >= maxLanes - 1 }.flatMap(\.unit.cards), lane: maxLanes - 1) {
+                bars.append(overflow)
+            }
             widest = maxLanes
         }
         for unit in sorted {
@@ -172,6 +177,7 @@ struct CalendarTimeline: View {
         let first = days.first ?? calendar.startOfDay(for: Date())
         let end = calendar.date(byAdding: .day, value: days.count, to: first) ?? first
         let items = model.calendarItems(from: first, to: end)
+        let cardsByDay = Dictionary(uniqueKeysWithValues: days.map { ($0, model.liveCards(on: $0, among: items)) })
         GeometryReader { geometry in
             let width = geometry.size.width
             let column = (width - gutter - trailing) / CGFloat(max(visibleDays.count, 1))
@@ -184,17 +190,17 @@ struct CalendarTimeline: View {
                     Color.clear
                         .frame(height: Look.gap(22) + 6)
                         .overlay(alignment: .top) {
-                            rolling(width: width, column: column) { allDayStrip(items) } gutter: { Paper.panel }
+                            rolling(width: width, column: column) { allDayStrip(items, cardsByDay: cardsByDay) } gutter: { Paper.panel }
                                 // Its height stays put while the days slide (a day sliding in with
                                 // more is cut off), and eases to the new days' once they settle:
                                 // resizing mid-slide made the swipe catch.
-                                .animation(Motion.quick) { $0.frame(height: allDayHeight(items), alignment: .top) }
+                                .animation(Motion.quick) { $0.frame(height: allDayHeight(items, cardsByDay: cardsByDay), alignment: .top) }
                                 .clipped()
                                 .background(Paper.panel)
                                 .overlay(alignment: .bottom) { Rectangle().fill(Line.hairline).frame(height: 1) }
                         }
                         .zIndex(1)
-                    hours(items, now: context.date, width: width, column: column)
+                    hours(items, cardsByDay: cardsByDay, now: context.date, width: width, column: column)
                 }
             }
             .onAppear { columnWidth = column }
@@ -256,7 +262,7 @@ struct CalendarTimeline: View {
         // The first day shown when this swipe began, to find the real weeks around it.
         let began = visibleDays.first.flatMap { Calendar.current.date(byAdding: .day, value: -alreadyMoved, to: $0) }
         let total = CalendarScroll.swipeDays(travel: slider.travel, speed: slider.speed, column: columnWidth, days: visibleDays.count,
-                                             daysToWeekStart: visibleDays.count == 7 ? began.map { CalendarScroll.daysToWeekStart(from: $0) } : nil)
+                                             daysToWeekStart: visibleDays.count == 7 ? began.map { CalendarScroll.daysToWeekStart(from: $0, calendar: model.calendar) } : nil)
         let days = total - alreadyMoved
         if days != 0 { scrollDays(days) }
         slider.offset += CGFloat(days) * columnWidth
@@ -331,17 +337,17 @@ struct CalendarTimeline: View {
 
     /// How many all-day rows the days in view need (not the ones sliding in), from one to four.
     /// `items` covers at least those days.
-    private func allDayRows(_ items: [AgendaItem]) -> Int {
+    private func allDayRows(_ items: [AgendaItem], cardsByDay: [Date: [LiveCard]] = [:]) -> Int {
         let busiest = visibleDays.map { day in
             items.filter { $0.isAllDay && Self.covers($0, day) }.count + model.reminders(on: day).count
-                + model.liveCards(on: day, among: items).filter(\.isAllDay).count
+                + (cardsByDay[day] ?? model.liveCards(on: day, among: items)).filter(\.isAllDay).count
         }.max() ?? 0
         return max(min(busiest, 4), 1)
     }
 
     /// The all-day strip's height: the rows the days need, held as they were while sliding.
-    private func allDayHeight(_ items: [AgendaItem]) -> CGFloat {
-        CGFloat(slider.heldRows ?? allDayRows(items)) * Look.gap(22) + 6 + (visibleDays.count > 1 ? 0 : 4)
+    private func allDayHeight(_ items: [AgendaItem], cardsByDay: [Date: [LiveCard]]) -> CGFloat {
+        CGFloat(slider.heldRows ?? allDayRows(items, cardsByDay: cardsByDay)) * Look.gap(22) + 6 + (visibleDays.count > 1 ? 0 : 4)
     }
 
     /// What's on the days in view, read once (not for each day).
@@ -350,7 +356,7 @@ struct CalendarTimeline: View {
         return model.calendarItems(from: first, to: Calendar.current.date(byAdding: .day, value: visibleDays.count, to: first) ?? first)
     }
 
-    private func allDayStrip(_ items: [AgendaItem]) -> some View {
+    private func allDayStrip(_ items: [AgendaItem], cardsByDay: [Date: [LiveCard]]) -> some View {
         let allDay = days.map { day in (day, items.filter { $0.isAllDay && Self.covers($0, day) }, model.reminders(on: day)) }
         return HStack(alignment: .top, spacing: 0) {
             Text("All day", tableName: "Calendar")
@@ -361,7 +367,7 @@ struct CalendarTimeline: View {
                 .padding(.top, 3)
             ForEach(allDay, id: \.0) { day, events, reminders in
                 VStack(alignment: .leading, spacing: 3) {
-                    let cards = model.liveCards(on: day, among: items).filter(\.isAllDay)
+                    let cards = (cardsByDay[day] ?? []).filter(\.isAllDay)
                     let total = events.count + reminders.count + cards.count
                     let room = total > 4 ? 3 : 4
                     ForEach(cards.prefix(room)) { card in LiveCardChip(model: model, card: card) }
@@ -410,7 +416,7 @@ struct CalendarTimeline: View {
 
     // MARK: The hours
 
-    private func hours(_ items: [AgendaItem], now: Date, width: CGFloat, column: CGFloat) -> some View {
+    private func hours(_ items: [AgendaItem], cardsByDay: [Date: [LiveCard]], now: Date, width: CGFloat, column: CGFloat) -> some View {
             ScrollView {
                 rolling(width: width, column: column) {
                 ZStack(alignment: .topLeading) {
@@ -434,7 +440,7 @@ struct CalendarTimeline: View {
                     HStack(spacing: 0) {
                         Color.clear.frame(width: gutter)
                         ForEach(days, id: \.self) { day in
-                            self.column(PlacedMeeting.layout(items, on: day), day: day, items: items, now: now)
+                            self.column(PlacedMeeting.layout(items, on: day), day: day, cards: cardsByDay[day] ?? [], now: now)
                                 .overlay(alignment: .leading) { Rectangle().fill(Line.hairline).frame(width: 1) }
                                 .overlay(alignment: .trailing) { if days.count > 1 { busyBars(on: day) } }
                         }
@@ -535,7 +541,7 @@ struct CalendarTimeline: View {
         .padding(.trailing, 2)
     }
 
-    private func column(_ meetings: [PlacedMeeting], day: Date, items: [AgendaItem], now: Date) -> some View {
+    private func column(_ meetings: [PlacedMeeting], day: Date, cards dayCards: [LiveCard], now: Date) -> some View {
         GeometryReader { proxy in
             // Room on the right for colleagues' busy bars in a week.
             let width = proxy.size.width - 4 - (days.count > 1 ? CGFloat(people.count) * 5 : 0)
@@ -556,7 +562,7 @@ struct CalendarTimeline: View {
                 // Empty time: drag down it to make an event that long, or double-click for an hour.
                 NewEventSurface(day: day, hourHeight: hourHeight, width: proxy.size.width)
                 // Live cards run down the left of the day; meetings move over to make room.
-                let cards = PlacedCard.layout(model.liveCards(on: day, among: items).filter { !$0.isAllDay })
+                let cards = PlacedCard.layout(dayCards.filter { !$0.isAllDay })
                 let inset = CGFloat(cards.lanes) * (LiveCardBar.width + 3)
                 ForEach(meetings) { meeting in
                     let top = offset(of: meeting.start, on: day)
@@ -949,7 +955,7 @@ struct MonthBoard: View {
     @Binding var month: Date
     let openDay: (Date) -> Void
 
-    private var calendar: Calendar { Calendar.current }
+    private var calendar: Calendar { model.calendar }
 
     private var weekdaySymbols: [String] {
         let symbols = calendar.shortStandaloneWeekdaySymbols
@@ -962,6 +968,7 @@ struct MonthBoard: View {
         // and shared out by day; scrolling itself never redoes it.
         let byDay = Self.byDay(model.calendarItems(from: calendar.date(byAdding: .month, value: -2, to: month) ?? month,
                                             to: calendar.date(byAdding: .month, value: 3, to: month) ?? month))
+        let cardsByDay = Self.cardsByDay(model.shownLiveCards, among: byDay)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
@@ -974,7 +981,8 @@ struct MonthBoard: View {
             }
             .padding(.bottom, 6)
             .overlay(alignment: .bottom) { Rectangle().fill(Line.hairline).frame(height: 1) }
-            MonthSheet(model: model, month: $month, byDay: byDay, openDay: openDay)
+            MonthSheet(model: model, month: $month, byDay: byDay, cardsByDay: cardsByDay, openDay: openDay)
+                .id(model.firstWeekday)
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
@@ -997,6 +1005,30 @@ struct MonthBoard: View {
         }
         return result
     }
+
+    /// Live cards by the days they're on, worked out once for the whole sheet. Cards matching a
+    /// real calendar event on that day are left out, and active cards sort ahead of collapsed ones.
+    static func cardsByDay(_ cards: [LiveCard], among byDay: [Date: [AgendaItem]] = [:], now: Date = Date()) -> [Date: [LiveCard]] {
+        let calendar = Calendar.current
+        var result: [Date: [LiveCard]] = [:]
+        for card in cards {
+            var day = calendar.startOfDay(for: card.start)
+            let last = card.end > card.start ? card.end.addingTimeInterval(-1) : card.start
+            var count = 0
+            while day <= last && count < 62 {
+                if MailModel.event(for: card, among: byDay[day] ?? []) == nil {
+                    result[day, default: []].append(card)
+                }
+                guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+                day = next
+                count += 1
+            }
+        }
+        for (day, dayCards) in result {
+            result[day] = dayCards.filter { !$0.isCollapsed(now: now) } + dayCards.filter { $0.isCollapsed(now: now) }
+        }
+        return result
+    }
 }
 
 /// The scrolling weeks. Only this redraws while scrolling; the month changes (and the page with
@@ -1005,6 +1037,7 @@ private struct MonthSheet: View {
     let model: MailModel
     @Binding var month: Date
     let byDay: [Date: [AgendaItem]]
+    let cardsByDay: [Date: [LiveCard]]
     let openDay: (Date) -> Void
     /// The first week in view, kept so the buttons and the scroll agree.
     @State private var topWeek: Date?
@@ -1015,11 +1048,11 @@ private struct MonthSheet: View {
     @State private var settingFromScroll = false
     @State private var scroll = ScrollMetrics()
 
-    private var calendar: Calendar { Calendar.current }
+    private var calendar: Calendar { model.calendar }
 
     /// Two years of weeks around the anchor.
     private var weeks: [Date] {
-        let start = MonthGrid.firstShown(in: anchor ?? month)
+        let start = MonthGrid.firstShown(in: anchor ?? month, calendar: calendar)
         return (-60...60).compactMap { calendar.date(byAdding: .weekOfYear, value: $0, to: start) }
     }
 
@@ -1030,7 +1063,7 @@ private struct MonthSheet: View {
             ScrollView(.vertical) {
                 LazyVStack(spacing: 0) {
                     ForEach(weeks, id: \.self) { week in
-                        MonthWeekRow(model: model, week: week, month: month, byDay: byDay, rowHeight: rowHeight, openDay: openDay)
+                        MonthWeekRow(model: model, week: week, month: month, byDay: byDay, cardsByDay: cardsByDay, rowHeight: rowHeight, openDay: openDay)
                             .frame(height: rowHeight)
                             .id(week)
                     }
@@ -1043,7 +1076,7 @@ private struct MonthSheet: View {
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in scroll.y = y }
             .onAppear {
                 anchor = anchor ?? month
-                topWeek = MonthGrid.firstShown(in: month)
+                topWeek = MonthGrid.firstShown(in: month, calendar: calendar)
             }
             .onChange(of: topWeek) { _, week in
                 // The month is the one in the middle of the view: the week two rows down.
@@ -1055,10 +1088,10 @@ private struct MonthSheet: View {
             .onChange(of: month) { _, newMonth in
                 if settingFromScroll { settingFromScroll = false; return }
                 // A jump beyond the weeks built: build them around it.
-                if let first = weeks.first, let last = weeks.last, !(first...last).contains(MonthGrid.firstShown(in: newMonth)) {
+                if let first = weeks.first, let last = weeks.last, !(first...last).contains(MonthGrid.firstShown(in: newMonth, calendar: calendar)) {
                     anchor = newMonth
                 }
-                withAnimation(Motion.quick) { topWeek = MonthGrid.firstShown(in: newMonth) }
+                withAnimation(Motion.quick) { topWeek = MonthGrid.firstShown(in: newMonth, calendar: calendar) }
             }
         }
     }
@@ -1085,6 +1118,7 @@ private struct MonthWeekRow: View {
     let week: Date
     let month: Date
     let byDay: [Date: [AgendaItem]]
+    let cardsByDay: [Date: [LiveCard]]
     let rowHeight: CGFloat
     let openDay: (Date) -> Void
 
@@ -1093,9 +1127,11 @@ private struct MonthWeekRow: View {
         HStack(spacing: 0) {
             ForEach(0..<7, id: \.self) { weekday in
                 let day = calendar.date(byAdding: .day, value: weekday, to: week) ?? week
+                let dayStart = calendar.startOfDay(for: day)
                 MonthDayBox(model: model, day: day,
                             inMonth: calendar.isDate(day, equalTo: month, toGranularity: .month),
-                            items: byDay[calendar.startOfDay(for: day)] ?? [],
+                            items: byDay[dayStart] ?? [],
+                            cards: cardsByDay[dayStart] ?? [],
                             height: rowHeight) { openDay(day) }
             }
         }
@@ -1106,10 +1142,12 @@ private struct MonthDayBox: View {
     @Environment(\.mailAccent) private var accent
     @Environment(\.mailAccentInk) private var accentInk
     @Environment(CalendarEditor.self) private var editor: CalendarEditor?
+    @AppStorage(LiveCardTitles.key) private var cardTitles = LiveCardTitles.standard
     let model: MailModel
     let day: Date
     let inMonth: Bool
     let items: [AgendaItem]
+    let cards: [LiveCard]
     let height: CGFloat
     let open: () -> Void
     @State private var isHovered = false
@@ -1119,7 +1157,7 @@ private struct MonthDayBox: View {
         let reminders = model.reminders(on: day).filter { !$0.isDone }
         let lineHeight = Look.gap(17)
         let room = max(0, Int((height - 34) / lineHeight))
-        let total = items.count + reminders.count
+        let total = cards.count + items.count + reminders.count
         let shown = total > room ? max(0, room - 1) : room
         Button(action: open) {
             VStack(alignment: .leading, spacing: 1) {
@@ -1133,10 +1171,13 @@ private struct MonthDayBox: View {
                     .frame(minWidth: 22, minHeight: 22)
                     .background { if isToday { Circle().fill(accent) } }
                     .padding(.bottom, 2)
-                ForEach(items.prefix(shown)) { item in
+                ForEach(cards.prefix(shown)) { card in
+                    cardLine(card)
+                }
+                ForEach(items.prefix(max(0, shown - cards.count))) { item in
                     line(item)
                 }
-                ForEach(reminders.prefix(max(0, shown - items.count))) { reminder in
+                ForEach(reminders.prefix(max(0, shown - cards.count - items.count))) { reminder in
                     HStack(spacing: 4) {
                         Circle().strokeBorder(Ink.quaternary, lineWidth: 1.2).frame(width: 8, height: 8)
                         Text(verbatim: reminder.title).lineLimit(1)
@@ -1170,6 +1211,29 @@ private struct MonthDayBox: View {
         .overlay(alignment: .trailing) { Rectangle().fill(Line.hairline).frame(width: 1) }
         .accessibilityLabel(Text(verbatim: day.formatted(date: .complete, time: .omitted)))
         .accessibilityHint(Text("\(total) on this day", tableName: "Calendar"))
+    }
+
+    @ViewBuilder
+    private func cardLine(_ card: LiveCard) -> some View {
+        let collapsed = card.isCollapsed()
+        let tint = Palette.account(model.account(card.accountID)?.colorIndex ?? 0)
+        HStack(spacing: 4) {
+            if collapsed {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: Look.size(10)))
+                    .foregroundStyle(Ink.tertiary)
+            } else {
+                LiveCardMark(card: card, size: Look.size(11), tint: Ink.primary, plain: true)
+            }
+            Text(verbatim: card.shownTitle(cardTitles))
+                .foregroundStyle(collapsed ? Ink.tertiary : Ink.primary)
+                .lineLimit(1)
+        }
+        .font(.system(size: Look.size(11), weight: collapsed ? .regular : .medium))
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, minHeight: lineHeight - 2, alignment: .leading)
+        .background(tint.opacity(collapsed ? 0.07 : 0.14), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .frame(height: lineHeight)
     }
 
     @ViewBuilder

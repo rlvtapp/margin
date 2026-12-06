@@ -247,6 +247,18 @@ final class ScriptedMailAgent: AgentStepModel, @unchecked Sendable {
         }
     }
 
+    @Test func aSignedOutCLIProviderHandsOffToTheNextProvider() async throws {
+        let model = await model()
+        model.startAgent(.request, request: "List my labels", choices: [
+            .init(name: "Claude Code", supportKey: nil, model: ScriptedMailAgent(failure: AssistantError.needsSignIn("Claude Code"))),
+            .init(name: "ChatGPT", supportKey: nil, model: ScriptedMailAgent(first: [AgentToolCall(id: "1", name: "list_labels", arguments: [:])])),
+        ])
+        await model.agentTask?.value
+        let run = try #require(model.agentRun)
+        #expect(run.state == .finished)
+        #expect(run.handoffs == ["Claude Code isn't signed in, so ChatGPT took over."])
+    }
+
     @Test func instructionsFollowThePermissions() {
         let looking = MailModel.agentInstructions(compact: true, canChange: false, canSend: false)
         #expect(looking.contains("only look"))

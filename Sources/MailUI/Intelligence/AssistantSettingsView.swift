@@ -17,6 +17,8 @@ struct AssistantSettingsView: View {
     @State private var models: [ModelChoice] = []
     @State private var status: String?
     @State private var isChecking = false
+    @State private var isSigningIn = false
+    @State private var signInTask: Task<Void, Never>?
     /// Claude Code and ChatGPT's Codex, when this Mac has them; looked for once, off the main thread.
     @State private var installedTools: Set<AssistantProvider> = []
 
@@ -47,8 +49,10 @@ struct AssistantSettingsView: View {
                 AssistantProvider.allCases.filter { $0.usesCommandLine && $0.isAvailableHere }
             }.value
             installedTools = Set(found)
+            await model.refreshCommandLineSignInStates()
             #endif
         }
+        .onDisappear { signInTask?.cancel() }
     }
 
     /// Everything about the assistants.
@@ -88,7 +92,7 @@ struct AssistantSettingsView: View {
             !have.contains(provider) && (!provider.usesCommandLine || installedTools.contains(provider))
                 && (provider != .onDevice || OnDeviceModel.isAvailable)
         }
-        let here = [AssistantProvider.onDevice, .claudeCode, .codex, .ollama, .lmStudio].filter(can)
+        let here = [AssistantProvider.onDevice, .claudeCode, .codex, .antigravity, .grokCLI, .ollama, .lmStudio].filter(can)
         let keyed = [AssistantProvider.claude, .chatGPT, .gemini, .grok, .custom].filter(can)
         return Menu {
             if !here.isEmpty {
@@ -162,7 +166,8 @@ struct AssistantSettingsView: View {
         apiKey = ""
         status = nil
         models = Self.knownModels(settings.provider)
-        if settings.provider.hasServerURL || (settings.provider.needsKey && model.savedAPIKey(for: settings.provider) != nil) {
+        if settings.provider.hasServerURL || (settings.provider.needsKey && model.savedAPIKey(for: settings.provider) != nil)
+            || settings.provider == .antigravity || settings.provider == .grokCLI {
             Task { await loadModels() }
         }
     }
@@ -202,9 +207,39 @@ struct AssistantSettingsView: View {
                 }
             }
             if provider != .onDevice && provider != .off { modelPicker }
+            if provider.usesCommandLine && model.cachedSignInState(for: provider) == false {
+                if provider == .antigravity {
+                    LabeledContent {
+                        Text("Sign in via Google Antigravity or run `agy` in Terminal.", tableName: "Settings")
+                            .font(TypeScale.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } label: {
+                        SettingLabel("Account")
+                    }
+                } else {
+                    LabeledContent {
+                        if isSigningIn {
+                            HStack(spacing: Space.s) {
+                                ProgressView().controlSize(.small)
+                                Text("Signing in in your browser…", tableName: "Settings")
+                                    .font(TypeScale.caption).foregroundStyle(.secondary)
+                                Button(String(localized: "Cancel", table: "Settings")) { signInTask?.cancel() }
+                            }
+                        } else {
+                            Button(String(localized: "Sign In…", table: "Settings")) { startSignIn(provider) }
+                        }
+                    } label: {
+                        SettingLabel("Account", detail: "Opens your browser to sign in with your subscription.")
+                    }
+                }
+            }
             LabeledContent {
                 HStack(spacing: Space.s) {
-                    Button(String(localized: "Cancel", table: "Settings")) { editing = nil }
+                    Button(String(localized: "Cancel", table: "Settings")) {
+                        signInTask?.cancel()
+                        editing = nil
+                    }
                     Button(added.contains(where: { $0.provider == provider }) ? "Save" : "Add") { save() }
                         .buttonStyle(.borderedProminent)
                 }
@@ -231,10 +266,10 @@ struct AssistantSettingsView: View {
             HStack(spacing: Space.s) {
                 if choices.isEmpty {
                     TextField(String(localized: "Model name", table: "Settings"), text: $draft.model,
-                              prompt: Text(draft.provider == .codex ? "Its default model" : "Model name")).labelsHidden()
+                              prompt: Text(draft.provider.usesCommandLine && draft.provider != .claudeCode ? "Its default model" : "Model name")).labelsHidden()
                 } else {
                     Picker(String(localized: "Model", table: "Settings"), selection: $draft.model) {
-                        if draft.provider == .codex { Text("Its default model", tableName: "Settings").tag("") }
+                        if draft.provider.usesCommandLine && draft.provider != .claudeCode { Text("Its default model", tableName: "Settings").tag("") }
                         ForEach(choices) { choice in
                             Text(verbatim: choice.detail.isEmpty ? choice.name : "\(choice.name) · \(choice.detail)").tag(choice.id)
                         }
@@ -251,6 +286,24 @@ struct AssistantSettingsView: View {
                 }
             }
         } label: { SettingLabel("Model") }
+    }
+
+    private func startSignIn(_ provider: AssistantProvider) {
+        signInTask?.cancel()
+        status = nil
+        isSigningIn = true
+        signInTask = Task {
+            defer { isSigningIn = false }
+            do {
+                if try await model.signInCommandLineAssistant(provider) {
+                    status = nil
+                    if !added.contains(where: { $0.provider == provider }) { save() }
+                }
+            } catch is CancellationError {
+            } catch {
+                status = error.localizedDescription
+            }
+        }
     }
 
     private func save() {
@@ -288,6 +341,14 @@ struct AssistantSettingsView: View {
                 guard let url = URL(string: draft.baseURL) else { status = String(localized: "Check the server address.", table: "Settings"); return }
                 if provider.needsKey && key == nil { status = String(localized: "Add your API key first.", table: "Settings"); return }
                 ids = try await OpenAICompatibleModel.availableModels(baseURL: url, apiKey: key)
+            case .antigravity, .grokCLI:
+                #if os(macOS)
+                if let tool = CommandLineTool.tool(for: provider) {
+                    models = await Task.detached { tool.fetchModels() }.value
+                    status = nil
+                }
+                #endif
+                return
             default:
                 return
             }
@@ -324,6 +385,7 @@ struct AssistantRow: View {
     var body: some View {
         let provider = settings.provider
         let ready = isNew || model.isReady(settings)
+        let needsSignIn = !isNew && ready && provider.usesCommandLine && model.cachedSignInState(for: provider) == false
         HStack(spacing: Space.m) {
             ProviderIcon(provider: provider, size: 28)
             VStack(alignment: .leading, spacing: 2) {
@@ -333,6 +395,9 @@ struct AssistantRow: View {
             Spacer(minLength: Space.s)
             if !ready {
                 Label(String(localized: "Needs setup", table: "Settings"), systemImage: "exclamationmark.circle.fill")
+                    .font(TypeScale.caption).foregroundStyle(Status.star)
+            } else if needsSignIn {
+                Label(String(localized: "Sign in needed", table: "Settings"), systemImage: "exclamationmark.circle.fill")
                     .font(TypeScale.caption).foregroundStyle(Status.star)
             }
             ForEach(roles, id: \.self) { role in
@@ -389,7 +454,7 @@ struct AssistantRow: View {
     static func connection(_ settings: AssistantSettings) -> String {
         switch settings.provider {
         case .onDevice: String(localized: "On this Mac · free and private", table: "Settings")
-        case .claudeCode, .codex: String(localized: "Your subscription", table: "Settings")
+        case .claudeCode, .codex, .antigravity, .grokCLI: String(localized: "Your subscription", table: "Settings")
         case .ollama, .lmStudio: String(localized: "On this computer", table: "Settings")
         case .custom: URL(string: settings.baseURL)?.host() ?? String(localized: "Your server", table: "Settings")
         default: String(localized: "API key", table: "Settings")
@@ -405,14 +470,14 @@ struct AssistantRow: View {
         if settings.provider == .onDevice { return nil }
         let known = AssistantSettingsView.knownModels(settings.provider)
         if let match = known.first(where: { $0.id == settings.model }) { return match.name }
-        if settings.model.isEmpty { return settings.provider == .codex ? String(localized: "Its default model", table: "Settings") : nil }
+        if settings.model.isEmpty { return settings.provider.usesCommandLine && settings.provider != .claudeCode ? String(localized: "Its default model", table: "Settings") : nil }
         return settings.model
     }
 
     static func symbol(_ provider: AssistantProvider) -> String {
         switch provider {
         case .onDevice: "apple.logo"
-        case .claudeCode, .codex: "person.crop.circle.badge.checkmark"
+        case .claudeCode, .codex, .antigravity, .grokCLI: "person.crop.circle.badge.checkmark"
         case .ollama, .lmStudio: "desktopcomputer"
         case .custom: "server.rack"
         case .off: "power"
@@ -421,15 +486,7 @@ struct AssistantRow: View {
     }
 
     static func tint(_ provider: AssistantProvider) -> Color {
-        switch provider {
-        case .onDevice: Color(white: 0.2)
-        case .claudeCode, .claude: Color(red: 0.80, green: 0.47, blue: 0.33)
-        case .codex, .chatGPT: Color(red: 0.06, green: 0.55, blue: 0.45)
-        case .gemini: Color(red: 0.26, green: 0.47, blue: 0.95)
-        case .grok: Color(white: 0.35)
-        case .ollama, .lmStudio: Color(red: 0.45, green: 0.40, blue: 0.85)
-        default: Color.gray
-        }
+        ProviderPalette.assistant(provider)
     }
 }
 

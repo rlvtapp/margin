@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "Hun mail-app of server bepaalt of er antwoord komt.";
 "Receipts" = "Bevestigingen";
 "Read receipt and delivery report" = "Leesbevestiging en afleverbericht";
+"Earlier mail" = "Eerdere e-mail";
+"Hide the earlier mail" = "Eerdere e-mail verbergen";
+"Leave Out" = "Weglaten";
+"On %@, %@ wrote:" = "Op %@ schreef %@:";
+"Send the reply without the earlier mail" = "Antwoord zonder eerdere e-mail verzenden";
+"Show the earlier mail sent along with this reply" = "Eerdere e-mail tonen die met dit antwoord wordt meegestuurd";

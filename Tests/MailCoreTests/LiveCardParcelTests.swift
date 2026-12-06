@@ -283,6 +283,21 @@ import Testing
         #expect(dragonfly.card?.references == nil)
         #expect(LiveCardLedger.project([try Self.amazon(at: 0), dragonfly]).count == 2)
     }
+
+    /// Hide My Email relays ("auto-confirm_at_amazon_nl_...@icloud.com") unwrap to the shop's
+    /// real domain both when saving `watch_senders` and when matching follow-up mail.
+    @Test func hideMyEmailKeepsWatchingAmazonFollowUps() throws {
+        let relayed = "auto_confirm_at_amazon_nl_abc123_def456@icloud.com"
+        let card = try LiveCardInput.card([
+            "key": .string("amazon order 402-2179800"), "title": .string("Headband"), "start": .string("2026-12-08"),
+            "watch_senders": .array([.string("amazon.nl")]),
+            "blocks": .array([.object(["type": .string("header"), "title": .string("Amazon")])]),
+        ], sourceText: "", conversations: ["c-amazon"], senders: [relayed], accountID: nil, asOf: Self.t0).card
+        #expect(card.watchSenders == ["amazon.nl"])
+        let followUp = "shipping_update_at_amazon_nl_xyz999_111222@icloud.com"
+        #expect(card.watches(from: followUp, subject: "Out for delivery today", snippet: "Arriving by 10 pm",
+                             date: Self.t0.addingTimeInterval(Self.hour)))
+    }
 }
 
 private extension MCPValue {

@@ -58,7 +58,8 @@ pub struct Push {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PushOutcome {
     Delivered,
-    /// Apple answered 410: the token is no longer valid and the device should be forgotten.
+    /// Apple answered 410 or 400 BadDeviceToken/DeviceTokenNotForTopic: the token is permanently
+    /// invalid and the device should be forgotten.
     Unregistered,
     /// Anything else; the text is safe to log (status and Apple's reason code).
     Failed(String),
@@ -112,9 +113,36 @@ impl TokenSigner {
         Ok(token)
     }
 
-    fn forget(&self) {
-        *self.cached.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    /// Evicts the cached token only if it matches `used_token`, so concurrent `ExpiredProviderToken`
+    /// responses cannot discard a freshly rotated token and trigger `TooManyProviderTokenUpdates`.
+    fn forget_if(&self, used_token: &str) {
+        let mut cached = self.cached.lock().unwrap_or_else(|e| e.into_inner());
+        if cached.as_ref().is_some_and(|(token, _)| token == used_token) {
+            *cached = None;
+        }
     }
+}
+
+enum AttemptOutcome {
+    Done(PushOutcome),
+    ExpiredProviderToken,
+}
+
+fn classify_response(status: u16, reason: &str) -> AttemptOutcome {
+    if (200..300).contains(&status) {
+        return AttemptOutcome::Done(PushOutcome::Delivered);
+    }
+    if status == 410
+        || (status == 400 && matches!(reason, "BadDeviceToken" | "DeviceTokenNotForTopic"))
+    {
+        return AttemptOutcome::Done(PushOutcome::Unregistered);
+    }
+    if reason == "ExpiredProviderToken" {
+        return AttemptOutcome::ExpiredProviderToken;
+    }
+    AttemptOutcome::Done(PushOutcome::Failed(format!(
+        "APNs answered {status} {reason}"
+    )))
 }
 
 /// Sends pushes to APNs over HTTP/2.
@@ -128,7 +156,7 @@ impl ApnsSender {
     /// can't be read or used for signing.
     pub fn new(key_pem: &[u8], key_id: &str, team_id: &str) -> Result<Self, String> {
         let key = EncodingKey::from_ec_pem(key_pem)
-            .map_err(|e| format!("APNS_KEY_PATH is not a usable .p8 key: {e}"))?;
+            .map_err(|e| format!("APNs signing key (APNS_KEY / APNS_KEY_PATH) is not a usable .p8 key: {e}"))?;
         let signer = TokenSigner {
             key,
             key_id: key_id.to_string(),
@@ -140,6 +168,9 @@ impl ApnsSender {
             .use_rustls_tls()
             .timeout(Duration::from_secs(10))
             .pool_idle_timeout(Duration::from_secs(600))
+            .http2_keep_alive_interval(Duration::from_secs(60))
+            .http2_keep_alive_while_idle(true)
+            .tcp_keepalive(Duration::from_secs(60))
             .build()
             .map_err(|e| format!("could not build the HTTP client: {e}"))?;
         Ok(ApnsSender { client, signer })
@@ -150,6 +181,25 @@ impl ApnsSender {
             Ok(token) => token,
             Err(e) => return PushOutcome::Failed(e),
         };
+        match self.send_once(&push, &token).await {
+            AttemptOutcome::Done(outcome) => outcome,
+            AttemptOutcome::ExpiredProviderToken => {
+                self.signer.forget_if(&token);
+                let fresh_token = match self.signer.token() {
+                    Ok(token) => token,
+                    Err(e) => return PushOutcome::Failed(e),
+                };
+                match self.send_once(&push, &fresh_token).await {
+                    AttemptOutcome::Done(outcome) => outcome,
+                    AttemptOutcome::ExpiredProviderToken => {
+                        PushOutcome::Failed("APNs answered 403 ExpiredProviderToken".to_string())
+                    }
+                }
+            }
+        }
+    }
+
+    async fn send_once(&self, push: &Push, token: &str) -> AttemptOutcome {
         let host = match push.environment {
             Environment::Production => "https://api.push.apple.com",
             Environment::Sandbox => "https://api.sandbox.push.apple.com",
@@ -167,14 +217,19 @@ impl ApnsSender {
         }
         let response = match request.send().await {
             Ok(response) => response,
-            Err(e) => return PushOutcome::Failed(format!("request failed: {}", e.without_url())),
+            Err(e) => {
+                return AttemptOutcome::Done(PushOutcome::Failed(format!(
+                    "request failed: {}",
+                    e.without_url()
+                )))
+            }
         };
         let status = response.status();
         if status.is_success() {
-            return PushOutcome::Delivered;
+            return AttemptOutcome::Done(PushOutcome::Delivered);
         }
         if status.as_u16() == 410 {
-            return PushOutcome::Unregistered;
+            return AttemptOutcome::Done(PushOutcome::Unregistered);
         }
         let reason = response
             .json::<Value>()
@@ -186,10 +241,7 @@ impl ApnsSender {
                     .map(str::to_string)
             })
             .unwrap_or_default();
-        if reason == "ExpiredProviderToken" {
-            self.signer.forget();
-        }
-        PushOutcome::Failed(format!("APNs answered {} {reason}", status.as_u16()))
+        classify_response(status.as_u16(), &reason)
     }
 }
 
@@ -223,6 +275,47 @@ vNZB/RLuYnVi+S+B/15J4YneSHIvFFZ0UsBIwFgX11dBcTYGhZneEEFv
 
     #[test]
     fn rejects_a_bad_key() {
-        assert!(ApnsSender::new(b"not a key", "KEYID", "TEAMID").is_err());
+        let err = ApnsSender::new(b"not a key", "KEYID", "TEAMID")
+            .err()
+            .unwrap();
+        assert!(err.contains("APNS_KEY"));
+    }
+
+    #[test]
+    fn forget_if_only_clears_matching_token() {
+        let sender = ApnsSender::new(TEST_KEY.as_bytes(), "KEYID", "TEAMID").unwrap();
+        let first = sender.signer.token().unwrap();
+        sender.signer.forget_if("some-older-token");
+        assert!(sender.signer.cached.lock().unwrap().is_some());
+        sender.signer.forget_if(&first);
+        assert!(sender.signer.cached.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn classifies_permanent_token_errors_and_expiry() {
+        assert!(matches!(
+            classify_response(200, ""),
+            AttemptOutcome::Done(PushOutcome::Delivered)
+        ));
+        assert!(matches!(
+            classify_response(410, "Unregistered"),
+            AttemptOutcome::Done(PushOutcome::Unregistered)
+        ));
+        assert!(matches!(
+            classify_response(400, "BadDeviceToken"),
+            AttemptOutcome::Done(PushOutcome::Unregistered)
+        ));
+        assert!(matches!(
+            classify_response(400, "DeviceTokenNotForTopic"),
+            AttemptOutcome::Done(PushOutcome::Unregistered)
+        ));
+        assert!(matches!(
+            classify_response(403, "ExpiredProviderToken"),
+            AttemptOutcome::ExpiredProviderToken
+        ));
+        assert!(matches!(
+            classify_response(400, "PayloadTooLarge"),
+            AttemptOutcome::Done(PushOutcome::Failed(_))
+        ));
     }
 }

@@ -25,6 +25,8 @@
 "%@ is no longer a VIP" = "%@ is no longer a VIP";
 "%@ is on now." = "%@ is on now.";
 "%@ isn't installed." = "%@ isn't installed.";
+"%@ isn't signed in, so %@ took over." = "%@ isn't signed in, so %@ took over.";
+"%@ isn't signed in. Sign in from Settings → AI." = "%@ isn't signed in. Sign in from Settings → AI.";
 "%@ might come" = "%@ might come";
 "%@ opened to add Margin." = "%@ opened to add Margin.";
 "%@ reacted to your message" = "%@ reacted to your message";
@@ -140,6 +142,7 @@
 "Accept" = "Accept";
 "Accepted" = "Accepted";
 "Accepted: %@" = "Accepted: %@";
+"Account" = "Account";
 "Account column" = "Account column";
 "Accounts in the EU data center use imap.zoho.eu and smtp.zoho.eu." = "Accounts in the EU data center use imap.zoho.eu and smtp.zoho.eu.";
 "Act on these conversations" = "Act on these conversations";
@@ -213,6 +216,7 @@
 "Answer with…" = "Answer with…";
 "Answer “%@”" = "Answer “%@”";
 "Answers in Ask, drafts, summaries, rules in your words and translations." = "Answers in Ask, drafts, summaries, rules in your words and translations.";
+"Antigravity (Google)" = "Antigravity (Google)";
 "Any bills I still need to pay?" = "Any bills I still need to pay?";
 "App icon" = "App icon";
 "App password" = "App password";
@@ -469,6 +473,7 @@
 "Everything on this page works. The switch on the AI page turns all of it off." = "Everything on this page works. The switch on the AI page turns all of it off.";
 "Everything's handled. Enjoy the quiet." = "Everything's handled. Enjoy the quiet.";
 "Expanded" = "Expanded";
+"Fastest" = "Fastest";
 "Fastest and cheapest" = "Fastest and cheapest";
 "Fill in at least one condition." = "Fill in at least one condition.";
 "Filter" = "Filter";
@@ -476,6 +481,7 @@
 "Find in Sent Mail" = "Find in Sent Mail";
 "Finding labels…" = "Finding labels…";
 "Finished after %lld steps." = "Finished after %lld steps.";
+"First day of week" = "First day of week";
 "Fix it in Settings" = "Fix it in Settings";
 "Fold" = "Fold";
 "Folder" = "Folder";
@@ -528,6 +534,7 @@
 "Good morning" = "Good morning";
 "Graphite" = "Graphite";
 "Green" = "Green";
+"Grok (your subscription)" = "Grok (your subscription)";
 "Group your mailboxes, like Work and Personal. Pick one at the top of the sidebar, or with ⌥⌘1, ⌥⌘2…, to see only its mail. The others keep checking quietly: no alerts except sign-in codes." = "Group your mailboxes, like Work and Personal. Pick one at the top of the sidebar, or with ⌥⌘1, ⌥⌘2…, to see only its mail. The others keep checking quietly: no alerts except sign-in codes.";
 "Guests are told" = "Guests are told";
 "Haiku answers in about a second and is plenty for mail." = "Haiku answers in about a second and is plenty for mail.";
@@ -920,6 +927,7 @@
 "Open in browser" = "Open in browser";
 "Open recent mail instantly" = "Open recent mail instantly";
 "Opens this message" = "Opens this message";
+"Opens your browser to sign in with your subscription." = "Opens your browser to sign in with your subscription.";
 "Optional" = "Optional";
 "Opus: most capable, slowest" = "Opus: most capable, slowest";
 "Or write to %@." = "Or write to %@.";
@@ -1046,6 +1054,8 @@
 "Runs Claude Code on this Mac with your own Claude sign-in. The conversation you ask about goes to Anthropic; nothing goes through Margin. Each answer takes a few seconds." = "Runs Claude Code on this Mac with your own Claude sign-in. The conversation you ask about goes to Anthropic; nothing goes through Margin. Each answer takes a few seconds.";
 "Runs Codex on this Mac with your own sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds." = "Runs Codex on this Mac with your own sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds.";
 "Runs Codex, from the ChatGPT app or installed on its own, on this Mac with your ChatGPT sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds." = "Runs Codex, from the ChatGPT app or installed on its own, on this Mac with your ChatGPT sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds.";
+"Runs Google Antigravity (agy) on this Mac with your Google sign-in. The conversation you ask about goes to Google; nothing goes through Margin. Each answer takes a few seconds." = "Runs Google Antigravity (agy) on this Mac with your Google sign-in. The conversation you ask about goes to Google; nothing goes through Margin. Each answer takes a few seconds.";
+"Runs Grok Build on this Mac with your xAI sign-in. The conversation you ask about goes to xAI; nothing goes through Margin. Each answer takes a few seconds." = "Runs Grok Build on this Mac with your xAI sign-in. The conversation you ask about goes to xAI; nothing goes through Margin. Each answer takes a few seconds.";
 "Runs on Apple's on-device model. Mail never leaves this Mac." = "Runs on Apple's on-device model. Mail never leaves this Mac.";
 "Runs on Apple's on-device model. Mail never leaves this device." = "Runs on Apple's on-device model. Mail never leaves this device.";
 "Runs on a model on this computer. Mail never leaves it." = "Runs on a model on this computer. Mail never leaves it.";
@@ -1496,6 +1506,7 @@
 "Whether %@ can take actions depends on the model." = "Whether %@ can take actions depends on the model.";
 "Which AI answers, and what it may do." = "Which AI answers, and what it may do.";
 "Which assistant and model answers" = "Which assistant and model answers";
+"Which day starts each week in your calendar." = "Which day starts each week in your calendar.";
 "While writing, hold the space bar and speak. A short press is still a space." = "While writing, hold the space bar and speak. A short press is still a space.";
 "While you address mail. Contacts stay on this device." = "While you address mail. Contacts stay on this device.";
 "White" = "White";
@@ -1547,6 +1558,9 @@
 "You're not going" = "You're not going";
 "You're not going · %@ has been told" = "You're not going · %@ has been told";
 "Your @icloud.com address" = "Your @icloud.com address";
+"Your ChatGPT subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Your ChatGPT subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar.";
+"Your Google Antigravity CLI (agy), signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Your Google Antigravity CLI (agy), signed in on this Mac. Can also put deliveries and bookings on your calendar.";
+"Your Grok subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Your Grok subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar.";
 "Your mail" = "Your mail";
 "Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Your mail and calendar are allowed on the same page. Your mail and settings stay as they are.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those.";
@@ -1571,11 +1585,13 @@
 "bills to open" = "bills to open";
 /* Who wrote an assistant answer: a server or provider name */
 "by %@" = "by %@";
+"by Antigravity" = "by Antigravity";
 "by ChatGPT" = "by ChatGPT";
 /* Who wrote an assistant answer: a server or provider name */
 "by Claude" = "by Claude";
 "by Claude Code" = "by Claude Code";
 "by Codex" = "by Codex";
+"by Grok" = "by Grok";
 "code" = "code";
 "contains" = "contains";
 "https://" = "https://";

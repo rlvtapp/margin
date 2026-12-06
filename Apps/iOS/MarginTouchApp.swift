@@ -35,8 +35,10 @@ struct MarginTouchApp: App {
             switch phase {
             case .background:
                 wasPutAway = true
-                // A Done or Trash still inside its undo window is sent before the app is put away.
-                Task { await model.flushPendingChange() }
+                // Pending sends, changes still inside their undo window, and unsent drafts are
+                // flushed before iOS suspends the app.
+                let model = model
+                Self.finishInBackground { await model.flushBeforeClosing() }
                 // Open connections are suspended in the background; iOS wakes us instead.
                 model.stopWatching()
                 // The background download of older mail stops too; it carries on when back.
@@ -60,6 +62,29 @@ struct MarginTouchApp: App {
         .backgroundTask(.appRefresh(Self.refreshTask)) {
             Self.scheduleRefresh()
             await MainActor.run { model }.checkForNewMail()
+        }
+    }
+
+    @MainActor
+    private final class BackgroundTaskToken {
+        var id: UIBackgroundTaskIdentifier = .invalid
+        func end() {
+            guard id != .invalid else { return }
+            let current = id
+            id = .invalid
+            UIApplication.shared.endBackgroundTask(current)
+        }
+    }
+
+    @MainActor
+    private static func finishInBackground(_ work: @escaping @MainActor () async -> Void) {
+        let token = BackgroundTaskToken()
+        token.id = UIApplication.shared.beginBackgroundTask(withName: "FlushBeforeBackground") {
+            MainActor.assumeIsolated { token.end() }
+        }
+        Task { @MainActor in
+            defer { token.end() }
+            await work()
         }
     }
 

@@ -9,9 +9,10 @@
 set -euo pipefail
 ROOT=${0:A:h:h}
 OUT=${MARGIN_SHARE_OUT:-$ROOT/.build/share}
+OUT=${OUT:A}
 DATA=${MARGIN_SHARE_DATA:-$ROOT/.build/xcode-share}
 IMAGE=$(mktemp -d)
-trap 'rm -rf $IMAGE' EXIT
+trap 'rm -rf "$IMAGE"' EXIT
 
 mkdir -p "$OUT"
 # Every build gets a number of its own, the date and time it was made (20261112.1742), shown

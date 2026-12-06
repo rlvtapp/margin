@@ -80,6 +80,8 @@ extension MailModel {
     // MARK: Undoing a restore
 
     func snapshotForRestore() -> RestoreUndo {
+        loadWritingProfileIfNeeded()
+        loadAskChatsIfNeeded()
         var settings: [String: Any] = [:]
         for key in Self.backedUpSettings { settings[key] = environment.defaults.object(forKey: key) }
         return RestoreUndo(accounts: accounts + calendarAccounts, templates: templates, labels: labelStore.labelsByThread, snoozes: snoozes,
@@ -95,14 +97,25 @@ extension MailModel {
         guard let before = restoreUndo else { return }
         restoreUndo = nil
         let kept = Set(before.accounts.map(\.id))
+        var removedAny = false
         for account in accounts + calendarAccounts where !kept.contains(account.id) {
+            removedAny = true
             for kind in ["password", "oauth", "token", "api"] { environment.keychain.delete(key: "\(account.id.uuidString).\(kind)") }
-            providers[account.id] = nil
+            if let provider = providers.removeValue(forKey: account.id) {
+                Task { await provider.disconnect() }
+            }
+            watchers.removeValue(forKey: account.id)?.cancel()
+            pushingAccounts.remove(account.id)
+            mailboxes[account.id] = nil
+            shelves[account.id] = nil
+            loadErrors[account.id] = nil
             apiAccess[account.id] = nil
         }
         accounts = before.accounts.filter { $0.calendarOnly != true }
         calendarAccounts = before.accounts.filter { $0.calendarOnly == true }
+        if removedAny { inboxesChanged(order: true) }
         saveAccounts()
+        if clock != nil { startWatching() }
         templates = before.templates
         saveTemplates()
         labelStore.restore(before.labels)
@@ -117,7 +130,9 @@ extension MailModel {
         }
         applyStoredSettings()
         writingProfile = before.writingProfile
+        saveWritingProfile()
         askChats = before.askChats
+        saveAskChats()
         notice = Notice(text: String(localized: "Restore undone"))
         Task { await reload() }
     }

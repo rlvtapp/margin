@@ -70,6 +70,8 @@ public enum IMAPParser {
         return .tagged(tag: tag, status: status, text: text(after: firstWord.count, in: rest))
     }
 
+    static let maxLiteralBytes = 64 * 1024 * 1024
+
     /// If a line ends by announcing a literal (`{123}` or `{123+}`), its byte count.
     /// The reader then takes that many raw bytes and keeps reading the same response.
     public static func literalLength(endingLine line: [UInt8]) -> Int? {
@@ -83,8 +85,10 @@ public enum IMAPParser {
             digits.insert(line[index], at: 0)
             index -= 1
         }
-        guard index >= 0, line[index] == UInt8(ascii: "{"), !digits.isEmpty else { return nil }
-        return Int(String(decoding: digits, as: UTF8.self))
+        guard index >= 0, line[index] == UInt8(ascii: "{"), !digits.isEmpty,
+              let count = Int(String(decoding: digits, as: UTF8.self)),
+              (0...maxLiteralBytes).contains(count) else { return nil }
+        return count
     }
 
     /// Quotes a string for a command, or nil when it needs a literal (line breaks, NUL).
@@ -126,7 +130,10 @@ struct Tokenizer {
 
     init(bytes: [UInt8]) { self.bytes = bytes }
 
-    mutating func values(closing: UInt8?) throws -> [IMAPValue] {
+    static let maxDepth = 64
+
+    mutating func values(closing: UInt8?, depth: Int = 0) throws -> [IMAPValue] {
+        guard depth < Self.maxDepth else { throw MailError.protocolViolation("Response nested too deeply.") }
         var values: [IMAPValue] = []
         while true {
             while index < bytes.count, bytes[index] == 0x20 { index += 1 }
@@ -137,7 +144,7 @@ struct Tokenizer {
             switch bytes[index] {
             case UInt8(ascii: "("):
                 index += 1
-                values.append(.list(try self.values(closing: UInt8(ascii: ")"))))
+                values.append(.list(try self.values(closing: UInt8(ascii: ")"), depth: depth + 1)))
             case UInt8(ascii: ")"):
                 guard closing == UInt8(ascii: ")") else { throw MailError.protocolViolation("Unexpected “)”.") }
                 index += 1
@@ -185,7 +192,9 @@ struct Tokenizer {
         index += 1
         if index < bytes.count, bytes[index] == 0x0D { index += 1 }
         if index < bytes.count, bytes[index] == 0x0A { index += 1 }
-        guard index + count <= bytes.count else { throw MailError.protocolViolation("Literal shorter than announced.") }
+        guard count >= 0, count <= IMAPParser.maxLiteralBytes, count <= bytes.count - index else {
+            throw MailError.protocolViolation("Literal shorter than announced.")
+        }
         let value = Array(bytes[index..<(index + count)])
         index += count
         return value

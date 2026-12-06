@@ -52,7 +52,9 @@ public struct AutoConfig: Sendable {
         guard let (_, response) = try? await http.data(for: request), let http = response as? HTTPURLResponse else { return nil }
         // An unauthenticated request gets 401 from a real JMAP server; redirects are followed.
         guard http.statusCode == 401 || http.statusCode == 200 else { return nil }
-        return http.url ?? url
+        let finalURL = http.url ?? url
+        guard finalURL.scheme?.lowercased() == "https" else { return nil }
+        return finalURL
     }
 
     private func fetch(_ url: URL) async -> Data? {

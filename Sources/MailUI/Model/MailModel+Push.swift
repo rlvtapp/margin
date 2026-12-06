@@ -110,55 +110,65 @@ extension MailModel {
     /// Subscribes new accounts, renews ones about to lapse, and drops removed ones. Failures are
     /// quiet: that account keeps background checks until the next try.
     public func refreshPushSubscriptions(now: Date = Date()) async {
-        guard let base = Self.pushRelay, usesPushRelay, let secret = pushSecret, !environment.isPreview else { return }
-        let relay = PushRelay(base: base, secret: secret)
-        var states = pushStates
-        let live = accounts.filter { $0.connection != .sample }
-        for key in states.keys where !live.contains(where: { $0.id.uuidString == key }) {
-            if let state = states.removeValue(forKey: key) { try? await relay.unsubscribe(state.relayID) }
+        guard Self.pushRelay != nil, usesPushRelay, pushSecret != nil, !environment.isPreview else { return }
+        if isRefreshingPush {
+            refreshPushAgain = true
+            return
         }
-        for account in live {
-            guard let kind = pushKind(for: account) else { continue }
-            let key = account.id.uuidString
-            if let state = states[key], state.renewBy.timeIntervalSince(now) > 86_400 { continue }
-            do {
-                var state: PushState
-                if let existing = states[key] {
-                    state = existing
-                } else {
-                    let made = try await relay.subscribe(kind, account: key, address: kind == .gmail ? account.address.address : nil)
-                    state = PushState(kind: kind, relayID: made.id, hook: made.url, clientState: made.clientState, renewBy: now)
-                }
-                switch kind {
-                case .gmail:
-                    guard let topic = Self.gmailTopic else { continue }
-                    state.renewBy = try await ProviderPush.watchGmail(token: try await credentials.pushToken(for: account), topic: topic)
-                case .graph:
-                    let token = try await credentials.pushToken(for: account)
-                    let until = now.addingTimeInterval(3 * 86_400)
-                    if let id = state.providerID {
-                        do { try await ProviderPush.renewGraph(token: token, id: id, until: until) } catch {
-                            state.providerID = nil
-                        }
-                    }
-                    if state.providerID == nil {
-                        state.providerID = try await ProviderPush.subscribeGraph(token: token, hook: state.hook,
-                                                                                clientState: state.clientState ?? "", until: until)
-                    }
-                    state.renewBy = until
-                case .jmap:
-                    guard let jmap = try provider(for: account) as? JMAPProvider else { continue }
-                    if state.providerID == nil {
-                        state.providerID = try await jmap.createPushSubscription(deviceClientID: key, url: state.hook)
-                    }
-                    state.renewBy = now.addingTimeInterval(30 * 86_400)
-                }
-                states[key] = state
-            } catch {
-                continue
+        isRefreshingPush = true
+        defer { isRefreshingPush = false }
+        repeat {
+            refreshPushAgain = false
+            guard let base = Self.pushRelay, usesPushRelay, let secret = pushSecret, !environment.isPreview else { return }
+            let relay = PushRelay(base: base, secret: secret)
+            var states = pushStates
+            let live = accounts.filter { $0.connection != .sample }
+            for key in states.keys where !live.contains(where: { $0.id.uuidString == key }) {
+                if let state = states.removeValue(forKey: key) { try? await relay.unsubscribe(state.relayID) }
             }
-        }
-        pushStates = states
+            for account in live {
+                guard let kind = pushKind(for: account) else { continue }
+                let key = account.id.uuidString
+                if let state = states[key], state.renewBy.timeIntervalSince(now) > 86_400 { continue }
+                do {
+                    var state: PushState
+                    if let existing = states[key] {
+                        state = existing
+                    } else {
+                        let made = try await relay.subscribe(kind, account: key, address: kind == .gmail ? account.address.address : nil)
+                        state = PushState(kind: kind, relayID: made.id, hook: made.url, clientState: made.clientState, renewBy: now)
+                    }
+                    switch kind {
+                    case .gmail:
+                        guard let topic = Self.gmailTopic else { continue }
+                        state.renewBy = try await ProviderPush.watchGmail(token: try await credentials.pushToken(for: account), topic: topic)
+                    case .graph:
+                        let token = try await credentials.pushToken(for: account)
+                        let until = now.addingTimeInterval(3 * 86_400)
+                        if let id = state.providerID {
+                            do { try await ProviderPush.renewGraph(token: token, id: id, until: until) } catch {
+                                state.providerID = nil
+                            }
+                        }
+                        if state.providerID == nil {
+                            state.providerID = try await ProviderPush.subscribeGraph(token: token, hook: state.hook,
+                                                                                    clientState: state.clientState ?? "", until: until)
+                        }
+                        state.renewBy = until
+                    case .jmap:
+                        guard let jmap = try provider(for: account) as? JMAPProvider else { continue }
+                        if state.providerID == nil {
+                            state.providerID = try await jmap.createPushSubscription(deviceClientID: key, url: state.hook)
+                        }
+                        state.renewBy = now.addingTimeInterval(30 * 86_400)
+                    }
+                    states[key] = state
+                } catch {
+                    continue
+                }
+            }
+            pushStates = states
+        } while refreshPushAgain
     }
 
     /// A push arrived: finish a JMAP server's verification, or fetch new mail.

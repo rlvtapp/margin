@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// Semantic status colours for the watch, matching `Theme.swift`'s dark palette.
+private enum WatchPalette {
+    static let done = Color(red: 0x22 / 255.0, green: 0xC5 / 255.0, blue: 0x5E / 255.0)
+    static let accent = Color(red: 0x5B / 255.0, green: 0x9B / 255.0, blue: 0xFF / 255.0)
+    static let star = Color(red: 0xF5 / 255.0, green: 0xB8 / 255.0, blue: 0x3D / 255.0)
+}
+
 /// The inbox: newest first, unread marked, a sign-in code shown right in its row.
 struct WatchInbox: View {
     let store: WatchStore
@@ -13,7 +20,7 @@ struct WatchInbox: View {
                     NavigationLink(value: mail) { WatchRow(mail: mail) }
                         .swipeActions(edge: .leading) {
                             Button { store.perform("done", on: mail) } label: { Label("Done", systemImage: "checkmark") }
-                                .tint(.green)
+                                .tint(WatchPalette.done)
                         }
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) { store.perform("trash", on: mail) } label: { Label("Trash", systemImage: "trash") }
@@ -36,10 +43,10 @@ struct WatchRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 4) {
-                if mail.isUnread { Circle().fill(.blue).frame(width: 5, height: 5) }
+                if mail.isUnread { Circle().fill(WatchPalette.accent).frame(width: 5, height: 5) }
                 Text(mail.sender).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 0)
-                if mail.isStarred { Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow) }
+                if mail.isStarred { Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(WatchPalette.star) }
             }
             if let code = mail.code {
                 Text(WatchMailView.spaced(code)).font(.system(size: 20, weight: .semibold).monospacedDigit())
@@ -85,7 +92,7 @@ struct WatchMailView: View {
                     }
                 }
                 .font(.system(size: 16))
-                .tint(.blue)
+                .tint(WatchPalette.accent)
                 if !mail.replies.isEmpty {
                     Text("Reply").font(.caption).foregroundStyle(.secondary).padding(.top, 4)
                     ForEach(mail.replies, id: \.self) { reply in
@@ -97,10 +104,10 @@ struct WatchMailView: View {
                 }
                 HStack {
                     Button { store.perform("done", on: mail); dismiss() } label: { Image(systemName: "checkmark") }
-                        .tint(.green)
+                        .tint(WatchPalette.done)
                         .accessibilityLabel("Done")
                     Button { store.perform("star", on: mail) } label: { Image(systemName: mail.isStarred ? "star.fill" : "star") }
-                        .tint(.yellow)
+                        .tint(WatchPalette.star)
                         .accessibilityLabel("Star")
                     Button(role: .destructive) { store.perform("trash", on: mail); dismiss() } label: { Image(systemName: "trash") }
                         .accessibilityLabel("Trash")

@@ -466,25 +466,19 @@ struct ProviderMark: View {
     let preset: ProviderPreset
     let size: CGFloat
 
-    /// Brand colours, and which providers have a logo in the asset catalogs.
-    private static let brands: [String: (color: UInt32, logo: Bool)] = [
-        "google": (0xEA4335, true), "icloud": (0x3693F3, true), "proton": (0x6D4AFF, true),
-        "zoho": (0xE42527, true), "gmx": (0x1C449B, true), "webde": (0x1A1A1A, true),
-        "yahoo": (0x6001D2, false), "fastmail": (0x0067B9, false), "aol": (0x1E64F0, false),
-        "mailboxorg": (0x2D7D46, false), "posteo": (0x8C6D00, false),
-    ]
+    /// Providers that have a logo asset in the asset catalogs.
+    private static let logoIDs: Set<String> = ["google", "icloud", "proton", "zoho", "gmx", "webde"]
 
     var body: some View {
-        let brand = Self.brands[preset.id]
-        let color = brand.map { Color(rgb: $0.color) } ?? Ink.secondary
+        let color = ProviderPalette.mailBrand(preset.id) ?? Ink.secondary
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-                .fill(preset.id == "webde" ? Color(rgb: 0xFFD800) : .white)
+                .fill(ProviderPalette.mailTileBackground(preset.id))
             RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                 .strokeBorder(.black.opacity(0.08))
             if preset.id == "microsoft" {
                 MicrosoftSquares().frame(width: size * 0.5, height: size * 0.5)
-            } else if brand?.logo == true {
+            } else if Self.logoIDs.contains(preset.id) {
                 Image("provider-\(preset.id)")
                     .resizable()
                     .renderingMode(.template)
@@ -510,19 +504,14 @@ private struct MicrosoftSquares: View {
         GeometryReader { box in
             let gap = box.size.width * 0.045
             let side = (box.size.width - gap) / 2
+            let colors = ProviderPalette.microsoftSquares
             ZStack(alignment: .topLeading) {
-                Rectangle().fill(Color(rgb: 0xF25022)).frame(width: side, height: side)
-                Rectangle().fill(Color(rgb: 0x7FBA00)).frame(width: side, height: side).offset(x: side + gap)
-                Rectangle().fill(Color(rgb: 0x00A4EF)).frame(width: side, height: side).offset(y: side + gap)
-                Rectangle().fill(Color(rgb: 0xFFB900)).frame(width: side, height: side).offset(x: side + gap, y: side + gap)
+                Rectangle().fill(colors.red).frame(width: side, height: side)
+                Rectangle().fill(colors.green).frame(width: side, height: side).offset(x: side + gap)
+                Rectangle().fill(colors.blue).frame(width: side, height: side).offset(y: side + gap)
+                Rectangle().fill(colors.yellow).frame(width: side, height: side).offset(x: side + gap, y: side + gap)
             }
         }
-    }
-}
-
-private extension Color {
-    init(rgb: UInt32) {
-        self.init(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
     }
 }
 

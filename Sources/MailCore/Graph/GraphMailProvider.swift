@@ -23,6 +23,17 @@ public actor GraphMailProvider: MailProvider {
     var folders: [Mailbox] = []
     /// Each folder's newest mail and where its changes continue from, by folder id.
     var lists: [String: GraphFolderList] = [:]
+    /// Serializes `threads(in:)` per folder and replays concurrent local mutations so a slower
+    /// sync cannot clobber `perform` / `writeCategories` / `deleteMailbox` updates.
+    private var syncingFolders: Set<String> = []
+    private var folderWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
+    private var pendingEdits: [String: [LocalListEdit]] = [:]
+
+    private enum LocalListEdit {
+        case action(MailAction, Set<String>)
+        case categories([(id: String, categories: [String])])
+        case deleted
+    }
 
     public init(account: MailAccount, credentials: any CredentialSource,
                 send: @escaping @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse) = BearerHTTP.urlSession) throws {
@@ -34,7 +45,7 @@ public actor GraphMailProvider: MailProvider {
         self.transport = send
         if let shared {
             guard EmailAddress.isValid(shared) else { throw MailError.invalidAddress(shared) }
-            root = "users/" + (shared.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? shared)
+            root = "users/" + Self.path(shared)
         } else {
             root = "me"
         }
@@ -99,27 +110,63 @@ public actor GraphMailProvider: MailProvider {
     public func deleteMailbox(_ mailbox: Mailbox) async throws {
         _ = try await data(request(url("\(root)/mailFolders/\(Self.path(mailbox.id))"), method: "DELETE"))
         lists[mailbox.id] = nil
+        if syncingFolders.contains(mailbox.id) {
+            pendingEdits[mailbox.id, default: []].append(.deleted)
+        }
         _ = try await mailboxes()
     }
 
     // MARK: Conversations
 
+    private func acquireFolderSync(_ folderID: String) async {
+        while syncingFolders.contains(folderID) {
+            await withCheckedContinuation { continuation in
+                folderWaiters[folderID, default: []].append(continuation)
+            }
+        }
+        syncingFolders.insert(folderID)
+        pendingEdits[folderID] = []
+    }
+
+    private func releaseFolderSync(_ folderID: String) {
+        syncingFolders.remove(folderID)
+        pendingEdits[folderID] = nil
+        if var waiters = folderWaiters[folderID], !waiters.isEmpty {
+            let next = waiters.removeFirst()
+            folderWaiters[folderID] = waiters.isEmpty ? nil : waiters
+            next.resume()
+        }
+    }
+
     /// The folder's newest conversations. The first time it lists the newest messages and starts
     /// a delta query from the oldest of them; after that only the changes are fetched.
     public func threads(in mailbox: Mailbox, limit: Int) async throws -> [MailThread] {
+        await acquireFolderSync(mailbox.id)
+        defer { releaseFolderSync(mailbox.id) }
         var list: GraphFolderList
-        if let known = lists[mailbox.id], known.deltaLink != nil, known.limit >= limit {
+        if let known = lists[mailbox.id], let deltaLink = known.deltaLink, known.limit >= limit {
             list = known
             do {
-                try await catchUp(&list, in: mailbox, from: known.deltaLink!)
+                try await catchUp(&list, in: mailbox, from: deltaLink, incremental: true)
             } catch GraphSyncError.expired {
                 list = try await freshList(of: mailbox, limit: limit)
             }
         } else {
             list = try await freshList(of: mailbox, limit: limit)
         }
+        var deleted = false
+        for edit in pendingEdits[mailbox.id] ?? [] {
+            switch edit {
+            case .action(let action, let ids): Self.apply(action, to: ids, in: &list)
+            case .categories(let changes):
+                for change in changes where list.messages[change.id] != nil {
+                    list.messages[change.id]?.labels = change.categories
+                }
+            case .deleted: deleted = true
+            }
+        }
         Self.trim(&list)
-        lists[mailbox.id] = list
+        if !deleted { lists[mailbox.id] = list }
         return Self.threads(from: Array(list.messages.values), limit: limit)
     }
 
@@ -135,17 +182,18 @@ public actor GraphMailProvider: MailProvider {
         if page.value.count >= limit, let oldest = page.value.compactMap(\.receivedDateTime).min() {
             query["$filter"] = "receivedDateTime ge \(oldest)"
         }
-        try await catchUp(&list, in: mailbox, from: url("\(folder)/messages/delta", query).absoluteString)
+        try await catchUp(&list, in: mailbox, from: url("\(folder)/messages/delta", query).absoluteString, incremental: false)
         return list
     }
 
     /// Follows a delta query to its end: removed messages go, changed ones take their new flags,
     /// new ones are read whole.
-    private func catchUp(_ list: inout GraphFolderList, in mailbox: Mailbox, from start: String) async throws {
+    private func catchUp(_ list: inout GraphFolderList, in mailbox: Mailbox, from start: String, incremental: Bool) async throws {
         guard let first = URL(string: start), Self.isGraph(first) else { throw GraphSyncError.expired }
         var next: URL? = first
         var added: [String] = []
         var pageCount = 0
+        var gotDelta = false
         while let link = next, pageCount < 100 {
             pageCount += 1
             let page: GraphDeltaPage = try decode(try await data(request(link, prefer: ["odata.maxpagesize=200"])))
@@ -160,8 +208,18 @@ public actor GraphMailProvider: MailProvider {
                     added.append(item.id)
                 }
             }
-            if let delta = page.deltaLink { list.deltaLink = delta; break }
+            if let delta = page.deltaLink {
+                list.deltaLink = delta
+                gotDelta = true
+                next = nil
+                break
+            }
             next = page.nextLink.flatMap(URL.init(string:)).flatMap { Self.isGraph($0) ? $0 : nil }
+        }
+        if !gotDelta {
+            list.deltaLink = nil
+            // Hit the 100-page cap mid-delta: fall back to a clean full fetch rather than keeping partial state.
+            if next != nil, incremental { throw GraphSyncError.expired }
         }
         for message in try await messages(withIDs: added, in: mailbox.id) {
             list.messages[message.id] = message
@@ -318,24 +376,32 @@ public actor GraphMailProvider: MailProvider {
             }
         }
         let answers = try await batch(items)
-        let failed = answers.values.filter { !(200..<300).contains($0.status) }.count
-        applyLocally(action, to: Set(threads.flatMap(\.messages).map(\.id)))
+        let succeeded = Set(answers.compactMap { (200..<300).contains($0.value.status) ? $0.key : nil })
+        let failed = items.filter { !succeeded.contains($0.id) }.count
+        if !succeeded.isEmpty { applyLocally(action, to: succeeded) }
         if failed > 0 { throw MailError.serverRejected(String(localized: "\(failed) message(s) couldn't be changed.")) }
+    }
+
+    private static func apply(_ action: MailAction, to ids: Set<String>, in list: inout GraphFolderList) {
+        for id in ids where list.messages[id] != nil {
+            switch action {
+            case .markRead: list.messages[id]?.flags.insert(.seen)
+            case .markUnread: list.messages[id]?.flags.remove(.seen)
+            case .star: list.messages[id]?.flags.insert(.flagged)
+            case .unstar: list.messages[id]?.flags.remove(.flagged)
+            default: list.messages[id] = nil
+            }
+        }
     }
 
     /// What was just done, in the lists kept, so they agree before the next delta says so.
     private func applyLocally(_ action: MailAction, to ids: Set<String>) {
         for (folder, var list) in lists {
-            for id in ids where list.messages[id] != nil {
-                switch action {
-                case .markRead: list.messages[id]?.flags.insert(.seen)
-                case .markUnread: list.messages[id]?.flags.remove(.seen)
-                case .star: list.messages[id]?.flags.insert(.flagged)
-                case .unstar: list.messages[id]?.flags.remove(.flagged)
-                default: list.messages[id] = nil
-                }
-            }
+            Self.apply(action, to: ids, in: &list)
             lists[folder] = list
+        }
+        for folder in syncingFolders {
+            pendingEdits[folder, default: []].append(.action(action, ids))
         }
     }
 
@@ -366,12 +432,18 @@ public actor GraphMailProvider: MailProvider {
         let answers = try await batch(changes.map {
             GraphBatchItem(id: $0.id, method: "PATCH", url: "/\(root)/messages/\(Self.path($0.id))", body: ["categories": $0.categories])
         })
-        let failed = answers.values.filter { !(200..<300).contains($0.status) }.count
+        let succeededChanges = changes.filter { (200..<300).contains(answers[$0.id]?.status ?? 0) }
+        let failed = changes.count - succeededChanges.count
         for (folder, var list) in lists {
-            for change in changes where list.messages[change.id] != nil && (200..<300).contains(answers[change.id]?.status ?? 0) {
+            for change in succeededChanges where list.messages[change.id] != nil {
                 list.messages[change.id]?.labels = change.categories
             }
             lists[folder] = list
+        }
+        if !succeededChanges.isEmpty {
+            for folder in syncingFolders {
+                pendingEdits[folder, default: []].append(.categories(succeededChanges))
+            }
         }
         if failed > 0 { throw MailError.serverRejected(String(localized: "\(failed) message(s) couldn't be changed.")) }
     }

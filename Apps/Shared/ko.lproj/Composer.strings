@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "응답 여부는 상대방의 메일 앱이나 서버가 결정합니다.";
 "Receipts" = "확인";
 "Read receipt and delivery report" = "읽음 확인 및 전달 보고서";
+"Earlier mail" = "이전 메일";
+"Hide the earlier mail" = "이전 메일 가리기";
+"Leave Out" = "제외";
+"On %@, %@ wrote:" = "%@에 %@ 님이 작성:";
+"Send the reply without the earlier mail" = "이전 메일 없이 답장 보내기";
+"Show the earlier mail sent along with this reply" = "이 답장과 함께 전송되는 이전 메일 보기";

@@ -1,1 +1,5 @@
+.git
 target
+*.db
+*.sqlite*
+.env*

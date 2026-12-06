@@ -163,6 +163,13 @@ extension MailModel {
         switch settings.provider {
         case .claudeCode, .codex:
             return AssistantSettingsView.knownModels(settings.provider)
+        case .antigravity, .grokCLI:
+            #if os(macOS)
+            if let tool = CommandLineTool.tool(for: settings.provider) {
+                return await Task.detached { tool.fetchModels() }.value
+            }
+            #endif
+            return []
         case .claude:
             guard let key else { return [] }
             return AssistantSettingsView.quickestFirst((try? await AnthropicModel.availableModels(apiKey: key)) ?? [settings.model])

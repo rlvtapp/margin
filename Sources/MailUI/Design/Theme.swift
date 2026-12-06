@@ -24,6 +24,10 @@ extension Color {
         })
         #endif
     }
+
+    init(rgb: UInt32) {
+        self.init(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
+    }
 }
 
 #if canImport(AppKit)
@@ -352,6 +356,47 @@ public enum Palette {
         let hex = people[Int(hash % UInt32(people.count))]
         return Color.adaptive(hex, hex)
     }
+}
+
+/// Brand colours for third-party mail and AI providers, kept here so views never carry raw colours.
+public enum ProviderPalette {
+    /// Tint behind an AI assistant's symbol when its own app icon isn't present.
+    public static func assistant(_ provider: AssistantProvider) -> Color {
+        switch provider {
+        case .onDevice: Color(rgb: 0x333333)
+        case .claudeCode, .claude: Color(rgb: 0xCC7854)
+        case .codex, .chatGPT: Color(rgb: 0x0F8C73)
+        case .gemini, .antigravity: Color(rgb: 0x4278F2)
+        case .grok, .grokCLI: Color(rgb: 0x595959)
+        case .ollama, .lmStudio: Color(rgb: 0x7366D9)
+        default: Ink.tertiary
+        }
+    }
+
+    /// Mail provider brand mark colours.
+    public static func mailBrand(_ id: String) -> Color? {
+        mailBrandHex[id].map { Color(rgb: $0) }
+    }
+
+    /// Background tile behind a mail provider's mark (WEB.DE uses its yellow ground; others use white).
+    public static func mailTileBackground(_ id: String) -> Color {
+        id == "webde" ? Color(rgb: 0xFFD800) : Paper.logo
+    }
+
+    /// Microsoft's four brand squares (top-left, top-right, bottom-left, bottom-right).
+    public static let microsoftSquares: (red: Color, green: Color, blue: Color, yellow: Color) = (
+        Color(rgb: 0xF25022),
+        Color(rgb: 0x7FBA00),
+        Color(rgb: 0x00A4EF),
+        Color(rgb: 0xFFB900)
+    )
+
+    private static let mailBrandHex: [String: UInt32] = [
+        "google": 0xEA4335, "icloud": 0x3693F3, "proton": 0x6D4AFF,
+        "zoho": 0xE42527, "gmx": 0x1C449B, "webde": 0x1A1A1A,
+        "yahoo": 0x6001D2, "fastmail": 0x0067B9, "aol": 0x1E64F0,
+        "mailboxorg": 0x2D7D46, "posteo": 0x8C6D00,
+    ]
 }
 
 /// WCAG contrast arithmetic for picking readable text shades.

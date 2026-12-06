@@ -65,20 +65,37 @@ extension MicrosoftGraphClient: CalendarReading {
     }
 
     func calendarView(_ path: String, from start: Date, to end: Date) async throws -> [CalendarEvent] {
+        struct NextLink: Decodable {
+            var nextLink: String?
+            enum CodingKeys: String, CodingKey { case nextLink = "@odata.nextLink" }
+        }
         var components = URLComponents(string: "\(Self.base)\(path)")!
-        let iso = ISO8601DateFormatter()
         components.queryItems = [
-            URLQueryItem(name: "startDateTime", value: iso.string(from: start)),
-            URLQueryItem(name: "endDateTime", value: iso.string(from: end)),
+            URLQueryItem(name: "startDateTime", value: CalendarDates.isoString(start)),
+            URLQueryItem(name: "endDateTime", value: CalendarDates.isoString(end)),
             URLQueryItem(name: "$top", value: "250"),
             URLQueryItem(name: "$orderby", value: "start/dateTime"),
             URLQueryItem(name: "$select", value: "id,iCalUId,subject,start,end,isAllDay,location,onlineMeeting,onlineMeetingUrl,organizer,responseStatus,isCancelled,isOrganizer,type,attendees"),
         ]
-        var request = try http.request(components.url!)
-        // Times in UTC, so they read the same everywhere.
-        request.setValue("outlook.timezone=\"UTC\"", forHTTPHeaderField: "Prefer")
-        let data = try await http.data(for: request, forbidden: String(localized: "This account didn't allow Margin to read its calendar."))
-        return try Self.events(from: data)
+        var all: [CalendarEvent] = []
+        var next: URL? = components.url
+        var pageCount = 0
+        while let url = next, pageCount < 20 {
+            guard Self.isGraph(url) else { throw MailError.insecureConnection }
+            var request = try http.request(url)
+            // Times in UTC, so they read the same everywhere.
+            request.setValue("outlook.timezone=\"UTC\"", forHTTPHeaderField: "Prefer")
+            let data = try await http.data(for: request, forbidden: String(localized: "This account didn't allow Margin to read its calendar."))
+            all += try Self.events(from: data)
+            if let link = (try? JSONDecoder().decode(NextLink.self, from: data))?.nextLink {
+                guard let candidate = URL(string: link), Self.isGraph(candidate) else { throw MailError.insecureConnection }
+                next = candidate
+            } else {
+                next = nil
+            }
+            pageCount += 1
+        }
+        return all
     }
 
     static func events(from data: Data) throws -> [CalendarEvent] {
@@ -157,19 +174,39 @@ extension GoogleCalendarClient: CalendarReading {
         try await events(inCalendar: "primary", from: start, to: end)
     }
 
+    static func calendarEventsURL(calendarID: String) -> URL {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?&#%@")
+        let encoded = calendarID.addingPercentEncoding(withAllowedCharacters: allowed) ?? calendarID
+        return URL(string: "\(Self.calendar.absoluteString)/calendars/\(encoded)/events")!
+    }
+
     func events(inCalendar calendar: String, from start: Date, to end: Date) async throws -> [CalendarEvent] {
-        var components = URLComponents(url: Self.calendar.appending(path: "calendars/\(calendar)/events"), resolvingAgainstBaseURL: false)!
-        let iso = ISO8601DateFormatter()
-        components.queryItems = [
-            URLQueryItem(name: "timeMin", value: iso.string(from: start)),
-            URLQueryItem(name: "timeMax", value: iso.string(from: end)),
-            URLQueryItem(name: "singleEvents", value: "true"),
-            URLQueryItem(name: "orderBy", value: "startTime"),
-            URLQueryItem(name: "maxResults", value: "250"),
-        ]
-        let data = try await http.data(for: try http.request(components.url!),
-                                       forbidden: String(localized: "This account didn't allow Margin to read its calendar."))
-        return try Self.events(from: data)
+        struct NextPage: Decodable { var nextPageToken: String? }
+        let baseURL = Self.calendarEventsURL(calendarID: calendar)
+        var all: [CalendarEvent] = []
+        var pageToken: String?
+        var pageCount = 0
+        repeat {
+            var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+            var items = [
+                URLQueryItem(name: "timeMin", value: CalendarDates.isoString(start)),
+                URLQueryItem(name: "timeMax", value: CalendarDates.isoString(end)),
+                URLQueryItem(name: "singleEvents", value: "true"),
+                URLQueryItem(name: "orderBy", value: "startTime"),
+                URLQueryItem(name: "maxResults", value: "250"),
+            ]
+            if let pageToken, !pageToken.isEmpty {
+                items.append(URLQueryItem(name: "pageToken", value: pageToken))
+            }
+            components.queryItems = items
+            let data = try await http.data(for: try http.request(components.url!),
+                                           forbidden: String(localized: "This account didn't allow Margin to read its calendar."))
+            all += try Self.events(from: data)
+            pageToken = (try? JSONDecoder().decode(NextPage.self, from: data))?.nextPageToken
+            pageCount += 1
+        } while pageToken?.isEmpty == false && pageCount < 20
+        return all
     }
 
     static func events(from data: Data) throws -> [CalendarEvent] {
@@ -254,36 +291,56 @@ extension GoogleCalendarClient: CalendarReading {
     }
 }
 
-/// The date formats the calendar APIs use.
+/// The date formats the calendar APIs use. Formatters are kept under a lock so loading a month
+/// of events doesn't allocate a fresh `DateFormatter` / `ISO8601DateFormatter` per event.
 enum CalendarDates {
-    /// Graph's "2026-11-12T09:00:00.0000000" in UTC; an all-day event's midnight is the local day.
-    static func graph(_ text: String, allDay: Bool) -> Date? {
-        let trimmed = String(text.prefix(19))
-        if allDay { return localDay(String(trimmed.prefix(10))) }
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static let isoFormatter = ISO8601DateFormatter()
+    private nonisolated(unsafe) static let isoFractionalFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    private static let graphUTCFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        return formatter.date(from: trimmed)
+        return formatter
+    }()
+    private static let localDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    static func isoString(_ date: Date) -> String {
+        lock.withLock { isoFormatter.string(from: date) }
+    }
+
+    /// Graph's "2026-11-12T09:00:00.0000000" in UTC; an all-day event's midnight is the local day.
+    static func graph(_ text: String, allDay: Bool) -> Date? {
+        let trimmed = String(text.prefix(19))
+        if allDay { return localDay(String(trimmed.prefix(10))) }
+        return lock.withLock { graphUTCFormatter.date(from: trimmed) }
     }
 
     /// Google's RFC 3339 time, or a date for all-day events.
     static func google(_ dateTime: String?, date: String?) -> Date? {
         if let dateTime {
-            let formatter = ISO8601DateFormatter()
-            if let parsed = formatter.date(from: dateTime) { return parsed }
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            return formatter.date(from: dateTime)
+            return lock.withLock {
+                isoFormatter.date(from: dateTime) ?? isoFractionalFormatter.date(from: dateTime)
+            }
         }
         return date.flatMap(localDay)
     }
 
     /// "2026-11-12" as the start of that day here.
     static func localDay(_ text: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: text)
+        lock.withLock {
+            localDayFormatter.timeZone = .current
+            return localDayFormatter.date(from: text)
+        }
     }
 }

@@ -92,6 +92,7 @@ extension MailModel {
         let key = Self.bodyKey(thread.accountID, latest.id) + (body == nil ? "|s" : "|b")
         if let known = signInCodes[key] { return known }
         let found = SignInCode.detect(subject: latest.subject, text: body?.text ?? latest.snippet)
+        if signInCodes.count > 1_000 { signInCodes.removeAll(keepingCapacity: true) }
         signInCodes[key] = .some(found)
         return found
     }
@@ -114,6 +115,7 @@ extension MailModel {
         let key = Self.bodyKey(thread.accountID, latest.id) + (body == nil ? "|s" : "|b")
         if let known = signInLinks[key] { return known.map { ($0.url, $0.kind) } }
         let found = SignInLink.detect(subject: latest.subject, text: body?.text ?? latest.snippet, html: body?.html)
+        if signInLinks.count > 1_000 { signInLinks.removeAll(keepingCapacity: true) }
         signInLinks[key] = .some(found.map { FoundLink(url: $0.url, kind: $0.kind) })
         return found
     }
@@ -143,6 +145,7 @@ extension MailModel {
     /// The file on disk (a private temporary folder), fetched from the server when needed.
     public func attachmentFile(_ attachment: AttachmentInfo, of message: MailMessage, in thread: MailThread) async throws -> URL {
         guard let account = account(thread.accountID) else { throw MailError.missingCredentials }
+        Self.pruneOldTempAttachments()
         let data = try await provider(for: account).attachmentData(attachment, of: message)
         let folder = FileManager.default.temporaryDirectory.appending(path: "Margin Attachments", directoryHint: .isDirectory)
             .appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -152,6 +155,18 @@ extension MailModel {
         try data.write(to: url, options: .atomic)
         Self.markAsDownloaded(url)
         return url
+    }
+
+    /// Sweeps temporary attachment folders older than an hour so opened files don't pile up on disk.
+    nonisolated static func pruneOldTempAttachments(now: Date = Date()) {
+        let root = FileManager.default.temporaryDirectory.appending(path: "Margin Attachments", directoryHint: .isDirectory)
+        guard let items = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.creationDateKey]) else { return }
+        for item in items {
+            let created = (try? item.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
+            if now.timeIntervalSince(created) > 3600 {
+                try? FileManager.default.removeItem(at: item)
+            }
+        }
     }
 
     /// Marks a file as downloaded from the internet, as a browser does, so macOS checks it
@@ -182,6 +197,8 @@ extension MailModel {
                 } else {
                     NSWorkspace.shared.open(url)
                 }
+                #elseif canImport(UIKit)
+                presentAttachmentsOnIOS([url], preferPreview: true)
                 #endif
             } catch {
                 show(error)
@@ -192,11 +209,13 @@ extension MailModel {
     #if canImport(AppKit)
     public func saveAttachment(_ attachment: AttachmentInfo, of message: MailMessage, in thread: MailThread) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = AttachmentSafety.safeFilename(attachment.filename)
+        let safeName = AttachmentSafety.safeFilename(attachment.filename)
+        panel.nameFieldStringValue = safeName.isEmpty ? String(localized: "Attachment") : safeName
         guard panel.runModal() == .OK, let destination = panel.url else { return }
         Task {
             do {
                 let url = try await attachmentFile(attachment, of: message, in: thread)
+                defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
                 try? FileManager.default.removeItem(at: destination)
                 try FileManager.default.copyItem(at: url, to: destination)
                 Self.markAsDownloaded(destination)
@@ -222,7 +241,9 @@ extension MailModel {
             for file in files {
                 do {
                     let url = try await attachmentFile(file, of: message, in: thread)
-                    let destination = Self.freeName(for: AttachmentSafety.safeFilename(file.filename), in: folder)
+                    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+                    let safeName = AttachmentSafety.safeFilename(file.filename)
+                    let destination = Self.freeName(for: safeName.isEmpty ? String(localized: "Attachment") : safeName, in: folder)
                     try FileManager.default.copyItem(at: url, to: destination)
                     Self.markAsDownloaded(destination)
                     saved += 1
@@ -246,12 +267,72 @@ extension MailModel {
         return candidate
     }
     #else
-    public func saveAttachments(_ files: [AttachmentInfo], of message: MailMessage, in thread: MailThread) {}
-
-    /// No save panel on iPhone and iPad: open the file, where the share sheet can save it.
-    public func saveAttachment(_ attachment: AttachmentInfo, of message: MailMessage, in thread: MailThread) {
-        openAttachment(attachment, of: message, in: thread)
+    public func saveAttachments(_ files: [AttachmentInfo], of message: MailMessage, in thread: MailThread) {
+        #if canImport(UIKit)
+        Task {
+            var urls: [URL] = []
+            for file in files {
+                do {
+                    urls.append(try await attachmentFile(file, of: message, in: thread))
+                } catch {
+                    show(error)
+                }
+            }
+            presentAttachmentsOnIOS(urls, preferPreview: false)
+        }
+        #endif
     }
+
+    /// No save panel on iPhone and iPad: share the file so the share sheet can save or open it.
+    public func saveAttachment(_ attachment: AttachmentInfo, of message: MailMessage, in thread: MailThread) {
+        #if canImport(UIKit)
+        Task {
+            do {
+                let url = try await attachmentFile(attachment, of: message, in: thread)
+                presentAttachmentsOnIOS([url], preferPreview: false)
+            } catch {
+                show(error)
+            }
+        }
+        #else
+        openAttachment(attachment, of: message, in: thread)
+        #endif
+    }
+
+    #if canImport(UIKit)
+    private func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let root = scenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow?.rootViewController
+            ?? scenes.first?.keyWindow?.rootViewController
+        var top = root
+        while let presented = top?.presentedViewController { top = presented }
+        return top
+    }
+
+    private func presentAttachmentsOnIOS(_ urls: [URL], preferPreview: Bool) {
+        guard !urls.isEmpty else { return }
+        previewedAttachmentURL = urls.first
+        guard let presenter = topViewController() else { return }
+        if preferPreview, urls.count == 1, let url = urls.first {
+            let holder = IOSAttachmentPreview(url: url, presenter: presenter) { [weak self] in
+                self?.attachmentPresenter = nil
+                self?.previewedAttachmentURL = nil
+                try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+            }
+            attachmentPresenter = holder
+            if holder.present() { return }
+            attachmentPresenter = nil
+        }
+        let activity = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        activity.popoverPresentationController?.sourceView = presenter.view
+        activity.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+        activity.completionWithItemsHandler = { [weak self] _, _, _, _ in
+            Task { @MainActor in self?.previewedAttachmentURL = nil }
+            for url in urls { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        }
+        presenter.present(activity, animated: true)
+    }
+    #endif
     #endif
 
     // MARK: Invitations
@@ -468,3 +549,32 @@ struct SentAnswer: Codable, Equatable, Sendable {
     /// When it was given, so an older answer read later (a reply in Sent) doesn't undo a newer one.
     var at: Date?
 }
+
+#if canImport(UIKit)
+@MainActor
+private final class IOSAttachmentPreview: NSObject, UIDocumentInteractionControllerDelegate {
+    private let controller: UIDocumentInteractionController
+    private weak var presenter: UIViewController?
+    private let onDone: @MainActor () -> Void
+
+    init(url: URL, presenter: UIViewController, onDone: @escaping @MainActor () -> Void) {
+        self.controller = UIDocumentInteractionController(url: url)
+        self.presenter = presenter
+        self.onDone = onDone
+        super.init()
+        self.controller.delegate = self
+    }
+
+    func present() -> Bool {
+        controller.presentPreview(animated: true)
+    }
+
+    nonisolated func documentInteractionControllerViewControllerForPreview(_ controller: UIDocumentInteractionController) -> UIViewController {
+        MainActor.assumeIsolated { presenter ?? UIViewController() }
+    }
+
+    nonisolated func documentInteractionControllerDidEndPreview(_ controller: UIDocumentInteractionController) {
+        MainActor.assumeIsolated { onDone() }
+    }
+}
+#endif

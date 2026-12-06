@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import MailCore
 import MailUI
@@ -95,6 +96,7 @@ enum MCPBridge {
         }
         switch await post(body, to: url, token: token) {
         case .success(let answer):
+            CoreProcess.shared.stop()
             switchSource(toCore: false)
             if let answer { write(answer) } // nil: a notification, nothing to send back
         case .closed:
@@ -182,7 +184,9 @@ enum MCPBridge {
             unloading = Task { [weak self] in
                 try? await Task.sleep(for: Core.quiet)
                 guard !Task.isCancelled else { return }
+                self?.loaded = false
                 await self?.model?.unloadCoreForAIApps()
+                guard !Task.isCancelled else { return }
                 exit(0)
             }
             return answer
@@ -271,13 +275,19 @@ enum MCPBridge {
     }
 
     nonisolated private static let output = NSLock()
+    nonisolated(unsafe) private static var stdoutConfigured = false
 
     /// One message per line; replies and notices come from different threads, so one at a time.
     nonisolated private static func write(_ data: Data) {
         output.lock()
         defer { output.unlock() }
-        FileHandle.standardOutput.write(data)
-        FileHandle.standardOutput.write(Data("\n".utf8))
+        if !stdoutConfigured {
+            stdoutConfigured = true
+            _ = fcntl(FileHandle.standardOutput.fileDescriptor, F_SETNOSIGPIPE, 1)
+        }
+        var line = data
+        line.append(0x0A)
+        try? FileHandle.standardOutput.write(contentsOf: line)
     }
 }
 

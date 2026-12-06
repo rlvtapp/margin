@@ -437,7 +437,9 @@
 "Show mail as" = "Postaları şöyle göster:";
 "Show this mailbox's calendar" = "Bu posta kutusunun takvimini göster";
 "Sign In Again…" = "Yeniden giriş yap…";
+"Sign In…" = "Oturum Aç…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Posta almaya devam etmek için yeniden giriş yapın. Margin ihtiyaç duyduğu her şeyi tek seferde ister.";
+"Sign in needed" = "Oturum açma gerekli";
 "Sign-in codes" = "Giriş kodları";
 "Signature" = "İmza";
 "Signature %lld" = "İmza %lld";
@@ -446,6 +448,7 @@
 "Signatures" = "İmzalar";
 "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu." = "İmzalarda biçimlendirme, bağlantı ve resim olabilir; gördüğün gibi gönderilir. Yazarken imza menüsünden başka birini seç.";
 "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures." = "Tüm gelen kutuları, bir çalışma alanı ya da tek bir gelen kutusu için imzalar; biçimlendirme ve resimlerle.";
+"Signing in in your browser…" = "Tarayıcınızda oturum açılıyor…";
 "Single keys" = "Tek tuşlar";
 "Single keys and swipes for the message list." = "İleti listesi için tek tuşlar ve kaydırmalar.";
 "Single-key shortcuts (E, R, J, K…)" = "Tek tuşlu kestirmeler (E, R, J, K…)";
@@ -485,6 +488,7 @@
 "Sync Now" = "Şimdi Eşzamanla";
 "Sync with iCloud" = "iCloud ile eşzamanla";
 "Synced %@" = "%@ eşzamanlandı";
+"System (%@)" = "Sistem (%@)";
 "Templates" = "Şablonlar";
 "Text" = "Metin";
 "Text size" = "Metin boyutu";

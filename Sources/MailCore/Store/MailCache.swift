@@ -30,6 +30,7 @@ public actor MailCache {
         var handle: OpaquePointer?
         let opened = sqlite3_open_v2(url?.path ?? ":memory:", &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil)
         db = opened == SQLITE_OK ? handle : nil
+        if let db { sqlite3_busy_timeout(db, 5000) }
         self.url = url
         Self.prepare(db)
         Self.keepOutOfBackups(url)
@@ -52,7 +53,7 @@ public actor MailCache {
 
     deinit {
         statements.finalizeAll()
-        sqlite3_close(db)
+        sqlite3_close_v2(db)
     }
 
     /// Creates the tables, or brings a file from before row numbers up to date: its messages
@@ -85,7 +86,7 @@ public actor MailCache {
             run(db, tables + "PRAGMA user_version = \(version);")
             return
         }
-        run(db, """
+        if !run(db, """
         BEGIN;
         ALTER TABLE messages RENAME TO messages_before;
         DROP INDEX IF EXISTS messages_by_mailbox;
@@ -107,7 +108,9 @@ public actor MailCache {
         DROP TABLE search_before;
         PRAGMA user_version = \(version);
         COMMIT;
-        """)
+        """) {
+            run(db, "ROLLBACK;")
+        }
     }
 
     // MARK: Folders
@@ -189,14 +192,15 @@ public actor MailCache {
                     // subject and people don't change, and its text is indexed by `saveBody`.
                     if saved.mark == nil, !hasSearchRow(saved.n) { index(message, row: saved.n, body: nil) }
                 } else {
-                    execute("INSERT INTO messages (account, id, mailbox, date, mark, json) VALUES (?, ?, ?, ?, ?, ?)",
-                            [.text(owner), .text(message.id), .text(mailbox), .real(date), .int(mark), .blob(json)])
-                    index(message, row: Int(sqlite3_last_insert_rowid(db)), body: nil)
-                    // Who wrote to whom, so "people you've written to" is a lookup.
-                    let sender = message.from.address.lowercased()
-                    for person in message.to + message.cc {
-                        execute("INSERT OR IGNORE INTO written (sender, person, account) VALUES (?, ?, ?)",
-                                [.text(sender), .text(person.address.lowercased()), .text(owner)])
+                    if execute("INSERT INTO messages (account, id, mailbox, date, mark, json) VALUES (?, ?, ?, ?, ?, ?)",
+                               [.text(owner), .text(message.id), .text(mailbox), .real(date), .int(mark), .blob(json)]) {
+                        index(message, row: Int(sqlite3_last_insert_rowid(db)), body: nil)
+                        // Who wrote to whom, so "people you've written to" is a lookup.
+                        let sender = message.from.address.lowercased()
+                        for person in message.to + message.cc {
+                            execute("INSERT OR IGNORE INTO written (sender, person, account) VALUES (?, ?, ?)",
+                                    [.text(sender), .text(person.address.lowercased()), .text(owner)])
+                        }
                     }
                 }
             }
@@ -598,9 +602,11 @@ public actor MailCache {
     }
 
     private func transaction(_ body: () -> Void) {
-        execute("BEGIN", [])
+        guard execute("BEGIN", []) else { return }
         body()
-        execute("COMMIT", [])
+        if !execute("COMMIT", []) {
+            execute("ROLLBACK", [])
+        }
     }
 
     @discardableResult
@@ -644,8 +650,9 @@ public actor MailCache {
         return statement
     }
 
-    private static func run(_ db: OpaquePointer?, _ sql: String) {
-        sqlite3_exec(db, sql, nil, nil, nil)
+    @discardableResult
+    private static func run(_ db: OpaquePointer?, _ sql: String) -> Bool {
+        sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
     }
 
     private static func scalar(_ db: OpaquePointer?, _ sql: String) -> Int {

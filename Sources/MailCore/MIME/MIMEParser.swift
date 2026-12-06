@@ -243,18 +243,17 @@ public enum HTMLText {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private static let centsExpression = try! NSRegularExpression(
+        pattern: #"(\d)((?:\s*(?:<[^>]*>|[.,])){0,6}?)\s*(?:<sup\b[^>]*>|<span\b[^>]*(?:vertical-align\s*:\s*(?:super|top|text-top)|class\s*=\s*["'][^"']*fraction)[^>]*>)\s*(\d{2})\s*</(?:sup|span)>"#,
+        options: .caseInsensitive)
+
     /// Shops draw a price's cents small and raised (`€4<sup>22</sup>`, or a span classed as
     /// its fraction), with no separator in the text: stripping the tags would read €422. The
     /// cents get a point back, after any separator the shop did write.
     public static func keepingCents(_ html: String) -> String {
-        // A whole-number digit, any tags between (a written "," or "." among them), then two
-        // digits in a <sup>, or in a span raised or classed as the fraction.
-        let raised = #"<sup\b[^>]*>|<span\b[^>]*(?:vertical-align\s*:\s*(?:super|top|text-top)|class\s*=\s*["'][^"']*fraction)[^>]*>"#
-        let cents = #"(\d)((?:\s*(?:<[^>]*>|[.,])){0,6}?)\s*(?:"# + raised + #")\s*(\d{2})\s*</(?:sup|span)>"#
-        guard html.range(of: "<sup|fraction|vertical-align", options: [.regularExpression, .caseInsensitive]) != nil,
-              let expression = try? NSRegularExpression(pattern: cents, options: .caseInsensitive) else { return html }
+        guard html.range(of: "<sup|fraction|vertical-align", options: [.regularExpression, .caseInsensitive]) != nil else { return html }
         var result = html
-        for match in expression.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
+        for match in centsExpression.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
             guard let whole = Range(match.range, in: result), let digit = Range(match.range(at: 1), in: result),
                   let between = Range(match.range(at: 2), in: result), let fraction = Range(match.range(at: 3), in: result) else { continue }
             // A separator already written between the tags ("4<span>,</span><sup>22")
@@ -305,6 +304,8 @@ public enum HTMLText {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private static let numericEntity = try! NSRegularExpression(pattern: "&#(x[0-9a-fA-F]+|[0-9]+);", options: [.caseInsensitive])
+
     /// The first line or two of text, for list rows.
     /// `&nbsp;`, `&amp;`, `&#160;`, `&#x2019;` and the like as the characters they stand for.
     /// `&amp;` goes last, so `&amp;nbsp;` stays the text "&nbsp;".
@@ -315,8 +316,8 @@ public enum HTMLText {
                      "&shy;": "", "&rsquo;": "’", "&lsquo;": "‘", "&rdquo;": "”", "&ldquo;": "“", "&ndash;": "–", "&mdash;": "—",
                      "&hellip;": "…", "&euro;": "€", "&copy;": "©", "&reg;": "®", "&trade;": "™"]
         for (entity, replacement) in named { result = result.replacingOccurrences(of: entity, with: replacement, options: .caseInsensitive) }
-        if let numeric = try? NSRegularExpression(pattern: "&#(x[0-9a-fA-F]+|[0-9]+);") {
-            for match in numeric.matches(in: result, range: NSRange(result.startIndex..., in: result)).reversed() {
+        if result.contains("&#") {
+            for match in numericEntity.matches(in: result, range: NSRange(result.startIndex..., in: result)).reversed() {
                 guard let whole = Range(match.range, in: result), let value = Range(match.range(at: 1), in: result) else { continue }
                 let digits = result[value]
                 let code = digits.hasPrefix("x") || digits.hasPrefix("X") ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits)

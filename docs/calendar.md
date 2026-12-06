@@ -481,7 +481,7 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   without the day and time they share: what it is, the step it has reached and its steps as a
   bar of segments; clicking one opens its card;
   a different window gets its own pill. Cards without a time sit in the all-day strip. The Agenda lists them
-  at the top of their day (until they've ended); Month doesn't show them yet. Clicking one
+  at the top of their day (until they've ended); Month shows them as compact pills in each day's cell. Clicking one
   opens the card, which scrolls when it's long; its menu says when it was last updated and has
   Show Email, Mark as Delivered (or Not Delivered, for your own tick) and Remove from Calendar.
 

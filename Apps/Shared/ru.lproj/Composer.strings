@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "Ответ зависит от почтового приложения или сервера получателя.";
 "Receipts" = "Уведомления";
 "Read receipt and delivery report" = "Уведомление о прочтении и отчёт о доставке";
+"Earlier mail" = "Предыдущее письмо";
+"Hide the earlier mail" = "Скрыть предыдущее письмо";
+"Leave Out" = "Исключить";
+"On %@, %@ wrote:" = "%@ %@ написал(а):";
+"Send the reply without the earlier mail" = "Отправить ответ без предыдущего письма";
+"Show the earlier mail sent along with this reply" = "Показать предыдущее письмо, отправляемое с этим ответом";

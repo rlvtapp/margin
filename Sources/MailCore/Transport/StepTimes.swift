@@ -5,7 +5,19 @@ import Foundation
 /// log of its own: the app sets `report` (MailUI writes it to the system log) and nothing is
 /// measured until it does. Never carries passwords, tokens, addresses or mail.
 public enum StepTimes {
-    nonisolated(unsafe) public static var report: (@Sendable (String) -> Void)?
+    private final class Storage: @unchecked Sendable {
+        private let lock = NSLock()
+        private var handler: (@Sendable (String) -> Void)?
+        func get() -> (@Sendable (String) -> Void)? { lock.withLock { handler } }
+        func set(_ newValue: (@Sendable (String) -> Void)?) { lock.withLock { handler = newValue } }
+    }
+
+    private static let storage = Storage()
+
+    public static var report: (@Sendable (String) -> Void)? {
+        get { storage.get() }
+        set { storage.set(newValue) }
+    }
 
     static var isOn: Bool { report != nil }
 

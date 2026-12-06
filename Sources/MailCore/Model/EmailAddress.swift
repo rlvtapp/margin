@@ -39,10 +39,17 @@ public struct EmailAddress: Hashable, Codable, Sendable {
     /// stray space comes before the address. iCloud refuses messages written otherwise
     /// ([HM108]).
     public var encodedHeaderValue: String {
-        guard let name = name?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return address }
+        let cleanAddress = Self.stripHeaderBreaks(address)
+        guard let rawName = name?.trimmingCharacters(in: .whitespaces), !rawName.isEmpty else { return cleanAddress }
+        let cleanName = Self.stripHeaderBreaks(rawName)
+        guard !cleanName.isEmpty else { return cleanAddress }
         // A dot is special in a header's phrase too (RFC 5322 §3.2.3), as in "Kaan M.".
-        if name.unicodeScalars.allSatisfy(\.isASCII) { return "\(Self.quotedIfNeeded(name, specials: ",;<>\"@:()[].\\")) <\(address)>" }
-        return "\(MIMEWords.encodeWords(name)) <\(address)>"
+        if cleanName.unicodeScalars.allSatisfy(\.isASCII) { return "\(Self.quotedIfNeeded(cleanName, specials: ",;<>\"@:()[].\\")) <\(cleanAddress)>" }
+        return "\(MIMEWords.encodeWords(cleanName)) <\(cleanAddress)>"
+    }
+
+    private static func stripHeaderBreaks(_ text: String) -> String {
+        text.filter { $0 != "\r" && $0 != "\n" && $0 != "\0" }
     }
 
     private static func quotedIfNeeded(_ name: String, specials: String) -> String {
@@ -90,6 +97,7 @@ public struct EmailAddress: Hashable, Codable, Sendable {
     }
 
     public static func isValid(_ address: String) -> Bool {
+        guard !address.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F }) else { return false }
         let parts = address.split(separator: "@", omittingEmptySubsequences: false)
         return parts.count == 2 && !parts[0].isEmpty && parts[1].contains(".") && !address.contains(" ")
     }

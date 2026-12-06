@@ -134,9 +134,9 @@ extension MailModel {
     public func addLabel(_ label: String, to thread: MailThread, onServer: Bool = false) {
         let cleaned = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return }
-        if onServer, keepsLabels(thread.accountID), !emailGroups.contains(where: { $0.name.caseInsensitiveCompare(cleaned) == .orderedSame }) {
+        if onServer, let accountID = thread.accountID, keepsLabels(accountID), !emailGroups.contains(where: { $0.name.caseInsensitiveCompare(cleaned) == .orderedSame }) {
             // The name as the server already has it, so "projects" joins "Projects".
-            let known = mailboxes[thread.accountID!]?.compactMap(\.label).first { $0.caseInsensitiveCompare(cleaned) == .orderedSame }
+            let known = mailboxes[accountID]?.compactMap(\.label).first { $0.caseInsensitiveCompare(cleaned) == .orderedSame }
             changeServerLabel(known ?? cleaned, adding: true, on: thread)
         } else {
             labelStore.add(cleaned, to: thread)
@@ -209,6 +209,8 @@ extension MailModel {
             instruction
         }
         if case .draft = resolved {} else if typed.isEmpty { return }
+        let targetThreadID = thread.id
+        let expectedInReplyTo = reply?.draft.inReplyTo
         assistantWork.insert("reply")
         Task {
             defer { assistantWork.remove("reply") }
@@ -217,14 +219,17 @@ extension MailModel {
                 let style = writingStyle(for: recipient, account: account, language: languageOf(thread), theirText: theirLatestText(in: thread))
                 // The draft fills in as it's written, instead of appearing all at once at the end.
                 let text = try await intelligence.write(resolved, thread: thread, bodies: bodies(of: thread), me: account.address,
-                                                        draft: typed, style: style) { [weak self] written in
+                                                        draft: typed, style: style) { [weak self = self] written in
                     await MainActor.run {
-                        guard let self, self.reply != nil, !written.isEmpty else { return }
+                        guard let self, self.selectedThreadID == targetThreadID, self.reply != nil,
+                              self.reply?.draft.inReplyTo == expectedInReplyTo, !written.isEmpty else { return }
                         // "Sent from Margin" stays under what's written.
                         self.reply?.draft.text = written + (self.reply?.sentFrom ?? "")
                     }
                 }
-                if reply != nil { reply?.draft.text = text + (reply?.sentFrom ?? "") }
+                if selectedThreadID == targetThreadID, reply != nil, reply?.draft.inReplyTo == expectedInReplyTo {
+                    reply?.draft.text = text + (reply?.sentFrom ?? "")
+                }
             } catch {
                 show(error)
             }
@@ -311,14 +316,24 @@ extension MailModel {
     /// nil when it can't call tools, and a plan of what to look up stands in.
     func ask(_ question: String, lookup agent: (any MailAgentModel)?) {
         guard let intelligence, !question.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        askTask?.cancel()
         let files = askAttachments
         askAttachments = []
         askAnswer = nil
         askSources = []
+        let targetChatID = currentAskChatID
+        let runID = UUID()
+        askRunID = runID
         assistantWork.insert("ask")
         askProgress = agent == nil ? .searching : .lookingUp
-        Task {
-            defer { assistantWork.remove("ask"); askProgress = nil }
+        askTask = Task {
+            defer {
+                if askRunID == runID {
+                    assistantWork.remove("ask")
+                    askProgress = nil
+                    askTask = nil
+                }
+            }
             let prompt = AskAttachment.prompt(question, with: files)
             var threads: [MailThread] = []
             var calendar: [String]?
@@ -332,6 +347,7 @@ extension MailModel {
                 Task { await refreshCalendar() }
                 do {
                     looked = try await lookUp(prompt, with: agent)
+                    guard !Task.isCancelled, askRunID == runID else { return }
                     // A server that might not support tools and called none most likely ignored
                     // them: Ask plans instead, as it would without tools. Once one is used,
                     // that's remembered.
@@ -345,9 +361,10 @@ extension MailModel {
                 } catch AssistantError.toolsUnsupported {
                     if assistantSettings.provider.actionSupport == .dependsOnModel { rememberActionSupport(false, key: assistantSettings.actionKey) }
                 } catch {
-                    if Task.isCancelled { return }
+                    if Task.isCancelled || askRunID != runID { return }
                 }
             }
+            guard !Task.isCancelled, askRunID == runID else { return }
             if let looked {
                 threads = looked.threads
                 searched = !threads.isEmpty
@@ -365,10 +382,12 @@ extension MailModel {
                 // and the refresh finishes for next time.
                 let refresh = Task { await refreshCalendar() }
                 await Self.wait(for: refresh, upTo: .milliseconds(1500))
+                guard !Task.isCancelled, askRunID == runID else { return }
                 // The model decides what to look up: words to search for, or nothing when the facts
                 // (the calendar, bills, replies owed) answer it, which skips the search and the
                 // download of whole conversations. Quick assistant, a couple of seconds at most.
                 let plan = await askPlan(for: question)
+                guard !Task.isCancelled, askRunID == runID else { return }
                 if plan.calendar {
                     askProgress = .calendar
                     if let read = await askPlannedCalendar(plan) {
@@ -381,22 +400,29 @@ extension MailModel {
                 where !threads.contains(where: { $0.id == thread.id }) { threads.append(thread) }
                 searched = !plan.search.isEmpty
             }
+            guard !Task.isCancelled, askRunID == runID else { return }
             threads = askScope(Array(threads.prefix(10)))
             askProgress = .reading(threads.count)
             let context = await askContext(threads, fetchMissing: searched)
+            guard !Task.isCancelled, askRunID == runID else { return }
             let numbers = Dictionary(threads.enumerated().map { ($1.id, $0 + 1) }, uniquingKeysWith: { first, _ in first })
             let me = accounts.first?.address ?? EmailAddress(address: "me@example.com")
             do {
                 let answer = try await intelligence.ask(prompt, about: context, me: me,
                                                         facts: askFacts(numbers: numbers, calendar: calendar, offered: offered, showsEvents: !events.isEmpty),
-                                                        style: askPreferences.style) { [weak self] text in
-                    await MainActor.run { self?.askProgress = .writing(text) }
+                                                        style: askPreferences.style) { [weak self = self] text in
+                    await MainActor.run {
+                        guard let self, self.askRunID == runID else { return }
+                        self.askProgress = .writing(text)
+                    }
                 }
+                guard !Task.isCancelled, askRunID == runID else { return }
                 askAnswer = answer
                 askSources = answer.sources.compactMap { threads.indices.contains($0 - 1) ? threads[$0 - 1] : nil }
-                recordAsk(question, answer: answer.text, sources: askSources, actions: offered, events: events)
+                recordAsk(question, answer: answer.text, sources: askSources, actions: offered, events: events, targetChatID: .some(targetChatID))
             } catch {
-                recordAsk(question, answer: error.localizedDescription, sources: [], isError: true)
+                guard !Task.isCancelled, askRunID == runID else { return }
+                recordAsk(question, answer: error.localizedDescription, sources: [], isError: true, targetChatID: .some(targetChatID))
             }
         }
     }

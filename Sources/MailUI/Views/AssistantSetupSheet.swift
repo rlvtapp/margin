@@ -104,7 +104,8 @@ struct AssistantSetupSheet: View {
             // On unless switched off before, as in onboarding.
             sorts = model.sortsNewMail || !model.hasChosenSorting
             #if os(macOS)
-            found = await Task.detached { [AssistantProvider.claudeCode, .codex].filter(\.isAvailableHere) }.value
+            found = await Task.detached { [AssistantProvider.claudeCode, .codex, .antigravity, .grokCLI].filter(\.isAvailableHere) }.value
+            await model.refreshCommandLineSignInStates()
             #endif
         }
     }

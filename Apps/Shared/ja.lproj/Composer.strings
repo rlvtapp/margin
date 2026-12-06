@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "応答するかどうかは相手のメールアプリやサーバが決めます。";
 "Receipts" = "確認";
 "Read receipt and delivery report" = "開封確認と配信レポート";
+"Earlier mail" = "以前のメール";
+"Hide the earlier mail" = "以前のメールを隠す";
+"Leave Out" = "含めない";
+"On %@, %@ wrote:" = "%@ に %@ が書きました:";
+"Send the reply without the earlier mail" = "以前のメールを含めずに返信を送信";
+"Show the earlier mail sent along with this reply" = "この返信と一緒に送信される以前のメールを表示";

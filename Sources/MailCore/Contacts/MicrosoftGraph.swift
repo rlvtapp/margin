@@ -38,16 +38,31 @@ public struct MicrosoftGraphClient: Sendable {
         return Contact.mergedByEmail(all)
     }
 
+    static func isGraph(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" && url.host()?.lowercased() == "graph.microsoft.com"
+    }
+
+    private static let pathSegmentAllowed: CharacterSet = {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?&#%")
+        return allowed
+    }()
+
     /// A contact's or colleague's picture, or nil when they have none (or this account can't
     /// see it: a personal account has no directory).
     public func picture(_ picture: ContactPicture) async throws -> Data? {
-        let path: String
+        let urlString: String
         switch picture {
-        case .microsoftContact(let id): path = "me/contacts/\(id)/photo/$value"
-        case .microsoftUser(let address): path = "users/\(address)/photo/$value"
+        case .microsoftContact(let id):
+            guard let encoded = id.addingPercentEncoding(withAllowedCharacters: Self.pathSegmentAllowed), !encoded.isEmpty else { return nil }
+            urlString = "\(Self.base.absoluteString)/me/contacts/\(encoded)/photo/$value"
+        case .microsoftUser(let address):
+            guard let encoded = address.addingPercentEncoding(withAllowedCharacters: Self.pathSegmentAllowed), !encoded.isEmpty else { return nil }
+            urlString = "\(Self.base.absoluteString)/users/\(encoded)/photo/$value"
         case .saved, .url: return nil
         }
-        let (data, response) = try await http.response(for: http.request(Self.base.appending(path: path)))
+        guard let url = URL(string: urlString), Self.isGraph(url) else { return nil }
+        let (data, response) = try await http.response(for: http.request(url))
         if [400, 403, 404].contains(response.statusCode) { return nil }
         try http.check(data, response)
         return data.isEmpty ? nil : data
@@ -119,7 +134,12 @@ public struct MicrosoftGraphClient: Sendable {
                 return MeetingRoom(email: email, name: place.displayName ?? email, capacity: place.capacity,
                                    building: place.building, floor: place.floorLabel ?? place.floorNumber.map(String.init))
             }
-            next = page.nextLink.flatMap(URL.init(string:))
+            if let link = page.nextLink {
+                guard let candidate = URL(string: link), Self.isGraph(candidate) else { throw MailError.insecureConnection }
+                next = candidate
+            } else {
+                next = nil
+            }
             pageCount += 1
         }
         return Self.sorted(rooms)
@@ -221,9 +241,15 @@ public struct MicrosoftGraphClient: Sendable {
         var next = URL(string: first)
         var pageCount = 0
         while let url = next, items.count < Self.contactLimit, pageCount < 100 {
+            guard Self.isGraph(url) else { throw MailError.insecureConnection }
             let page = try BearerHTTP.decode(GraphPage<Item>.self, from: try await http.data(for: http.request(url)))
             items += page.value
-            next = page.nextLink.flatMap(URL.init(string:))
+            if let link = page.nextLink {
+                guard let candidate = URL(string: link), Self.isGraph(candidate) else { throw MailError.insecureConnection }
+                next = candidate
+            } else {
+                next = nil
+            }
             pageCount += 1
         }
         return Array(items.prefix(Self.contactLimit))

@@ -45,26 +45,32 @@ public struct CardDAVClient: Sendable {
             }
 
             if resource.response.resourceTypes.contains("addressbook") {
-                return [resource.response.href.flatMap { URL(string: $0, relativeTo: resource.url)?.absoluteURL } ?? resource.url]
+                if let resolved = resource.response.href.flatMap({ URL(string: $0, relativeTo: resource.url)?.absoluteURL }),
+                   Self.sameOrigin(resolved, server) {
+                    return [resolved]
+                }
+                return [resource.url]
             }
-            if let home = resource.response.homeSet(relativeTo: resource.url) {
-                return try await books(in: home)
+            if let home = resource.response.homeSet(relativeTo: resource.url), Self.sameOrigin(home, server) {
+                return try await books(in: home, origin: server)
             }
-            if let principal = resource.response.principal(relativeTo: resource.url) {
-                let (base, responses) = try await propfind(principal, depth: "0", body: Self.homeBody)
-                if let home = responses.lazy.compactMap({ $0.homeSet(relativeTo: base) }).first {
-                    return try await books(in: home)
+            if let principal = resource.response.principal(relativeTo: resource.url), Self.sameOrigin(principal, server) {
+                let (base, responses) = try await propfind(principal, depth: "0", body: Self.homeBody, origin: server)
+                if let home = responses.lazy.compactMap({ $0.homeSet(relativeTo: base) }).first(where: { Self.sameOrigin($0, server) }) {
+                    return try await books(in: home, origin: server)
                 }
             }
             // A server without principals may still list address books under the given path.
-            if start == server, let books = try? await books(in: resource.url), !books.isEmpty { return books }
+            if start == server, let books = try? await books(in: resource.url, origin: server), !books.isEmpty { return books }
         }
         throw lastError ?? MailError.notSupported(String(localized: "No address books were found on this server."))
     }
 
     /// Every card in one address book.
     public func contacts(in book: URL) async throws -> [Contact] {
-        let (base, responses) = try await request(book, method: "REPORT", depth: "1", body: Self.queryBody)
+        let origin = Self.serverURL(serverText) ?? book
+        guard Self.sameOrigin(book, origin) else { throw MailError.insecureConnection }
+        let (base, responses) = try await request(book, method: "REPORT", depth: "1", body: Self.queryBody, origin: origin)
         return Self.contacts(from: responses, base: base)
     }
 
@@ -82,28 +88,32 @@ public struct CardDAVClient: Sendable {
 
     // MARK: - Discovery steps
 
-    private func books(in home: URL) async throws -> [URL] {
-        let (base, responses) = try await propfind(home, depth: "1", body: Self.listBody)
+    private func books(in home: URL, origin: URL? = nil) async throws -> [URL] {
+        let allowedOrigin = origin ?? home
+        let (base, responses) = try await propfind(home, depth: "1", body: Self.listBody, origin: allowedOrigin)
         var books: [URL] = []
         for response in responses where response.resourceTypes.contains("addressbook") {
-            guard let href = response.href, let url = URL(string: href, relativeTo: base)?.absoluteURL else { continue }
+            guard let href = response.href, let url = URL(string: href, relativeTo: base)?.absoluteURL,
+                  Self.sameOrigin(url, allowedOrigin) else { continue }
             if !books.contains(url) { books.append(url) }
         }
         return books
     }
 
-    private func propfind(_ url: URL, depth: String, body: String) async throws -> (URL, [DAVResponse]) {
-        try await request(url, method: "PROPFIND", depth: depth, body: body)
+    private func propfind(_ url: URL, depth: String, body: String, origin: URL? = nil) async throws -> (URL, [DAVResponse]) {
+        try await request(url, method: "PROPFIND", depth: depth, body: body, origin: origin)
     }
 
     // MARK: - Requests
 
-    /// Sends a WebDAV request, following up to five redirects, and parses the multistatus answer.
+    /// Sends a WebDAV request, following up to five same-origin redirects, and parses the multistatus answer.
     /// Returns the URL that finally answered, for resolving relative hrefs.
-    private func request(_ url: URL, method: String, depth: String, body: String) async throws -> (URL, [DAVResponse]) {
+    private func request(_ url: URL, method: String, depth: String, body: String, origin: URL? = nil) async throws -> (URL, [DAVResponse]) {
+        let allowedOrigin = origin ?? url
         var target = url
         for _ in 0..<6 {
             try Self.checkSecure(target)
+            guard Self.sameOrigin(target, allowedOrigin) else { throw MailError.insecureConnection }
             var request = URLRequest(url: target, timeoutInterval: 30)
             request.httpMethod = method
             request.httpBody = Data(body.utf8)
@@ -116,7 +126,7 @@ public struct CardDAVClient: Sendable {
             let status = response.statusCode
             if (300..<400).contains(status), let location = response.value(forHTTPHeaderField: "Location"),
                let next = URL(string: location, relativeTo: target)?.absoluteURL {
-                if target.scheme == "https", next.scheme != "https" { throw MailError.insecureConnection }
+                guard Self.sameOrigin(next, allowedOrigin) else { throw MailError.insecureConnection }
                 target = next
                 continue
             }
@@ -129,6 +139,21 @@ public struct CardDAVClient: Sendable {
             return (response.url ?? target, MultistatusParser.parse(data))
         }
         throw MailError.serverRejected(String(localized: "The address book server redirected too many times."))
+    }
+
+    private static func effectivePort(_ url: URL) -> Int? {
+        if let port = url.port { return port }
+        switch url.scheme?.lowercased() {
+        case "https": return 443
+        case "http": return 80
+        default: return nil
+        }
+    }
+
+    static func sameOrigin(_ a: URL, _ b: URL) -> Bool {
+        guard let sa = a.scheme?.lowercased(), let sb = b.scheme?.lowercased(), sa == sb,
+              let ha = a.host()?.lowercased(), let hb = b.host()?.lowercased(), ha == hb else { return false }
+        return effectivePort(a) == effectivePort(b)
     }
 
     static func contacts(from responses: [DAVResponse], base: URL) -> [Contact] {

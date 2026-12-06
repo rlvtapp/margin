@@ -9,32 +9,34 @@ enum DraftTools {
 
     static func tools(allowChanges: Bool) -> [MCPTool] {
         var tools = [
-            MCPTool(name: "save_draft",
-                    description: "Saves a draft in the mailbox's Drafts folder, where the person reviews and sends it themselves, on any device. Use reply_to_id to answer a conversation. Call get_writing_style first so it sounds like them. The mailbox's signature is added.",
-                    inputSchema: #"""
-                    {"type":"object","properties":{
-                      "to":{"type":"string"},"cc":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string","description":"Plain text, without a signature."},
-                      "reply_to_id":{"type":"string","description":"A conversation id to reply to."},
-                      "from":{"type":"string","description":"A mailbox or one of its send-as addresses."}},
-                     "required":["body"],"additionalProperties":false}
-                    """#),
             MCPTool(name: "list_drafts", description: "Lists the drafts waiting in each mailbox's Drafts folder, newest first, with ids for update_draft.",
                     inputSchema: empty),
-            MCPTool(name: "update_draft",
-                    description: "Replaces a saved draft with a new version (the old one goes to Trash). Pass only what changes.",
-                    inputSchema: #"""
-                    {"type":"object","properties":{
-                      "id":{"type":"string","description":"A draft id from list_drafts."},
-                      "to":{"type":"string"},"cc":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string"}},
-                     "required":["id"],"additionalProperties":false}
-                    """#),
             MCPTool(name: "get_writing_style",
                     description: "How the person writes, learned from their sent mail (greetings, sign-offs, length, tone, per language), plus their own rules for anything written for them. Pass reply_to_id (or to and language) to get the habits for that person in that conversation's language.",
                     inputSchema: #"{"type":"object","properties":{"to":{"type":"string","description":"An address, for how they write to that person."},"language":{"type":"string","description":"An ISO 639-1 code like en or nl; taken from the conversation when reply_to_id is given."},"reply_to_id":{"type":"string","description":"The conversation being answered."},"from":{"type":"string","description":"A mailbox."}},"additionalProperties":false}"#),
         ]
         if allowChanges {
-            tools.append(MCPTool(name: "delete_draft", description: "Moves a saved draft to Trash.",
-                                 inputSchema: #"{"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false}"#))
+            tools += [
+                MCPTool(name: "save_draft",
+                        description: "Saves a draft in the mailbox's Drafts folder, where the person reviews and sends it themselves, on any device. Use reply_to_id to answer a conversation. Call get_writing_style first so it sounds like them. The mailbox's signature is added.",
+                        inputSchema: #"""
+                        {"type":"object","properties":{
+                          "to":{"type":"string"},"cc":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string","description":"Plain text, without a signature."},
+                          "reply_to_id":{"type":"string","description":"A conversation id to reply to."},
+                          "from":{"type":"string","description":"A mailbox or one of its send-as addresses."}},
+                         "required":["body"],"additionalProperties":false}
+                        """#),
+                MCPTool(name: "update_draft",
+                        description: "Replaces a saved draft with a new version (the old one goes to Trash). Pass only what changes.",
+                        inputSchema: #"""
+                        {"type":"object","properties":{
+                          "id":{"type":"string","description":"A draft id from list_drafts."},
+                          "to":{"type":"string"},"cc":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string"}},
+                         "required":["id"],"additionalProperties":false}
+                        """#),
+                MCPTool(name: "delete_draft", description: "Moves a saved draft to Trash.",
+                        inputSchema: #"{"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false}"#),
+            ]
         }
         return tools
     }
@@ -77,14 +79,22 @@ extension MailModel {
             await flushPendingChange()
             return "Moved the draft to Trash."
         case "get_writing_style":
-            var account = arguments["from"]?.string.flatMap(matchAccount) ?? currentAccount
+            var account: MailAccount
+            if let from = arguments["from"]?.string {
+                guard let matched = matchAccount(from) else { throw MCPToolError("No mailbox by that name. Use list_mailboxes.") }
+                account = matched
+            } else if let visible = visibleAccounts.first(where: { $0.id == currentAccount.id }) ?? visibleAccounts.first {
+                account = visible
+            } else {
+                throw MCPToolError("No mailboxes are shared with AI apps.")
+            }
             var recipient = arguments["to"]?.string.flatMap { EmailAddress.parseList($0)?.first }
             var language = arguments["language"]?.string?.lowercased()
             var theirText: String?
             if let id = arguments["reply_to_id"]?.string {
                 let thread = try await toolThread(id)
                 await loadAllBodies(of: thread)
-                if let owner = self.account(thread.accountID) { account = owner }
+                if let owner = self.account(thread.accountID), visibleAccounts.contains(where: { $0.id == owner.id }) { account = owner }
                 recipient = recipient ?? thread.messages.last { !isMine($0) }?.from
                 language = language ?? languageOf(thread)
                 theirText = theirLatestText(in: thread)

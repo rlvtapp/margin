@@ -20,6 +20,22 @@ pub struct Config {
     pub apns_team_id: String,
     /// Shared secret that the Pub/Sub push subscription adds as `?token=`.
     pub gmail_push_token: String,
+    /// Optional allowlist of APNs topics (app bundle ids). When empty, any valid reverse-DNS
+    /// ASCII topic is accepted.
+    pub allowed_topics: Vec<String>,
+}
+
+/// Returns whether `topic` is a valid reverse-DNS ASCII APNs topic (`[A-Za-z0-9.-]`).
+pub fn is_valid_topic(topic: &str) -> bool {
+    !topic.is_empty()
+        && topic.len() <= 200
+        && topic.contains('.')
+        && topic
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+        && topic
+            .split('.')
+            .all(|segment| !segment.is_empty() && !segment.starts_with('-') && !segment.ends_with('-'))
 }
 
 /// Where the APNs signing key comes from.
@@ -64,6 +80,7 @@ impl fmt::Debug for Config {
             .field("apns_key_id", &self.apns_key_id)
             .field("apns_team_id", &self.apns_team_id)
             .field("gmail_push_token", &"<redacted>")
+            .field("allowed_topics", &self.allowed_topics)
             .finish()
     }
 }
@@ -116,6 +133,27 @@ impl Config {
             return Err("PUBLIC_URL must start with https:// or http://".to_string());
         }
 
+        let allowed_topics = match lookup("ALLOWED_TOPICS").map(|v| v.trim().to_string()) {
+            Some(raw) if !raw.is_empty() => {
+                let mut topics = Vec::new();
+                for entry in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                    if !is_valid_topic(entry) {
+                        return Err(format!(
+                            "ALLOWED_TOPICS contains an invalid topic: {entry:?}"
+                        ));
+                    }
+                    if !topics.iter().any(|existing| existing == entry) {
+                        topics.push(entry.to_string());
+                    }
+                }
+                if topics.is_empty() {
+                    return Err("ALLOWED_TOPICS must list at least one valid topic".to_string());
+                }
+                topics
+            }
+            _ => Vec::new(),
+        };
+
         Ok(Config {
             port,
             database_path,
@@ -124,6 +162,7 @@ impl Config {
             apns_key_id,
             apns_team_id,
             gmail_push_token,
+            allowed_topics,
         })
     }
 }
@@ -181,5 +220,50 @@ mod tests {
             b"-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----"
         );
         assert!(!format!("{config:?}").contains("abc"));
+    }
+
+    #[test]
+    fn parses_and_validates_allowed_topics() {
+        let config = Config::from_lookup(lookup(&[
+            ("DATABASE_PATH", "relay.db"),
+            ("PUBLIC_URL", "https://relay.test"),
+            ("APNS_KEY_PATH", "key.p8"),
+            ("APNS_KEY_ID", "KEY"),
+            ("APNS_TEAM_ID", "TEAM"),
+            ("GMAIL_PUSH_TOKEN", "secret"),
+            ("ALLOWED_TOPICS", " app.margin.ios , com.example.mail-beta , app.margin.ios "),
+        ]))
+        .unwrap();
+        assert_eq!(
+            config.allowed_topics,
+            vec!["app.margin.ios", "com.example.mail-beta"]
+        );
+
+        let err = Config::from_lookup(lookup(&[
+            ("DATABASE_PATH", "relay.db"),
+            ("PUBLIC_URL", "https://relay.test"),
+            ("APNS_KEY_PATH", "key.p8"),
+            ("APNS_KEY_ID", "KEY"),
+            ("APNS_TEAM_ID", "TEAM"),
+            ("GMAIL_PUSH_TOKEN", "secret"),
+            ("ALLOWED_TOPICS", "app.margin.ios, bad topic"),
+        ]))
+        .unwrap_err();
+        assert!(err.contains("ALLOWED_TOPICS"));
+    }
+
+    #[test]
+    fn validates_reverse_dns_topics() {
+        assert!(is_valid_topic("app.margin.ios"));
+        assert!(is_valid_topic("com.relevate.margin-beta"));
+        assert!(!is_valid_topic(""));
+        assert!(!is_valid_topic("singlelabel"));
+        assert!(!is_valid_topic("app..margin"));
+        assert!(!is_valid_topic(".app.margin"));
+        assert!(!is_valid_topic("app.margin."));
+        assert!(!is_valid_topic("app.-margin"));
+        assert!(!is_valid_topic("app.margin\r\n"));
+        assert!(!is_valid_topic("app margin.ios"));
+        assert!(!is_valid_topic("app.margin/ios"));
     }
 }

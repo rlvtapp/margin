@@ -224,8 +224,8 @@ struct ActionProviderPicker: View {
         let main = model.assistantSettings
         VStack(alignment: .leading, spacing: 6) {
             Picker(selection: Binding(get: { model.actionProviderChoice }, set: { model.actionProviderChoice = $0 })) {
-                // Automatic is the first in the usual order: hosted, then local, then on device.
-                if let first = providers.first {
+                // Automatic is the first signed-in provider in the usual order: hosted, then local, then on device.
+                if let first = providers.first(where: { model.cachedSignInState(for: $0.provider) != false }) ?? providers.first {
                     Text("Automatic (\(first.displayName))").tag(AssistantProvider?.none)
                 } else {
                     Text("Automatic").tag(AssistantProvider?.none)

@@ -61,6 +61,10 @@ struct RichTextEditor: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let view = scroll.documentView as? NSTextView, let storage = view.textStorage else { return }
+        controller.textView = view
+        context.coordinator.onChange = { view in
+            controller.changed(view, text: $text, html: $html, attachments: attachments)
+        }
         context.coordinator.onEscape = onEscape
         // Text set from outside (the assistant, a template, another signature): what's new comes
         // in as plain text, and what stayed the same keeps its formatting.
@@ -106,7 +110,13 @@ struct RichTextEditor: NSViewRepresentable {
         shown.addAttribute(EmailHTMLWriter.signatureKey, value: true, range: NSRange(location: 0, length: shown.length))
         let selection = view.selectedRanges
         storage.replaceCharacters(in: range, with: shown)
-        view.selectedRanges = selection
+        let maxLength = (view.string as NSString).length
+        let clamped = selection.map { value -> NSValue in
+            let r = value.rangeValue
+            let location = min(r.location, maxLength)
+            return NSValue(range: NSRange(location: location, length: min(r.length, maxLength - location)))
+        }
+        if !clamped.isEmpty { view.selectedRanges = clamped }
         return true
     }
 
@@ -354,7 +364,7 @@ final class RichTextController {
     }
 
     func addLink(_ url: URL) {
-        guard let view = textView, let storage = view.textStorage else { return }
+        guard EmailHTMLWriter.isSafeLink(url), let view = textView, let storage = view.textStorage else { return }
         let range = view.selectedRange()
         if range.length == 0 {
             let linked = NSAttributedString(string: url.absoluteString, attributes: view.typingAttributes.merging([.link: url]) { $1 })
@@ -606,7 +616,9 @@ struct FormattingBar: View {
             TextField(String(localized: "https://", table: "Composer"), text: $link)
             Button(String(localized: "Cancel", table: "Composer"), role: .cancel) {}
             Button(String(localized: "Add", table: "Composer")) {
-                if let url = URL(string: link), url.scheme != nil { controller.addLink(url) }
+                if let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)), EmailHTMLWriter.isSafeLink(url) {
+                    controller.addLink(url)
+                }
                 link = "https://"
             }
         }

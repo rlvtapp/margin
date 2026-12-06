@@ -103,9 +103,11 @@ extension MailModel {
                 // Probably sent already: kept in Drafts by `attemptSend`, never queued to go again.
                 return
             }
-            if MailError.isConnectionProblem(error), let draft = try? state.validated() {
+            if MailError.isConnectionProblem(error), let draft = try? preparedDraft(from: state) {
                 // Offline: it waits in the outbox and goes out once there's a connection.
-                outbox.append(ScheduledMessage(accountID: state.accountID, draft: draft, sendAt: Date(), waitsForConnection: true))
+                let item = ScheduledMessage(accountID: state.accountID, draft: draft, sendAt: Date(), waitsForConnection: true)
+                outbox.append(item)
+                if let days = state.remindAfterDays { setScheduledReminder(days, for: item.id) }
                 saveOutbox()
                 if let old = state.editedDraft { await apply(.trash, to: [old], announce: false) }
                 notice = Notice(text: String(localized: "No connection. It'll send as soon as you're back online."))
@@ -140,36 +142,94 @@ extension MailModel {
     }
 
     /// Keeps the message on this Mac and sends it at `date` (while Margin is running).
-    public func schedule(_ state: ComposeState, at date: Date, isReply: Bool) {
+    public func schedule(_ state: ComposeState, at date: Date, isReply: Bool, clearComposer: Bool = true) {
         let draft: Draft
-        do { draft = try state.validated() } catch { show(error); return }
-        outbox.append(ScheduledMessage(accountID: state.accountID, draft: draft, sendAt: date))
+        do { draft = try preparedDraft(from: state) } catch { show(error); return }
+        let item = ScheduledMessage(accountID: state.accountID, draft: draft, sendAt: date)
+        outbox.append(item)
         outbox.sort { $0.sendAt < $1.sendAt }
+        if let days = state.remindAfterDays { setScheduledReminder(days, for: item.id) }
         saveOutbox()
-        if isReply { reply = nil } else { compose = nil }
+        if let old = state.editedDraft { Task { await apply(.trash, to: [old], announce: false) } }
+        if clearComposer {
+            if isReply { reply = nil } else { compose = nil }
+            focusRequest += 1
+        }
         notice = Notice(text: String(localized: "Scheduled for \(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))"))
-        focusRequest += 1
     }
 
     public func cancelScheduled(_ id: ScheduledMessage.ID) {
+        guard !sendingOutbox.contains(id) else { return }
         outbox.removeAll { $0.id == id }
+        setScheduledReminder(nil, for: id)
         saveOutbox()
     }
 
     /// Takes a scheduled message back into the composer.
     public func editScheduled(_ id: ScheduledMessage.ID) {
-        guard let item = outbox.first(where: { $0.id == id }), let account = account(item.accountID) else { return }
+        guard !sendingOutbox.contains(id), let item = outbox.first(where: { $0.id == id }), let account = account(item.accountID) else { return }
+        let remindDays = takeScheduledReminder(for: id)
         cancelScheduled(id)
         var state = ComposeState(account: account, draft: item.draft)
         state.to = item.draft.to.map(\.headerValue).joined(separator: ", ")
+        state.cc = item.draft.cc.map(\.headerValue).joined(separator: ", ")
+        state.showsCc = !item.draft.cc.isEmpty
+        state.bcc = item.draft.bcc.map(\.headerValue).joined(separator: ", ")
+        state.showsBcc = !item.draft.bcc.isEmpty
+        state.remindAfterDays = remindDays
         compose = state
     }
 
     public func sendScheduledNow(_ id: ScheduledMessage.ID) {
-        guard let index = outbox.firstIndex(where: { $0.id == id }) else { return }
+        guard !sendingOutbox.contains(id), let index = outbox.firstIndex(where: { $0.id == id }) else { return }
         outbox[index].sendAt = Date()
         saveOutbox()
         Task { await tick() }
+    }
+
+    /// Flushes pending changes, any message waiting in Undo Send, and debounced unsent drafts
+    /// right before Margin closes or goes to the background.
+    public func flushBeforeClosing() async {
+        // Persist drafts immediately first in case termination cuts off network flushes.
+        flushUnsent()
+        if let pending = pendingSend {
+            pendingSend = nil
+            pending.task.cancel()
+            if notice?.undo == .send { notice?.undo = nil }
+            await deliver(pending)
+        }
+        await flushPendingChange()
+        flushUnsent()
+    }
+
+    private var outboxRemindersFile: JSONFile<[UUID: Int]> {
+        JSONFile(url: environment.folder.appending(path: "outbox-reminders.json"))
+    }
+
+    private var scheduledReminders: [UUID: Int] {
+        get {
+            if let scheduledReminderStore { return scheduledReminderStore }
+            let loaded = environment.isPreview ? [:] : (outboxRemindersFile.load() ?? [:])
+            scheduledReminderStore = loaded
+            return loaded
+        }
+        set {
+            scheduledReminderStore = newValue
+            if !environment.isPreview { outboxRemindersFile.save(newValue) }
+        }
+    }
+
+    func setScheduledReminder(_ days: Int?, for id: UUID) {
+        var map = scheduledReminders
+        if let days { map[id] = days } else { map.removeValue(forKey: id) }
+        scheduledReminders = map
+    }
+
+    func takeScheduledReminder(for id: UUID) -> Int? {
+        var map = scheduledReminders
+        guard let days = map.removeValue(forKey: id) else { return nil }
+        scheduledReminders = map
+        return days
     }
 
     func saveOutbox() {
@@ -448,11 +508,16 @@ extension MailModel {
             for key in woken { snoozes[key] = nil }
             saveSnoozes()
         }
-        for item in outbox where item.sendAt <= now {
-            guard let account = account(item.accountID) else { continue }
+        let due = outbox.filter { $0.sendAt <= now && !sendingOutbox.contains($0.id) }
+        for item in due {
+            guard !sendingOutbox.contains(item.id), let account = account(item.accountID) else { continue }
+            sendingOutbox.insert(item.id)
+            defer { sendingOutbox.remove(item.id) }
             do {
                 try await provider(for: account).send(withSenderName(item.draft, account: account))
                 noteSent(item.draft, account: account)
+                learnWriting(from: item.draft, account: account)
+                if let days = takeScheduledReminder(for: item.id) { remindIfNoReply(item.draft, accountID: account.id, after: days) }
                 outbox.removeAll { $0.id == item.id }
                 saveOutbox()
                 notice = Notice(text: item.waitsForConnection ? String(localized: "Back online: your message was sent")
@@ -460,6 +525,7 @@ extension MailModel {
             } catch MailError.deliveryUnconfirmed {
                 // Probably sent: out of the outbox, so it never goes a second time.
                 outbox.removeAll { $0.id == item.id }
+                setScheduledReminder(nil, for: item.id)
                 saveOutbox()
                 keepUnconfirmed(item.draft, accountID: item.accountID, replacing: nil)
             } catch where MailError.isConnectionProblem(error) {

@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "Their mail app or server decides whether to answer.";
 "Receipts" = "Receipts";
 "Read receipt and delivery report" = "Read receipt and delivery report";
+"Earlier mail" = "Earlier mail";
+"Hide the earlier mail" = "Hide the earlier mail";
+"Leave Out" = "Leave Out";
+"On %@, %@ wrote:" = "On %@, %@ wrote:";
+"Send the reply without the earlier mail" = "Send the reply without the earlier mail";
+"Show the earlier mail sent along with this reply" = "Show the earlier mail sent along with this reply";

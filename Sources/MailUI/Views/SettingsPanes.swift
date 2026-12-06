@@ -1058,26 +1058,28 @@ private struct HandleRow: View {
     @State private var isHovered = false
 
     var body: some View {
-        Link(destination: URL(string: url)!) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: handle).font(.system(size: Look.size(14), weight: .semibold)).foregroundStyle(Ink.inverse)
-                    Text(who).font(TypeScale.caption).foregroundStyle(Ink.inverse.opacity(0.6))
+        if let destination = URL(string: url) {
+            Link(destination: destination) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: handle).font(.system(size: Look.size(14), weight: .semibold)).foregroundStyle(Ink.inverse)
+                        Text(who).font(TypeScale.caption).foregroundStyle(Ink.inverse.opacity(0.6))
+                    }
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: Look.size(12), weight: .bold))
+                        .foregroundStyle(Ink.inverse.opacity(isHovered ? 1 : 0.6))
+                        .offset(x: isHovered ? 2 : 0, y: isHovered ? -2 : 0)
                 }
-                Spacer()
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: Look.size(12), weight: .bold))
-                    .foregroundStyle(Ink.inverse.opacity(isHovered ? 1 : 0.6))
-                    .offset(x: isHovered ? 2 : 0, y: isHovered ? -2 : 0)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 13)
+                .background(Ink.inverse.opacity(isHovered ? 0.06 : 0))
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 13)
-            .background(Ink.inverse.opacity(isHovered ? 0.06 : 0))
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .onHover { hovering in withAnimation(Motion.quick) { isHovered = hovering } }
+            .tip(Text(verbatim: url))
         }
-        .buttonStyle(.plain)
-        .onHover { hovering in withAnimation(Motion.quick) { isHovered = hovering } }
-        .tip(Text(verbatim: url))
     }
 }
 

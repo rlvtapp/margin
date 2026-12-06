@@ -92,10 +92,6 @@ enum ToolPermissions {
     @TaskLocal static var current: ConnectionSettings?
 }
 
-/// The events each model last read for an AI app outside the Calendar page's months, so their
-/// ids keep working with get_event and the change tools.
-@MainActor private var lastToolEvents: [ObjectIdentifier: [AgendaItem]] = [:]
-
 extension MailModel {
     /// Answers the calendar tools; nil for any other tool.
     func runCalendarTool(_ name: String, _ arguments: [String: MCPValue]) async throws -> String? {
@@ -226,7 +222,7 @@ extension MailModel {
             let device = DeviceCalendar.shared, showsEvents = showsDeviceCalendar
             let events = await Task.detached { showsEvents ? device.events(from: start, to: end) : [] }.value
             items = agenda(from: start, to: end, accountEvents: accountEvents, deviceEvents: events, accountsRead: start...end)
-            if forAIApps { lastToolEvents[ObjectIdentifier(self)] = items }
+            if forAIApps { lastToolEvents = items }
         }
         guard forAIApps else { return (items, unreadable) }
         return (items.filter { $0.accountID.map { !connectionSettings.hiddenAccounts.contains($0) } ?? true }, unreadable)
@@ -237,7 +233,7 @@ extension MailModel {
         guard let id, !id.isEmpty else { throw MCPToolError("An event id from get_events is needed.") }
         let hidden = connectionSettings.hiddenAccounts
         let visible = { (item: AgendaItem) in item.accountID.map { !hidden.contains($0) } ?? true }
-        if let found = (lastToolEvents[ObjectIdentifier(self)] ?? []).first(where: { $0.id == id && visible($0) }) { return found }
+        if let found = lastToolEvents.first(where: { $0.id == id && visible($0) }) { return found }
         if let range = [calendarEventsRange, deviceCalendarRange].compactMap({ $0 }).first,
            let found = agenda(from: range.lowerBound, to: range.upperBound).first(where: { $0.id == id && visible($0) }) {
             return found
@@ -249,7 +245,7 @@ extension MailModel {
         throw MCPToolError("No event with that id. Find it with get_events first.")
     }
 
-    private func forgetToolEvents() { lastToolEvents[ObjectIdentifier(self)] = nil }
+    private func forgetToolEvents() { lastToolEvents = [] }
 
     func toolReminders(from start: Date, to end: Date) async -> [DueReminder] {
         let today = Calendar.current.startOfDay(for: Date())

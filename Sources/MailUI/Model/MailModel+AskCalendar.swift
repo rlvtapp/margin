@@ -95,12 +95,12 @@ extension MailModel {
     }
 
     /// What the looking-up step is told: find what the question needs, don't answer it.
-    static func askLookupInstructions(now: Date = Date(), compact: Bool) -> String {
+    static func askLookupInstructions(now: Date = Date(), compact: Bool, firstWeekday: Int = Calendar.current.firstWeekday) -> String {
         let english = Locale(identifier: "en_US_POSIX")
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = english
         let weekday = calendar.weekdaySymbols[Calendar.current.component(.weekday, from: now) - 1]
-        let weekStarts = calendar.weekdaySymbols[Calendar.current.firstWeekday - 1]
+        let weekStarts = calendar.weekdaySymbols[max(0, min(firstWeekday - 1, 6))]
         var lines = [
             "You look things up for the person's question in Margin, their mail and calendar app. Call the tools that find what the question needs. You don't write the answer: another step writes it from what you looked up.",
             "Questions about their calendar, schedule, meetings, events, reminders or free time are answered from the calendar tools, which read every calendar for any dates. Email is only searched for what emails say.",
@@ -132,7 +132,7 @@ extension MailModel {
             guard let self else { return AgentToolResult(callID: call.id, name: call.name, text: "Margin closed.", isError: true) }
             return await self.runAskTool(call, into: lookup)
         }
-        lookup.toolCalls = try await agent.run(instructions: Self.askLookupInstructions(compact: agent.isCompact), request: question,
+        lookup.toolCalls = try await agent.run(instructions: Self.askLookupInstructions(compact: agent.isCompact, firstWeekday: calendar.firstWeekday), request: question,
                                 tools: Self.askTools(compact: agent.isCompact), maxSteps: agent.isCompact ? 4 : 6, perform: perform).toolCalls
         return lookup
     }
@@ -244,7 +244,9 @@ extension MailModel {
     /// Makes a change Ask offered, now that the person confirmed it: through the same handler
     /// as the AI-app tools, with the person's own say-so (their tap) in place of the switches.
     public func confirm(_ action: AskCalendarAction) async {
-        guard action.state != .done else { return }
+        let currentState = askChats.lazy.flatMap(\.turns).compactMap(\.actions).flatMap { $0 }.first { $0.id == action.id }?.state
+        guard (currentState ?? action.state) != .done, confirmingCalendarActions.insert(action.id).inserted else { return }
+        defer { confirmingCalendarActions.remove(action.id) }
         var arguments: [String: MCPValue] = [:]
         let name: String
         switch action.kind {

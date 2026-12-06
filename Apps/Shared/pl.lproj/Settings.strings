@@ -437,7 +437,9 @@
 "Show mail as" = "Pokazuj pocztę jako";
 "Show this mailbox's calendar" = "Pokaż kalendarz tej skrzynki";
 "Sign In Again…" = "Zaloguj się ponownie…";
+"Sign In…" = "Zaloguj się…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Zaloguj się ponownie, aby nadal otrzymywać pocztę. Margin poprosi o wszystko, czego potrzebuje, za jednym razem.";
+"Sign in needed" = "Wymaga logowania";
 "Sign-in codes" = "Kody logowania";
 "Signature" = "Podpis";
 "Signature %lld" = "Podpis %lld";
@@ -446,6 +448,7 @@
 "Signatures" = "Podpisy";
 "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu." = "Podpisy mogą mieć formatowanie, linki i obrazy, i są wysyłane tak, jak je widzisz. Podczas pisania wybierz inny z menu podpisu.";
 "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures." = "Podpisy dla wszystkich skrzynek, obszaru roboczego lub jednej skrzynki, z formatowaniem i obrazami.";
+"Signing in in your browser…" = "Logowanie w przeglądarce…";
 "Single keys" = "Pojedyncze klawisze";
 "Single keys and swipes for the message list." = "Pojedyncze klawisze i przesunięcia na liście wiadomości.";
 "Single-key shortcuts (E, R, J, K…)" = "Skróty jednoklawiszowe (E, R, J, K…)";
@@ -485,6 +488,7 @@
 "Sync Now" = "Synchronizuj teraz";
 "Sync with iCloud" = "Synchronizuj z iCloud";
 "Synced %@" = "Zsynchronizowano %@";
+"System (%@)" = "System (%@)";
 "Templates" = "Szablony";
 "Text" = "Tekst";
 "Text size" = "Wielkość tekstu";

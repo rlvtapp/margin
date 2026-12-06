@@ -25,6 +25,8 @@
 "%@ is no longer a VIP" = "%@ är inte längre VIP";
 "%@ is on now." = "%@ pågår nu.";
 "%@ isn't installed." = "%@ är inte installerat.";
+"%@ isn't signed in, so %@ took over." = "%1$@ är inte inloggad, så %2$@ tog över.";
+"%@ isn't signed in. Sign in from Settings → AI." = "%@ är inte inloggad. Logga in i Inställningar → AI.";
 "%@ might come" = "%@ kanske kommer";
 "%@ opened to add Margin." = "%@ öppnades för att lägga till Margin.";
 "%@ reacted to your message" = "%@ reagerade på ditt meddelande";
@@ -139,6 +141,7 @@
 "Accept" = "Acceptera";
 "Accepted" = "Accepterad";
 "Accepted: %@" = "Accepterat: %@";
+"Account" = "Konto";
 "Account column" = "Kontokolumn";
 "Accounts in the EU data center use imap.zoho.eu and smtp.zoho.eu." = "Konton i EU-datacentret använder imap.zoho.eu och smtp.zoho.eu.";
 "Act on these conversations" = "Gör något med de här konversationerna";
@@ -208,6 +211,7 @@
 "Answer while you're away" = "Svara medan du är borta";
 "Answer “%@”" = "Svara ”%@”";
 "Answers in Ask, drafts, summaries, rules in your words and translations." = "Svar i Ask, utkast, sammanfattningar, regler med dina ord och översättningar.";
+"Antigravity (Google)" = "Antigravity (Google)";
 "Any bills I still need to pay?" = "Har jag några räkningar kvar att betala?";
 "App icon" = "Appsymbol";
 "App password" = "Applösenord";
@@ -459,6 +463,7 @@
 "Everything on this page works. The switch on the AI page turns all of it off." = "Allt på den här sidan fungerar. Reglaget på sidan AI stänger av alltihop.";
 "Everything's handled. Enjoy the quiet." = "Allt är fixat. Njut av lugnet.";
 "Expanded" = "Expanderad";
+"Fastest" = "Snabbast";
 "Fastest and cheapest" = "Snabbast och billigast";
 "Fill in at least one condition." = "Fyll i minst ett villkor.";
 "Filter" = "Filtrera";
@@ -466,6 +471,7 @@
 "Find in Sent Mail" = "Hitta i Skickat";
 "Finding labels…" = "Hittar etiketter…";
 "Finished after %lld steps." = "Klart efter %lld steg.";
+"First day of week" = "Veckans första dag";
 "Fold" = "Fäll ihop";
 "Folder" = "Mapp";
 "Folders" = "Mappar";
@@ -516,6 +522,7 @@
 "Good morning" = "God morgon";
 "Graphite" = "Grafit";
 "Green" = "Grön";
+"Grok (your subscription)" = "Grok (ditt abonnemang)";
 "Group your mailboxes, like Work and Personal. Pick one at the top of the sidebar, or with ⌥⌘1, ⌥⌘2…, to see only its mail. The others keep checking quietly: no alerts except sign-in codes." = "Gruppera dina brevlådor, till exempel Arbete och Privat. Välj en högst upp i sidofältet, eller med ⌥⌘1, ⌥⌘2…, för att bara se dess e-post. De andra fortsätter att hämta e-post i tysthet: inga notiser utom inloggningskoder.";
 "Guests are told" = "Gästerna meddelas";
 "Has an attachment" = "Har en bilaga";
@@ -895,6 +902,7 @@
 "Open in browser" = "Öppna i webbläsaren";
 "Open recent mail instantly" = "Öppna nya mejl direkt";
 "Opens this message" = "Öppnar det här meddelandet";
+"Opens your browser to sign in with your subscription." = "Öppnar webbläsaren för att logga in med ditt abonnemang.";
 "Optional" = "Valfritt";
 "Or write to %@." = "Eller skriv till %@.";
 "Orange" = "Orange";
@@ -1019,6 +1027,8 @@
 "Runs" = "Körs";
 "Runs Claude Code on this Mac with your own Claude sign-in. The conversation you ask about goes to Anthropic; nothing goes through Margin. Each answer takes a few seconds." = "Kör Claude Code på den här Macen med din egen Claude-inloggning. Konversationen du frågar om går till Anthropic; inget går via Margin. Varje svar tar några sekunder.";
 "Runs Codex, from the ChatGPT app or installed on its own, on this Mac with your ChatGPT sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds." = "Kör Codex, från ChatGPT-appen eller installerat separat, på den här Macen med din ChatGPT-inloggning. Konversationen du frågar om går till OpenAI; inget går via Margin. Varje svar tar några sekunder.";
+"Runs Google Antigravity (agy) on this Mac with your Google sign-in. The conversation you ask about goes to Google; nothing goes through Margin. Each answer takes a few seconds." = "Kör Google Antigravity (agy) på den här Macen med din Google-inloggning. Konversationen skickas till Google; inget går via Margin. Varje svar tar några sekunder.";
+"Runs Grok Build on this Mac with your xAI sign-in. The conversation you ask about goes to xAI; nothing goes through Margin. Each answer takes a few seconds." = "Kör Grok Build på den här Macen med din xAI-inloggning. Konversationen skickas till xAI; inget går via Margin. Varje svar tar några sekunder.";
 "Runs on Apple's on-device model. Mail never leaves this Mac." = "Körs på Apples modell på enheten. E-posten lämnar aldrig den här Macen.";
 "Runs on Apple's on-device model. Mail never leaves this device." = "Körs på Apples modell på enheten. E-posten lämnar aldrig den här enheten.";
 "Runs on a model on this computer. Mail never leaves it." = "Körs på en modell på den här datorn. E-posten lämnar den aldrig.";
@@ -1459,6 +1469,7 @@
 "Where meetings come from" = "Var möten kommer ifrån";
 "Whether %@ can take actions depends on the model." = "Om %@ kan utföra åtgärder beror på modellen.";
 "Which assistant and model answers" = "Vilken assistent och modell som svarar";
+"Which day starts each week in your calendar." = "Vilken dag varje vecka börjar på i din kalender.";
 "While writing, hold the space bar and speak. A short press is still a space." = "Håll ned mellanslag medan du skriver och tala. Ett kort tryck är fortfarande ett mellanslag.";
 "While you address mail. Contacts stay on this device." = "Medan du adresserar e-post. Kontakter stannar på den här enheten.";
 "White" = "Vit";
@@ -1509,6 +1520,9 @@
 "You're not going" = "Du kommer inte";
 "You're not going · %@ has been told" = "Du kommer inte · %@ har meddelats";
 "Your @icloud.com address" = "Din @icloud.com-adress";
+"Your ChatGPT subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Ditt ChatGPT-abonnemang, inloggat på den här Macen. Kan också lägga in leveranser och bokningar i kalendern.";
+"Your Google Antigravity CLI (agy), signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Ditt Google Antigravity CLI (agy), inloggat på den här Macen. Kan också lägga in leveranser och bokningar i kalendern.";
+"Your Grok subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Ditt Grok-abonnemang, inloggat på den här Macen. Kan också lägga in leveranser och bokningar i kalendern.";
 "Your mail" = "Din e-post";
 "Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Din mejl och kalender tillåts på samma sida. Din mejl och dina inställningar förblir som de är.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "Din e-post och dina inställningar ligger kvar som de är. Om din leverantör använder applösenord anger du ett sådant.";
@@ -1533,10 +1547,12 @@
 "bills to open" = "fakturor att öppna";
 /* Who wrote an assistant answer: a server or provider name */
 "by %@" = "av %@";
+"by Antigravity" = "av Antigravity";
 "by ChatGPT" = "av ChatGPT";
 /* Who wrote an assistant answer: a server or provider name */
 "by Claude" = "av Claude";
 "by Claude Code" = "av Claude Code";
+"by Grok" = "av Grok";
 "code" = "kod";
 "contains" = "innehåller";
 "https://" = "https://";

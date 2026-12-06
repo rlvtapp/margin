@@ -151,8 +151,30 @@ enum MCPInstaller {
     /// Adds or replaces `mcpServers.margin`, keeping everything else. Claude, Windsurf,
     /// Antigravity and Gemini CLI all keep their servers this way.
     static func mcpServersConfig(_ text: String) throws -> String {
-        var root = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] ?? [:]
-        var servers = root["mcpServers"] as? [String: Any] ?? [:]
+        var root: [String: Any]
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            root = [:]
+        } else {
+            let parsed: Any
+            do {
+                parsed = try JSONSerialization.jsonObject(with: Data(text.utf8))
+            } catch {
+                throw MailError.notSupported(String(localized: "The existing settings file isn't valid JSON, so Margin didn't overwrite it."))
+            }
+            guard let object = parsed as? [String: Any] else {
+                throw MailError.notSupported(String(localized: "The existing settings file isn't a JSON object, so Margin didn't overwrite it."))
+            }
+            root = object
+        }
+        var servers: [String: Any]
+        if let existing = root["mcpServers"] {
+            guard let dict = existing as? [String: Any] else {
+                throw MailError.notSupported(String(localized: "The existing settings file has an unexpected mcpServers entry, so Margin didn't overwrite it."))
+            }
+            servers = dict
+        } else {
+            servers = [:]
+        }
         servers["margin"] = server
         root["mcpServers"] = servers
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])

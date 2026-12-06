@@ -25,6 +25,8 @@
 "%@ is no longer a VIP" = "%@ is geen VIP meer";
 "%@ is on now." = "%@ is nu bezig.";
 "%@ isn't installed." = "%@ is niet geïnstalleerd.";
+"%@ isn't signed in, so %@ took over." = "%1$@ is niet ingelogd, dus %2$@ nam het over.";
+"%@ isn't signed in. Sign in from Settings → AI." = "%@ is niet ingelogd. Log in via Instellingen → AI.";
 "%@ might come" = "%@ komt misschien";
 "%@ opened to add Margin." = "%@ is geopend om Margin toe te voegen.";
 "%@ reacted to your message" = "%@ heeft op je bericht gereageerd";
@@ -140,6 +142,7 @@
 "Accept" = "Accepteer";
 "Accepted" = "Geaccepteerd";
 "Accepted: %@" = "Geaccepteerd: %@";
+"Account" = "Account";
 "Account column" = "Accountkolom";
 "Accounts in the EU data center use imap.zoho.eu and smtp.zoho.eu." = "Accounts in het EU-datacenter gebruiken imap.zoho.eu en smtp.zoho.eu.";
 "Act on these conversations" = "Iets doen met deze gesprekken";
@@ -213,6 +216,7 @@
 "Answer with…" = "Antwoorden met…";
 "Answer “%@”" = "Antwoorden: ‘%@’";
 "Answers in Ask, drafts, summaries, rules in your words and translations." = "Antwoorden in Ask, concepten, samenvattingen, regels in je eigen woorden en vertalingen.";
+"Antigravity (Google)" = "Antigravity (Google)";
 "Any bills I still need to pay?" = "Moet ik nog rekeningen betalen?";
 "App icon" = "App-symbool";
 "App password" = "App-wachtwoord";
@@ -469,6 +473,7 @@
 "Everything on this page works. The switch on the AI page turns all of it off." = "Alles op deze pagina werkt. De schakelaar op de pagina AI zet het allemaal uit.";
 "Everything's handled. Enjoy the quiet." = "Alles is afgehandeld. Geniet van de rust.";
 "Expanded" = "Uitgeklapt";
+"Fastest" = "Snelste";
 "Fastest and cheapest" = "Snelst en goedkoopst";
 "Fill in at least one condition." = "Vul minstens één voorwaarde in.";
 "Filter" = "Filter";
@@ -476,6 +481,7 @@
 "Find in Sent Mail" = "Zoek in verzonden e-mail";
 "Finding labels…" = "Labels zoeken…";
 "Finished after %lld steps." = "Klaar na %lld stappen.";
+"First day of week" = "Eerste dag van de week";
 "Fix it in Settings" = "Oplossen in Instellingen";
 "Fold" = "Samenvouwen";
 "Folder" = "Map";
@@ -528,6 +534,7 @@
 "Good morning" = "Goedemorgen";
 "Graphite" = "Grafiet";
 "Green" = "Groen";
+"Grok (your subscription)" = "Grok (je abonnement)";
 "Group your mailboxes, like Work and Personal. Pick one at the top of the sidebar, or with ⌥⌘1, ⌥⌘2…, to see only its mail. The others keep checking quietly: no alerts except sign-in codes." = "Groepeer je mailboxen, zoals Werk en Privé. Kies er een bovenaan de navigatiekolom, of met ⌥⌘1, ⌥⌘2…, om alleen die mail te zien. De andere blijven stil controleren: geen meldingen behalve inlogcodes.";
 "Guests are told" = "Gasten krijgen bericht";
 "Haiku answers in about a second and is plenty for mail." = "Haiku antwoordt in ongeveer een seconde en is ruim genoeg voor mail.";
@@ -920,6 +927,7 @@
 "Open in browser" = "Open in browser";
 "Open recent mail instantly" = "Recente mail direct openen";
 "Opens this message" = "Opent dit bericht";
+"Opens your browser to sign in with your subscription." = "Opent je browser om in te loggen met je abonnement.";
 "Optional" = "Optioneel";
 "Opus: most capable, slowest" = "Opus: krachtigst, langzaamst";
 "Or write to %@." = "Of schrijf naar %@.";
@@ -1046,6 +1054,8 @@
 "Runs Claude Code on this Mac with your own Claude sign-in. The conversation you ask about goes to Anthropic; nothing goes through Margin. Each answer takes a few seconds." = "Gebruikt Claude Code op deze Mac met je eigen Claude-aanmelding. Het gesprek waarover je vraagt gaat naar Anthropic; niets gaat via Margin. Elk antwoord duurt een paar seconden.";
 "Runs Codex on this Mac with your own sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds." = "Gebruikt Codex op deze Mac met je eigen aanmelding. Het gesprek waarover je vraagt gaat naar OpenAI; niets gaat via Margin. Elk antwoord duurt een paar seconden.";
 "Runs Codex, from the ChatGPT app or installed on its own, on this Mac with your ChatGPT sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds." = "Gebruikt Codex, uit de ChatGPT-app of los geïnstalleerd, op deze Mac met je ChatGPT-aanmelding. Het gesprek waarover je vraagt gaat naar OpenAI; niets gaat via Margin. Elk antwoord duurt een paar seconden.";
+"Runs Google Antigravity (agy) on this Mac with your Google sign-in. The conversation you ask about goes to Google; nothing goes through Margin. Each answer takes a few seconds." = "Voert Google Antigravity (agy) uit op deze Mac met je Google-inlog. Het gesprek gaat naar Google; niets loopt via Margin. Elk antwoord duurt een paar seconden.";
+"Runs Grok Build on this Mac with your xAI sign-in. The conversation you ask about goes to xAI; nothing goes through Margin. Each answer takes a few seconds." = "Voert Grok Build uit op deze Mac met je xAI-inlog. Het gesprek gaat naar xAI; niets loopt via Margin. Elk antwoord duurt een paar seconden.";
 "Runs on Apple's on-device model. Mail never leaves this Mac." = "Draait op het model van Apple op het apparaat. E-mail verlaat deze Mac nooit.";
 "Runs on Apple's on-device model. Mail never leaves this device." = "Draait op het model van Apple op het apparaat. E-mail verlaat dit apparaat nooit.";
 "Runs on a model on this computer. Mail never leaves it." = "Draait op een model op deze computer. E-mail verlaat deze computer nooit.";
@@ -1496,6 +1506,7 @@
 "Whether %@ can take actions depends on the model." = "Of %@ acties kan uitvoeren, hangt af van het model.";
 "Which AI answers, and what it may do." = "Welke AI antwoordt en wat die mag doen.";
 "Which assistant and model answers" = "Welke assistent en welk model antwoordt";
+"Which day starts each week in your calendar." = "Welke dag elke week in je agenda begint.";
 "While writing, hold the space bar and speak. A short press is still a space." = "Houd tijdens het schrijven de spatiebalk ingedrukt en spreek. Kort drukken blijft een spatie.";
 "While you address mail. Contacts stay on this device." = "Terwijl je mail adresseert. Contacten blijven op dit apparaat.";
 "White" = "Wit";
@@ -1547,6 +1558,9 @@
 "You're not going" = "Je gaat niet";
 "You're not going · %@ has been told" = "Je gaat niet · %@ is op de hoogte";
 "Your @icloud.com address" = "Je @icloud.com-adres";
+"Your ChatGPT subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Je ChatGPT-abonnement, ingelogd op deze Mac. Kan ook bezorgingen en boekingen in je agenda zetten.";
+"Your Google Antigravity CLI (agy), signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Je Google Antigravity CLI (agy), ingelogd op deze Mac. Kan ook bezorgingen en boekingen in je agenda zetten.";
+"Your Grok subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Je Grok-abonnement, ingelogd op deze Mac. Kan ook bezorgingen en boekingen in je agenda zetten.";
 "Your mail" = "Je mail";
 "Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Je mail en agenda worden op dezelfde pagina toegestaan. Je mail en instellingen blijven zoals ze zijn.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "Je mail en instellingen blijven zoals ze zijn. Gebruikt je provider app-wachtwoorden, vul er dan een in.";
@@ -1571,11 +1585,13 @@
 "bills to open" = "rekeningen te openen";
 /* Who wrote an assistant answer: a server or provider name */
 "by %@" = "door %@";
+"by Antigravity" = "door Antigravity";
 "by ChatGPT" = "door ChatGPT";
 /* Who wrote an assistant answer: a server or provider name */
 "by Claude" = "door Claude";
 "by Claude Code" = "door Claude Code";
 "by Codex" = "door Codex";
+"by Grok" = "door Grok";
 "code" = "code";
 "contains" = "bevat";
 "https://" = "https://";

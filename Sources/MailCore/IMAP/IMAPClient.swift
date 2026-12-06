@@ -80,20 +80,26 @@ actor IMAPClient {
                 if await stopper.claim() { try? await connection.write("DONE\r\n") }
             }
             defer { timer.cancel() }
-            var changed = false
-            while true {
-                let response = try IMAPParser.parse(try await self.readResponse())
-                switch response {
-                case .tagged(let got, let status, let text) where got == tag:
-                    guard status == .ok else { throw MailError.serverRejected(text) }
-                    return changed
-                case .untaggedStatus(.bye, let text):
-                    throw MailError.connectionFailed(text)
-                default:
-                    if Self.isMailboxChange(response) {
-                        changed = true
-                        if await stopper.claim() { try await connection.write("DONE\r\n") }
+            return try await withTaskCancellationHandler {
+                var changed = false
+                while true {
+                    let response = try IMAPParser.parse(try await self.readResponse())
+                    switch response {
+                    case .tagged(let got, let status, let text) where got == tag:
+                        guard status == .ok else { throw MailError.serverRejected(text) }
+                        return changed
+                    case .untaggedStatus(.bye, let text):
+                        throw MailError.connectionFailed(text)
+                    default:
+                        if Self.isMailboxChange(response) {
+                            changed = true
+                            if await stopper.claim() { try await connection.write("DONE\r\n") }
+                        }
                     }
+                }
+            } onCancel: {
+                Task {
+                    if await stopper.claim() { try? await connection.write("DONE\r\n") }
                 }
             }
         }
@@ -154,12 +160,40 @@ actor IMAPClient {
         let mechanism = capabilities.contains("AUTH=OAUTHBEARER") && !capabilities.contains("AUTH=XOAUTH2")
             ? "OAUTHBEARER \(SASL.oauthBearer(username: username, accessToken: accessToken))"
             : "XOAUTH2 \(payload)"
-        do {
-            let reply = try await command("AUTHENTICATE \(mechanism)", redacted: "AUTHENTICATE ***")
-            if learnCapabilities(fromStatusText: reply.text) { return }
-        } catch MailError.serverRejected(let text) {
-            throw MailError.authenticationFailed(text)
+        let reply: IMAPReply = try await exclusive {
+            let tag = self.takeTag()
+            try await self.connection.write("\(tag) AUTHENTICATE \(mechanism)\r\n")
+            var untagged: [IMAPResponse] = []
+            while true {
+                let response = try IMAPParser.parse(try await self.readResponse())
+                switch response {
+                case .continuation:
+                    // Per RFC 4954 / XOAUTH2, send an empty line to acknowledge the error challenge
+                    // and drain the tagged rejection before failing authentication.
+                    try? await self.connection.write("\r\n")
+                    while true {
+                        let next = try IMAPParser.parse(try await self.readResponse())
+                        switch next {
+                        case .tagged(let got, let status, let text) where got == tag:
+                            if status == .ok { return IMAPReply(untagged: untagged, text: text) }
+                            throw MailError.authenticationFailed(text)
+                        case .untaggedStatus(.bye, let text):
+                            throw MailError.authenticationFailed(text)
+                        default:
+                            break
+                        }
+                    }
+                case .tagged(let got, let status, let text) where got == tag:
+                    guard status == .ok else { throw MailError.authenticationFailed(text) }
+                    return IMAPReply(untagged: untagged, text: text)
+                case .untaggedStatus(.bye, let text):
+                    throw MailError.connectionFailed(text)
+                default:
+                    untagged.append(response)
+                }
+            }
         }
+        if learnCapabilities(fromStatusText: reply.text) { return }
         try await refreshCapabilities()
     }
 
@@ -262,7 +296,8 @@ actor IMAPClient {
         guard let target = IMAPParser.quoted(mailbox) else { return }
         try await exclusive {
             let tag = self.takeTag()
-            let literalPlus = self.capabilities.contains("LITERAL+") || self.capabilities.contains("LITERAL-")
+            let literalPlus = self.capabilities.contains("LITERAL+")
+                || (self.capabilities.contains("LITERAL-") && message.count <= 4096)
             try await self.connection.write("\(tag) APPEND \(target) \(flags) {\(message.count)\(literalPlus ? "+" : "")}\r\n")
             if !literalPlus {
                 guard case .continuation = try IMAPParser.parse(try await self.readResponse()) else {

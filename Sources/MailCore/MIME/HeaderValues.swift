@@ -40,7 +40,14 @@ public enum MIMEWords {
     /// and separated by spaces, so the header can be folded between them. One long word (a
     /// subject with a curly quote or an accent, written whole) breaks the 75-character limit,
     /// and strict servers such as iCloud's refuse the message for it ([HM108]).
+    /// Strips CR, LF, and NUL so untrusted header values cannot inject additional header lines.
+    static func stripHeaderBreaks(_ text: String) -> String {
+        guard text.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) else { return text }
+        return String(text.unicodeScalars.filter { $0 != "\r" && $0 != "\n" && $0 != "\0" })
+    }
+
     public static func encodeWords(_ text: String) -> String {
+        let text = stripHeaderBreaks(text)
         guard text.unicodeScalars.contains(where: { !$0.isASCII }) else { return text }
         // Words of at most 64 characters ("=?UTF-8?B?" and "?=" around 52 of base64, from 39
         // bytes), so even the first, after "Subject: ", keeps its line under 76 (RFC 2047 §2).
@@ -80,6 +87,7 @@ public enum MIMEWords {
     }
 
     public static func encodeIfNeeded(_ text: String) -> String {
+        let text = stripHeaderBreaks(text)
         guard text.unicodeScalars.contains(where: { !$0.isASCII }) else { return text }
         return "=?UTF-8?B?\(Data(text.utf8).base64EncodedString())?="
     }

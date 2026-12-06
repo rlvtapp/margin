@@ -60,9 +60,9 @@ extension MailModel {
         "insetPanel", "showsNextUp", "labelColors", "colorBlindSafe", "increaseContrast", "underlineLinks", "darkensMail", "reduceMotion",
         "learnsWriting", "suggestsReplies", "swipeLeading", "swipeTrailing", "backupSchedule",
         "writingInstructions", "holdSpaceDictates", "vipAddresses", "blocksTrackers", "hidesFromScreenSharing", "alertSound", "dropDownAlerts",
-        "showsMenuBarItem", "showsDockBadge", "showsHoverActions", "showsAccountRail", "askPreferences", "remindsAboutAttachments", "reminderSound", "accountAlerts", "eventReminderMinutes", "emailGroups", "sortsNewMail", "showsAsChat",
+        "showsMenuBarItem", "showsDockBadge", "showsHoverActions", "showsAccountRail", "askPreferences", "remindsAboutAttachments", "reminderSound", "accountAlerts", "eventReminderMinutes", "calendar.firstWeekday", "emailGroups", "sortsNewMail", "showsAsChat",
         "offersTranslation", "aiOff", "quickProvider", "sortProvider", "sentFromMargin", "sentFromMarginText", "showsFormattingBar",
-        "sharedSignatures",
+        "sharedSignatures", "cardDAVBooks",
     ]
 
     /// A backup file. Secrets (mail passwords, sign-ins, assistant keys) are included only
@@ -73,6 +73,8 @@ extension MailModel {
 
     /// A backup file; with a recovery key, that key opens it too.
     func makeBackup(password: String?, includeSecrets: Bool, recoveryKey: String?) throws -> Data {
+        loadWritingProfileIfNeeded()
+        loadAskChatsIfNeeded()
         var settings: [String: Data] = [:]
         for key in Self.backedUpSettings {
             guard let value = environment.defaults.object(forKey: key) else { continue }
@@ -94,6 +96,9 @@ extension MailModel {
             }
             for provider in AssistantProvider.allCases {
                 if let value = environment.keychain.read(key: provider.keychainKey) { found[provider.keychainKey] = value }
+            }
+            for book in cardDAVBooks {
+                if let value = environment.keychain.read(key: book.keychainKey) { found[book.keychainKey] = value }
             }
             secrets = found
         }
@@ -153,6 +158,8 @@ extension MailModel {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let contents = try decoder.decode(BackupContents.self, from: try BackupBox.open(file, password: password))
+        loadWritingProfileIfNeeded()
+        loadAskChatsIfNeeded()
         restoreUndo = snapshotForRestore()
         var added: [MailAccount] = []
         if parts.contains(.mailboxes) {
@@ -188,11 +195,21 @@ extension MailModel {
             if let profile = contents.writingProfile, writingProfile.isEmpty {
                 writingProfile = profile
                 writingProfileLoaded = true
+                saveWritingProfile()
             }
-            loadAskChatsIfNeeded()
-            for chat in contents.askChats ?? [] where !askChats.contains(where: { $0.id == chat.id }) { askChats.append(chat) }
+            var addedChats = false
+            for chat in contents.askChats ?? [] where !askChats.contains(where: { $0.id == chat.id }) {
+                askChats.append(chat)
+                addedChats = true
+            }
+            if addedChats { saveAskChats() }
         }
         if parts.contains(.settings) {
+            if !parts.contains(.mailboxes) {
+                for (key, value) in contents.secrets ?? [:] where key.hasPrefix("carddav.") {
+                    try? environment.keychain.save(value, key: key)
+                }
+            }
             for (key, data) in contents.settings {
                 if let wrapped = try? JSONSerialization.jsonObject(with: data) as? [Any], let value = wrapped.first {
                     environment.defaults.set(value, forKey: key)
@@ -227,7 +244,13 @@ extension MailModel {
         #if os(macOS)
         if let bookmark = environment.defaults.data(forKey: "backupFolderBookmark") {
             var stale = false
-            if let url = try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope, bookmarkDataIsStale: &stale) { return url }
+            if SandboxMigration.isSandboxed,
+               let url = try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope, bookmarkDataIsStale: &stale) {
+                return url
+            }
+            if let url = try? URL(resolvingBookmarkData: bookmark, options: [], bookmarkDataIsStale: &stale) {
+                return url
+            }
         }
         return environment.folder.appending(path: "Backups", directoryHint: .isDirectory)
         #else
@@ -238,7 +261,9 @@ extension MailModel {
 
     #if os(macOS)
     public func setBackupFolder(_ url: URL) {
-        if let bookmark = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
+        let options: URL.BookmarkCreationOptions = SandboxMigration.isSandboxed ? .withSecurityScope : []
+        if let bookmark = (try? url.bookmarkData(options: options, includingResourceValuesForKeys: nil, relativeTo: nil))
+            ?? (options.isEmpty ? nil : try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)) {
             environment.defaults.set(bookmark, forKey: "backupFolderBookmark")
             backupRevision += 1
         }

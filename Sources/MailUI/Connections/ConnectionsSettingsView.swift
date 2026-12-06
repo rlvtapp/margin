@@ -138,7 +138,7 @@ struct ConnectionsSettingsView: View {
             Label {
                 Text("Running on 127.0.0.1:\(model.connectionSettings.port)", tableName: "Settings").foregroundStyle(.secondary)
             } icon: {
-                Circle().fill(Color.green.opacity(0.8)).frame(width: 7, height: 7)
+                Circle().fill(Status.done.opacity(0.8)).frame(width: 7, height: 7)
             }
         }
     }

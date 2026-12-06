@@ -9,6 +9,7 @@ struct PendingChange {
     /// The conversations it took out of the inboxes; Undo puts these back where they were.
     var removed: [MailThread]
     var folder: [MailThread]
+    var place: Place
     var selection: MailThread.ID?
     /// Several changes at once (what rules did to new mail), each sent with its own action;
     /// empty for one `action` on all of `threads`.
@@ -82,8 +83,10 @@ extension MailModel {
         pendingChange = nil
         mutationRevision += 1
         restoreToInboxes(pending.removed)
-        folder = pending.folder
-        selectedThreadID = pending.selection
+        if place == pending.place {
+            folder = pending.folder
+            selectedThreadID = pending.selection
+        }
         if let batch = pending.ruleBatch { markRuleActivityUndone(batch) }
         notice = nil
         focusRequest += 1
@@ -110,8 +113,8 @@ extension MailModel {
             await commit(action, threads)
             return
         }
-        await flushPendingChange()
-        let snapshot = (folder, selectedThreadID)
+        while pendingChange != nil { await flushPendingChange() }
+        let snapshot = (folder, place, selectedThreadID)
         let visible = visibleThreads
         if let index = visible.firstIndex(where: { ids.contains($0.id) }), ids.contains(selectedThreadID ?? "") {
             let remaining = visible.filter { !ids.contains($0.id) }
@@ -125,7 +128,7 @@ extension MailModel {
             guard !Task.isCancelled else { return }
             await self?.commitPending()
         }
-        pendingChange = PendingChange(action: action, threads: threads, task: task, removed: removed, folder: snapshot.0, selection: snapshot.1)
+        pendingChange = PendingChange(action: action, threads: threads, task: task, removed: removed, folder: snapshot.0, place: snapshot.1, selection: snapshot.2)
         let count = threads.count
         let text = switch (action, count == 1) {
         case (.trash, true): String(localized: "Conversation moved to Trash")
@@ -157,14 +160,14 @@ extension MailModel {
     func holdForUndo(_ batches: [(action: MailAction, threads: [MailThread])], removed: [MailThread],
                      notice text: String, ruleBatch: UUID?) async {
         guard let first = batches.first else { return }
-        await flushPendingChange()
+        while pendingChange != nil { await flushPendingChange() }
         let task = Task { [weak self] in
             try? await Task.sleep(for: Self.undoWindow)
             guard !Task.isCancelled else { return }
             await self?.commitPending()
         }
         pendingChange = PendingChange(action: first.action, threads: batches.flatMap(\.threads), task: task, removed: removed,
-                                      folder: folder, selection: selectedThreadID, batches: batches, ruleBatch: ruleBatch)
+                                      folder: folder, place: place, selection: selectedThreadID, batches: batches, ruleBatch: ruleBatch)
         notice = Notice(text: text, undo: .change)
     }
 
@@ -292,12 +295,22 @@ extension MailModel {
         reply = withSentFrom(state)
     }
 
+    /// Strips leading reply prefixes ("Re:", "Aw:", "Sv:", "Antw:", "Re[2]:"), preserving case.
+    nonisolated static func strippingReplyPrefix(_ subject: String) -> String {
+        var text = subject.trimmingCharacters(in: .whitespaces)
+        let pattern = #"^(?:re|aw|sv|antw)(?:\[\d+\])?\s*:\s*"#
+        while let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) {
+            text = String(text[range.upperBound...])
+        }
+        return text
+    }
+
     /// Forwards the latest message, or the one given.
     public func startForward(_ message: MailMessage? = nil) {
         guard let thread = selectedThread, let account = account(thread.accountID) else { return }
         let last = message ?? thread.latest
         let original = ForwardedOriginal(message: last, body: body(of: last, in: thread))
-        let subject = "Fwd: " + (Subject.isReply(thread.subject) ? String(thread.subject.dropFirst(4)) : thread.subject)
+        let subject = "Fwd: " + Self.strippingReplyPrefix(thread.subject)
         if original.html.isEmpty {
             // Plain mail is quoted as text in the message, as before.
             // The line goes above the quoted original, where the message ends.
@@ -322,32 +335,38 @@ extension MailModel {
         return true
     }
 
+    /// Builds the outgoing draft with resized images, formatted signature, and forwarded/quoted body.
+    func preparedDraft(from state: ComposeState) throws -> Draft {
+        var draft = try state.validated(includingForward: false)
+        // Very large photos are made smaller first, as most mail apps do.
+        draft.attachments = draft.attachments.map { attachment in
+            let sized = ImageResizer.forSending(attachment.data, mimeType: attachment.mimeType)
+            var copy = attachment
+            copy.data = sized.data
+            copy.mimeType = sized.mimeType
+            if sized.mimeType == "image/jpeg", !["jpg", "jpeg"].contains((copy.filename as NSString).pathExtension.lowercased()) {
+                copy.filename = (copy.filename as NSString).deletingPathExtension + ".jpg"
+            }
+            return copy
+        }
+        // A formatted signature goes out formatted. The Mac's editor already shows it that way
+        // and its HTML has it; otherwise it takes the plain one's place now.
+        if let used = state.signatureInUse, used.isFormatted, !(draft.html ?? "").contains(Self.signatureMark) {
+            draft = Self.withFormattedSignature(draft, plain: state.signature, html: used.html,
+                                                pictures: used.pictures ?? [], after: state.sentFrom)
+        }
+        if let forwarded = state.forwarded { draft = forwarded.appended(to: draft) }
+        if let quoted = state.quoted { draft = quoted.appended(to: draft) }
+        return draft
+    }
+
     /// Sends, and on failure returns why instead of showing it. When the server got the whole
     /// message but its answer was lost, it's kept as probably sent (`keepUnconfirmed`).
     func attemptSend(_ state: ComposeState) async -> Error? {
         var sending: Draft?
         do {
-            var draft = try state.validated(includingForward: false)
-            // Very large photos are made smaller first, as most mail apps do.
-            draft.attachments = draft.attachments.map { attachment in
-                let sized = ImageResizer.forSending(attachment.data, mimeType: attachment.mimeType)
-                var copy = attachment
-                copy.data = sized.data
-                copy.mimeType = sized.mimeType
-                if sized.mimeType == "image/jpeg", !["jpg", "jpeg"].contains((copy.filename as NSString).pathExtension.lowercased()) {
-                    copy.filename = (copy.filename as NSString).deletingPathExtension + ".jpg"
-                }
-                return copy
-            }
             guard let account = account(state.accountID) else { throw MailError.missingCredentials }
-            // A formatted signature goes out formatted. The Mac's editor already shows it that way
-            // and its HTML has it; otherwise it takes the plain one's place now.
-            if let used = state.signatureInUse, used.isFormatted, !(draft.html ?? "").contains(Self.signatureMark) {
-                draft = Self.withFormattedSignature(draft, plain: state.signature, html: used.html,
-                                                    pictures: used.pictures ?? [], after: state.sentFrom)
-            }
-            if let forwarded = state.forwarded { draft = forwarded.appended(to: draft) }
-            if let quoted = state.quoted { draft = quoted.appended(to: draft) }
+            let draft = try preparedDraft(from: state)
             sending = draft
             try await provider(for: account).send(withSenderName(draft, account: account))
             noteSent(draft, account: account)
@@ -602,9 +621,14 @@ extension MailModel {
     /// in that time is ignored rather than sending the message twice.
     public func sendChecking(_ state: ComposeState, isReply: Bool, warn: @escaping @MainActor () -> Void) {
         guard checkingSend.insert(isReply).inserted else { return }
+        let before = isReply ? reply : compose
         Task {
+            defer { checkingSend.remove(isReply) }
             let forgot = await forgotAttachment(state)
-            checkingSend.remove(isReply)
+            let current = isReply ? reply : compose
+            if let before {
+                guard current == before else { return }
+            }
             if forgot { warn() } else { queueSend(state, isReply: isReply) }
         }
     }

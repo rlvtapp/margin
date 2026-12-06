@@ -16,7 +16,11 @@ public enum SignatureTools {
         let contact = [trimmed(d.phone), trimmed(d.website)].filter { !$0.isEmpty }.joined(separator: " · ")
         let lines = [trimmed(d.name), roleLine, contact].filter { !$0.isEmpty }
         func escape(_ s: String) -> String {
-            s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+                .replacingOccurrences(of: "'", with: "&#39;")
         }
         var html = "<div style=\"font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.45;color:#555\">"
         if !trimmed(d.name).isEmpty { html += "<div style=\"font-weight:600;color:#222\">\(escape(trimmed(d.name)))</div>" }
@@ -28,7 +32,8 @@ public enum SignatureTools {
         }
         if !trimmed(d.website).isEmpty {
             let site = trimmed(d.website)
-            let link = site.hasPrefix("http") ? site : "https://" + site
+            let lower = site.lowercased()
+            let link = (lower.hasPrefix("https://") || lower.hasPrefix("http://")) ? site : "https://" + site
             parts.append("<a href=\"\(escape(link))\" style=\"color:#2F6FEB;text-decoration:none\">\(escape(site))</a>")
         }
         if !parts.isEmpty { html += "<div>\(parts.joined(separator: " · "))</div>" }

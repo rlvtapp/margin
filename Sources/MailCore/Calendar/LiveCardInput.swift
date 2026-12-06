@@ -51,7 +51,7 @@ public enum LiveCardInput {
             .map { $0.lowercased().split(separator: "@").last.map(String.init) ?? "" }
             .filter { domain in
                 domain.contains(".") && senders.contains { sender in
-                    let from = sender.lowercased().split(separator: "@").last.map(String.init) ?? ""
+                    let from = LiveCard.unrelayed(sender).lowercased().split(separator: "@").last.map(String.init) ?? ""
                     return from == domain || from.hasSuffix("." + domain)
                 }
             }.prefix(5)
@@ -269,7 +269,12 @@ public enum LiveCardInput {
     }
 
     static func withoutTrailingDay(_ title: String, calendar: Calendar = .current) -> String {
-        let names = calendar.locale.map { dateNames(for: [$0]) }.map { $0.union(Self.dateNames) } ?? Self.dateNames
+        let names: Set<String>
+        if let locale = calendar.locale, locale.identifier != Locale.current.identifier {
+            names = dateNames(for: [locale]).union(Self.dateNames)
+        } else {
+            names = Self.dateNames
+        }
         let trim = CharacterSet(charactersIn: ".,–-·/")
         func isDatePart(_ word: String) -> Bool {
             let w = word.lowercased().trimmingCharacters(in: trim)
@@ -296,17 +301,37 @@ public enum LiveCardInput {
         return text.count > limit ? String(text.prefix(limit - 1)) + "…" : text
     }
 
+    private static let dateParser = DateParser()
+
     public static func date(_ text: String) -> Date? {
-        if let date = ISO8601DateFormatter().date(from: text) { return date }
-        // "2026-11-30T18:00", without seconds: as the calendar tools take it, not as midnight.
-        if text.count == 16, text.dropFirst(10).first == "T" { return date(text + ":00") }
-        let local = ISO8601DateFormatter()
-        local.timeZone = .current
-        for options: ISO8601DateFormatter.Options in [[.withFullDate, .withTime, .withColonSeparatorInTime, .withDashSeparatorInDate], [.withFullDate]] {
-            local.formatOptions = options
-            if let date = local.date(from: text) { return date }
+        dateParser.parse(text)
+    }
+
+    private final class DateParser: @unchecked Sendable {
+        private let lock = NSLock()
+        private let iso = ISO8601DateFormatter()
+        private let localDateTime: ISO8601DateFormatter = {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withFullDate, .withTime, .withColonSeparatorInTime, .withDashSeparatorInDate]
+            return f
+        }()
+        private let localDate: ISO8601DateFormatter = {
+            let f = ISO8601DateFormatter()
+            f.formatOptions = [.withFullDate]
+            return f
+        }()
+
+        func parse(_ text: String) -> Date? {
+            let candidate = text.count == 16 && text.dropFirst(10).first == "T" ? text + ":00" : text
+            return lock.withLock {
+                if let date = iso.date(from: candidate) { return date }
+                let tz = TimeZone.current
+                localDateTime.timeZone = tz
+                if let date = localDateTime.date(from: candidate) { return date }
+                localDate.timeZone = tz
+                return localDate.date(from: candidate)
+            }
         }
-        return nil
     }
 }
 

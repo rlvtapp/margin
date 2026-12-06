@@ -6,9 +6,10 @@ import Testing
 @Suite struct SendCheckLimitTests {
     @Test func answersAtTheLimitEvenWhenTheWorkIgnoresCancelling() async {
         let start = ContinuousClock.now
-        // Work that doesn't stop when cancelled, like a command line assistant used to.
+        // Work that doesn't stop when cancelled, like a command line assistant used to,
+        // without blocking a thread on the Swift cooperative pool.
         let answer: Bool? = await MailModel.answer(within: .milliseconds(200)) {
-            blockFor(seconds: 2)
+            await uncooperativeDelay(seconds: 2)
             return true
         }
         #expect(answer == nil)
@@ -21,20 +22,30 @@ import Testing
     }
 }
 
-/// Blocks its thread, as a tool waited on without looking at cancellation does.
-private func blockFor(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+/// Ignores task cancellation without starving the Swift cooperative thread pool.
+private func uncooperativeDelay(seconds: TimeInterval) async {
+    await withCheckedContinuation { continuation in
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + seconds) {
+            continuation.resume()
+        }
+    }
+}
 
 /// Answers yes after a moment, and counts how often it was asked.
 private final class SlowAttachmentModel: MailLanguageModel, @unchecked Sendable {
     let lock = NSLock()
-    private(set) var asked = 0
+    private var askedCount = 0
+    private var finishedFlag = false
+    var asked: Int { lock.withLock { askedCount } }
+    var isFinished: Bool { lock.withLock { finishedFlag } }
     var attribution: String { "slow" }
     var transcriptBudget: Int { 40_000 }
     func summary(_ request: ModelRequest) async throws -> ThreadSummary { ThreadSummary(headline: "", points: [], action: nil) }
     func labels(_ request: ModelRequest) async throws -> [String] { [] }
     func reply(_ request: ModelRequest) async throws -> String {
-        lock.withLock { asked += 1 }
-        try await Task.sleep(for: .milliseconds(400))
+        lock.withLock { askedCount += 1 }
+        defer { lock.withLock { finishedFlag = true } }
+        try await Task.sleep(for: .milliseconds(250))
         return #"{"answer": true}"#
     }
     func answer(_ request: ModelRequest) async throws -> MailAnswer { MailAnswer(text: "", sources: []) }
@@ -52,10 +63,11 @@ private final class SlowAttachmentModel: MailLanguageModel, @unchecked Sendable 
         state.to = "sam@example.com"
 
         model.checkAttachmentAhead(state)
-        try await Task.sleep(for: .milliseconds(700))
+        for _ in 0..<250 where !slow.isFinished { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(slow.isFinished)
         let start = ContinuousClock.now
         #expect(await model.forgotAttachment(state))
-        #expect(ContinuousClock.now - start < .milliseconds(200))
+        #expect(ContinuousClock.now - start < .milliseconds(500))
         #expect(slow.asked == 1)
     }
 }

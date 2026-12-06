@@ -46,10 +46,34 @@ public actor DomainLogos {
 
     static let missesFile = "misses-3.json"
 
+    /// Strict RFC hostname check: `[a-z0-9.-]`, at least two valid labels, no `/`, `..`, or leading/trailing `.`.
+    static func isValidDomain(_ domain: String) -> Bool {
+        guard !domain.isEmpty, domain.count <= 253,
+              !domain.hasPrefix("."), !domain.hasSuffix("."), !domain.contains("..") else { return false }
+        let labels = domain.split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.count >= 2 else { return false }
+        for label in labels {
+            guard !label.isEmpty, label.count <= 63 else { return false }
+            guard let first = label.first, let last = label.last,
+                  first.isASCII && (first.isLetter || first.isNumber),
+                  last.isASCII && (last.isLetter || last.isNumber) else { return false }
+            guard label.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return false }
+        }
+        return true
+    }
+
+    /// Whether `url` uses HTTPS and points to `domain` or a subdomain of `domain`.
+    static func isSameDomain(_ url: URL, domain: String) -> Bool {
+        guard url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased(), !host.isEmpty else { return false }
+        let normalized = domain.lowercased()
+        return host == normalized || host.hasSuffix("." + normalized)
+    }
+
     /// Whether a domain could have a logo of its own.
     public static func isCompanyDomain(_ domain: String) -> Bool {
         let lower = domain.lowercased()
-        guard lower.contains("."), !lower.hasSuffix("privaterelay.appleid.com"),
+        guard isValidDomain(lower), !lower.hasSuffix("privaterelay.appleid.com"),
               ![".example", ".test", ".invalid", ".local", ".localhost"].contains(where: lower.hasSuffix) else { return false }
         return !ProviderCatalog.all.contains { $0.domains.contains(lower) } && !freeMail.contains(lower)
     }
@@ -63,8 +87,9 @@ public actor DomainLogos {
 
     /// The saved logo, if one was found before.
     public func saved(for domain: String) -> Data? {
-        guard folder != nil else { return nil }
-        return try? Data(contentsOf: file(for: domain.lowercased()))
+        let lower = domain.lowercased()
+        guard folder != nil, Self.isValidDomain(lower) else { return nil }
+        return try? Data(contentsOf: file(for: lower))
     }
 
     /// The logo for a company domain: saved, or looked up once (and again after a week if the
@@ -83,7 +108,7 @@ public actor DomainLogos {
         let task = Task {
             await self.takeTurn()
             let result = await self.lookUp(domain)
-            await self.endTurn()
+            self.endTurn()
             return result
         }
         inFlight[domain] = task
@@ -115,25 +140,30 @@ public actor DomainLogos {
     }
 
     private func lookUp(_ domain: String) async -> LookUp {
+        guard Self.isValidDomain(domain) else { return .none }
         var reached = false
         for host in [domain, "www.\(domain)"] {
             guard let home = URL(string: "https://\(host)/") else { continue }
             var candidates: [URL] = []
             if let (data, response) = try? await fetch(home) {
                 reached = true
-                // Lossy: a page cut mid-character, or not quite UTF-8, still names its icons.
-                let page = String(decoding: data.prefix(400_000), as: UTF8.self)
-                // Redirects (to www, or a language path) set the base for relative links.
-                candidates = Self.iconLinks(in: page, base: response.url ?? home)
+                let finalURL = response.url ?? home
+                if Self.isSameDomain(finalURL, domain: domain) {
+                    // Lossy: a page cut mid-character, or not quite UTF-8, still names its icons.
+                    let page = String(decoding: data.prefix(400_000), as: UTF8.self)
+                    // Redirects (to www, or a language path) set the base for relative links.
+                    candidates = Self.iconLinks(in: page, base: finalURL)
+                }
             }
             // The usual places, for sites that don't name their icons (apple.com); favicon.ico
             // last, since most are too small but some carry a large size too.
             candidates += ["/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/favicon.ico"]
                 .compactMap { URL(string: $0, relativeTo: home)?.absoluteURL }
             var tried: Set<URL> = []
-            for url in candidates where url.scheme == "https" && tried.insert(url).inserted {
+            for url in candidates where Self.isSameDomain(url, domain: domain) && tried.insert(url).inserted {
                 guard let (data, response) = try? await fetch(url) else { continue }
                 reached = true
+                if let finalURL = response.url, !Self.isSameDomain(finalURL, domain: domain) { continue }
                 guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= Self.maximumBytes,
                       let image = Self.usableImage(data) else { continue }
                 return .found(image)
@@ -211,11 +241,27 @@ public actor DomainLogos {
         (folder ?? self.folder ?? FileManager.default.temporaryDirectory).appending(path: "\(domain).logo")
     }
 
-    /// A plain fetch with a short timeout, no cookies.
+    private final class SameDomainRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+        let allowedDomain: String
+        init(url: URL) {
+            let host = (url.host ?? "").lowercased()
+            self.allowedDomain = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? {
+            if let target = request.url, !allowedDomain.isEmpty, DomainLogos.isSameDomain(target, domain: allowedDomain) {
+                return request
+            }
+            return nil
+        }
+    }
+
+    /// A plain fetch with a short timeout, no cookies, and redirects restricted to the same domain.
     public static let fetchQuietly: @Sendable (URL) async throws -> (Data, URLResponse) = { url in
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.httpShouldHandleCookies = false
-        return try await URLSession.shared.data(for: request)
+        let delegate = SameDomainRedirectDelegate(url: url)
+        return try await URLSession.shared.data(for: request, delegate: delegate)
     }
 }
 

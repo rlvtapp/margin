@@ -70,8 +70,12 @@ extension MailModel {
 
     /// The meeting as a draft, to edit it.
     public func draft(of item: AgendaItem) -> EventDraft {
-        EventDraft(title: item.title, start: item.start, end: item.end, isAllDay: item.isAllDay,
-                   location: item.location ?? "", notes: item.notes, videoCall: item.joinURL != nil)
+        let mine = Set(calendarSources.flatMap(\.sendAddresses).map { $0.address.lowercased() })
+        let invitees = item.attendees
+            .filter { $0.kind != .room && !mine.contains($0.address.address.lowercased()) }
+            .map(\.address)
+        return EventDraft(title: item.title, start: item.start, end: item.end, isAllDay: item.isAllDay,
+                          location: item.location ?? "", notes: item.notes, invitees: invitees, videoCall: item.joinURL != nil)
     }
 
     // MARK: Making
@@ -85,24 +89,30 @@ extension MailModel {
             return true
         }
         var made = Self.normalized(draft)
+        var createdEventID: String?
         do {
             switch destination {
             case .device(let identifier, _, _):
                 made.calendar = identifier
-                _ = try await DeviceCalendar.shared.addEvent(made, notify: true)
+                createdEventID = try await DeviceCalendar.shared.addEvent(made, notify: true).id
             case .account(let id):
                 made.calendar = nil
-                _ = try await writer(for: id).addEvent(made, notify: true)
+                createdEventID = try await writer(for: id).addEvent(made, notify: true).id
             }
         } catch {
             show(error)
             return false
         }
         await reloadCalendars()
+        let expected = made
+        let createdID = createdEventID
         offerUndo(String(localized: "Added “\(draft.title)”", table: "Calendar")) { [weak self] in
-            guard let self, let made = self.agenda(from: draft.start.addingTimeInterval(-1), to: draft.end.addingTimeInterval(1))
-                .first(where: { $0.title == draft.title && $0.start == draft.start && $0.canChange }) else { return }
-            await self.deleteEvent(made, offersUndo: false)
+            guard let self else { return }
+            let items = self.agenda(from: expected.start.addingTimeInterval(-1), to: expected.end.addingTimeInterval(1))
+            let match = createdID.flatMap { id in items.first { $0.eventID == id && $0.canChange } }
+                ?? items.first { $0.title == expected.title && $0.start == expected.start && $0.canChange }
+            guard let match else { return }
+            await self.deleteEvent(match, offersUndo: false)
         }
         return true
     }
@@ -128,13 +138,14 @@ extension MailModel {
         let before = self.draft(of: item)
         changeLocally(item, to: draft)
         guard !environment.isPreview else { return true }
+        var updatedEventID: String?
         do {
             let changes = Self.changes(from: before, to: draft)
             switch item.source {
             case .device(let eventID):
-                _ = try await DeviceCalendar.shared.updateEvent(id: eventID, changes, scope: scope.repeatScope(for: item), notify: true)
+                updatedEventID = try await DeviceCalendar.shared.updateEvent(id: eventID, changes, scope: scope.repeatScope(for: item), notify: true).id
             case .account(let accountID, let eventID):
-                _ = try await writer(for: accountID).updateEvent(id: eventID, changes, scope: scope.repeatScope(for: item), notify: true)
+                updatedEventID = try await writer(for: accountID).updateEvent(id: eventID, changes, scope: scope.repeatScope(for: item), notify: true).id
             case .invite:
                 return false
             }
@@ -145,11 +156,16 @@ extension MailModel {
         }
         await reloadCalendars()
         if offersUndo {
+            let expected = Self.normalized(draft)
+            let updatedID = updatedEventID
             let moved = draft.start != before.start || draft.end != before.end
             let text = moved ? String(localized: "Moved “\(draft.title)”", table: "Calendar") : String(localized: "Changed “\(draft.title)”", table: "Calendar")
             offerUndo(text) { [weak self] in
-                guard let self, let now = self.agenda(from: draft.start.addingTimeInterval(-1), to: draft.end.addingTimeInterval(1))
-                    .first(where: { $0.title == draft.title && $0.start == draft.start && $0.canChange }) else { return }
+                guard let self else { return }
+                let items = self.agenda(from: expected.start.addingTimeInterval(-1), to: expected.end.addingTimeInterval(1))
+                let now = updatedID.flatMap { id in items.first { $0.eventID == id && $0.canChange } }
+                    ?? items.first { $0.title == expected.title && $0.start == expected.start && $0.canChange }
+                guard let now else { return }
                 await self.updateEvent(now, with: before, scope: scope, offersUndo: false)
             }
         }
@@ -214,9 +230,13 @@ extension MailModel {
         guard case .account(let id) = destination else { return nil }
         if environment.isPreview { return account(id).map { oauthProvider(of: $0) == .google } == true ? "Google Meet" : "Microsoft Teams" }
         if let known = videoCallServices[id] { return known }
-        let service = try? await writer(for: id).videoCallService()
-        videoCallServices[id] = service
-        return service
+        do {
+            let service = try await writer(for: id).videoCallService()
+            videoCallServices[id] = .some(service)
+            return service
+        } catch {
+            return nil
+        }
     }
 
     // MARK: Helpers

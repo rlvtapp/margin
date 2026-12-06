@@ -198,7 +198,7 @@ extension MailModel {
             return .move(found.name)
         case "forward", "answer":
             // These send mail with nobody looking, so they need the permission to send.
-            guard connectionSettings.allowSending else {
+            guard (ToolPermissions.current ?? connectionSettings).allowSending else {
                 throw MCPToolError("Rules that forward or answer send mail by themselves, so they need “Allow sending” in Margin's settings.")
             }
             let text = (target ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

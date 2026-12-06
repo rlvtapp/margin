@@ -30,7 +30,7 @@ struct AppleAgent: MailAgentModel {
         let counter = CallCounter(limit: max(maxSteps, 1))
         let budget = resultBudget
         let wrapped: [any Tool] = try tools.map { tool in
-            try MarginTool(tool: tool, parameters: try Self.generationSchema(for: tool)) { call in
+            MarginTool(tool: tool, parameters: try Self.generationSchema(for: tool)) { call in
                 guard await counter.take() else { throw AgentLimitReached() }
                 var result = await perform(call)
                 result.text = AgentLoop.trimmed(result.text, to: budget)

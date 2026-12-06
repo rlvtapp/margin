@@ -135,6 +135,10 @@ struct DayScroller: NSViewRepresentable {
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+        isolated deinit {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+        }
+
         /// Removed from its window (which happens before it goes away): stop watching.
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -148,6 +152,7 @@ struct DayScroller: NSViewRepresentable {
 
         /// True when the event was used here (so the hours don't also scroll).
         private func handle(_ event: NSEvent) -> Bool {
+            guard let window, event.window === window else { return false }
             let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
             // Momentum of a sideways swipe: keep moving, then settle when it stops.
             if !event.momentumPhase.isEmpty {
@@ -172,7 +177,7 @@ struct DayScroller: NSViewRepresentable {
                 }
                 return true
             }
-            guard let window, event.window === window, !isHiddenOrHasHiddenAncestor,
+            guard !isHiddenOrHasHiddenAncestor,
                   bounds.contains(convert(event.locationInWindow, from: nil)) else { return false }
 
             if event.phase.isEmpty {
@@ -188,6 +193,7 @@ struct DayScroller: NSViewRepresentable {
             if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
                 lock = nil
                 pending = .zero
+                lastDX = 0
             }
             if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
                 guard lock == .sideways else { lock = nil; return false }

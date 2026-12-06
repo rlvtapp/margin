@@ -248,7 +248,7 @@ extension GoogleCalendarClient: CalendarWriting {
             }
         }
         if draft.videoCall { body["conferenceData"] = Self.newMeet() }
-        return try await event(from: request(Self.calendar.appending(path: "calendars/\(draft.calendar ?? "primary")/events"), method: "POST", json: body,
+        return try await event(from: request(Self.calendarEventsURL(calendarID: draft.calendar ?? "primary"), method: "POST", json: body,
                                              notify: notify, conference: draft.videoCall))
     }
 
@@ -381,9 +381,11 @@ extension DeviceCalendar: CalendarWriting {
             span = .futureEvents
         }
         if let title = change.title { event.title = title }
-        event.isAllDay = change.isAllDay
-        if let start = change.start { event.startDate = start }
-        if let end = change.end { event.endDate = change.isAllDay ? end.addingTimeInterval(-1) : end }
+        if let start = change.start {
+            event.isAllDay = change.isAllDay
+            event.startDate = start
+        }
+        if let end = change.end { event.endDate = event.isAllDay ? end.addingTimeInterval(-1) : end }
         if let location = change.location { event.location = location.isEmpty ? nil : location }
         if let notes = change.notes { event.notes = notes.isEmpty ? nil : notes }
         try store.save(event, span: span, commit: true)

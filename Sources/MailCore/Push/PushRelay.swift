@@ -88,10 +88,21 @@ public enum ProviderPush {
         return try BearerHTTP.decode(Answer.self, from: data).id
     }
 
+    private static func graphSubscriptionURL(_ id: String) throws -> URL {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?&#%")
+        guard let encoded = id.addingPercentEncoding(withAllowedCharacters: allowed), !encoded.isEmpty,
+              let url = URL(string: "\(MicrosoftGraphClient.base.absoluteString)/subscriptions/\(encoded)") else {
+            throw MailError.protocolViolation(String(localized: "Bad subscription id."))
+        }
+        return url
+    }
+
     public static func renewGraph(token: String, id: String, until: Date,
                                   send: @escaping @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse) = BearerHTTP.urlSession) async throws {
         let http = BearerHTTP(token: token, send: send)
-        _ = try await http.data(for: try http.request(URL(string: "\(MicrosoftGraphClient.base)/subscriptions/\(id)")!, method: "PATCH",
+        let url = try graphSubscriptionURL(id)
+        _ = try await http.data(for: try http.request(url, method: "PATCH",
                                                       json: ["expirationDateTime": ISO8601DateFormatter().string(from: until)]))
     }
 
@@ -99,7 +110,8 @@ public enum ProviderPush {
     public static func deleteGraph(token: String, id: String,
                                    send: @escaping @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse) = BearerHTTP.urlSession) async throws {
         let http = BearerHTTP(token: token, send: send)
-        _ = try await http.data(for: try http.request(URL(string: "\(MicrosoftGraphClient.base)/subscriptions/\(id)")!, method: "DELETE"))
+        let url = try graphSubscriptionURL(id)
+        _ = try await http.data(for: try http.request(url, method: "DELETE"))
     }
 
     /// Stops Gmail's reports for the account.

@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "जवाब देना है या नहीं, यह उनका मेल ऐप या सर्वर तय करता है।";
 "Receipts" = "रसीदें";
 "Read receipt and delivery report" = "पठन रसीद और डिलीवरी रिपोर्ट";
+"Earlier mail" = "पिछला मेल";
+"Hide the earlier mail" = "पिछला मेल छिपाएँ";
+"Leave Out" = "छोड़ दें";
+"On %@, %@ wrote:" = "%@ को, %@ ने लिखा:";
+"Send the reply without the earlier mail" = "पिछले मेल के बिना जवाब भेजें";
+"Show the earlier mail sent along with this reply" = "इस जवाब के साथ भेजा जा रहा पिछला मेल दिखाएँ";

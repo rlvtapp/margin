@@ -41,44 +41,48 @@ extension MailModel {
     /// Merges this device with iCloud Drive and applies what changed elsewhere.
     public func syncNow() async {
         guard syncsWithICloud, !environment.isPreview, !isSyncing else { return }
-        guard let folder = CloudSync.folder() else {
-            syncProblem = CloudSync.unavailableReason
-            return
-        }
         isSyncing = true
         defer { isSyncing = false }
+        let folderResult: (folder: URL?, reason: String?) = await Task.detached(priority: .utility) {
+            if let folder = CloudSync.folder() { return (folder, nil) }
+            return (nil, CloudSync.unavailableReason)
+        }.value
+        guard let folder = folderResult.folder else {
+            syncProblem = folderResult.reason
+            return
+        }
         syncProblem = nil
 
         let real = accounts.filter { $0.connection != .sample }
-        let syncedAccounts = sync("mailboxes", in: folder, current: keyed(real, by: \.id.uuidString))
+        let syncedAccounts = await sync("mailboxes", in: folder, current: keyed(real, by: \.id.uuidString))
         // Calendar-only accounts in a file of their own: an older Margin on another device
         // doesn't know them and would take them for mailboxes.
-        let syncedCalendars = sync("calendarAccounts", in: folder, current: keyed(calendarAccounts, by: \.id.uuidString))
+        let syncedCalendars = await sync("calendarAccounts", in: folder, current: keyed(calendarAccounts, by: \.id.uuidString))
         applySynced(calendarAccounts: syncedCalendars.values.compactMap { CloudSync.decode(MailAccount.self, from: $0) })
         applySynced(accounts: syncedAccounts.values.compactMap { CloudSync.decode(MailAccount.self, from: $0) })
 
-        let syncedTemplates = sync("templates", in: folder, current: keyed(templates, by: \.id.uuidString))
+        let syncedTemplates = await sync("templates", in: folder, current: keyed(templates, by: \.id.uuidString))
         let newTemplates = order(syncedTemplates.values.compactMap { CloudSync.decode(MailTemplate.self, from: $0) }, like: templates)
         if newTemplates != templates { templates = newTemplates; saveTemplates() }
 
-        let syncedWorkspaces = sync("workspaces", in: folder, current: keyed(workspaces, by: \.id.uuidString))
+        let syncedWorkspaces = await sync("workspaces", in: folder, current: keyed(workspaces, by: \.id.uuidString))
         let newWorkspaces = order(syncedWorkspaces.values.compactMap { CloudSync.decode(Workspace.self, from: $0) }, like: workspaces)
         if newWorkspaces != workspaces { workspaces = newWorkspaces }
 
         // Labels, which is where sorting puts conversations, and what sorting already looked at,
         // so a Mac and an iPhone share the work instead of each doing it all.
         let labels = keyed(labelStore.labelsByThread)
-        let syncedLabels = sync("labels", in: folder, current: labels)
+        let syncedLabels = await sync("labels", in: folder, current: labels)
         if syncedLabels != labels { labelStore.replaceAll(with: syncedLabels.compactMapValues { CloudSync.decode([String].self, from: $0) }) }
         let checked = keyed(sortingChecked)
-        let syncedChecked = sync("sorting", in: folder, current: checked)
+        let syncedChecked = await sync("sorting", in: folder, current: checked)
         if syncedChecked != checked { sortingChecked = syncedChecked.compactMapValues { CloudSync.decode(String.self, from: $0) } }
 
         var settings: [String: Data] = [:]
         for key in Self.backedUpSettings where !Self.deviceOnlySettings.contains(key) {
             if let data = Self.encodeSetting(environment.defaults.object(forKey: key)) { settings[key] = data }
         }
-        let syncedSettings = sync("settings", in: folder, current: settings)
+        let syncedSettings = await sync("settings", in: folder, current: settings)
         if syncedSettings != settings {
             for key in Set(settings.keys).union(syncedSettings.keys) where syncedSettings[key] != settings[key] {
                 if let data = syncedSettings[key] { Self.applySetting(data, key: key, to: environment.defaults) } else { environment.defaults.removeObject(forKey: key) }
@@ -88,15 +92,18 @@ extension MailModel {
         lastSync = Date()
     }
 
-    /// One file: merge, write back, remember what was synced, and return the merged items.
-    private func sync(_ name: String, in folder: URL, current: [String: Data]) -> [String: Data] {
+    /// One file: merge, write back off the main actor, remember what was synced, and return the merged items.
+    private func sync(_ name: String, in folder: URL, current: [String: Data]) async -> [String: Data] {
         let memoryKey = "sync.\(name)"
         let last = environment.defaults.dictionary(forKey: memoryKey) as? [String: Data] ?? [:]
-        let remote = CloudSync.read(name, in: folder)
-        let merged = CloudSync.merge(current: current, lastSynced: last, remote: remote)
-        if merged.remote != remote { CloudSync.write(merged.remote, name: name, in: folder) }
-        environment.defaults.set(merged.items, forKey: memoryKey)
-        return merged.items
+        let items = await Task.detached(priority: .utility) {
+            let remote = CloudSync.read(name, in: folder)
+            let merged = CloudSync.merge(current: current, lastSynced: last, remote: remote)
+            if merged.remote != remote { CloudSync.write(merged.remote, name: name, in: folder) }
+            return merged.items
+        }.value
+        environment.defaults.set(items, forKey: memoryKey)
+        return items
     }
 
     private func keyed<T: Encodable>(_ values: [String: T]) -> [String: Data] {
@@ -140,16 +147,24 @@ extension MailModel {
         guard synced != real else { return }
         let incoming = Dictionary(uniqueKeysWithValues: synced.map { ($0.id, $0) })
         for gone in real where incoming[gone.id] == nil {
-            providers.removeValue(forKey: gone.id).map { provider in Task { await provider.disconnect() } }
+            if let provider = providers.removeValue(forKey: gone.id) {
+                Task { await provider.disconnect() }
+            }
+            watchers.removeValue(forKey: gone.id)?.cancel()
+            pushingAccounts.remove(gone.id)
             accounts.removeAll { $0.id == gone.id }
             mailboxes[gone.id] = nil
             inboxes[gone.id] = nil
+            loadErrors[gone.id] = nil
+            apiAccess[gone.id] = nil
         }
         for account in synced.sorted(by: { $0.label < $1.label }) {
             if let index = accounts.firstIndex(where: { $0.id == account.id }) {
                 guard accounts[index] != account else { continue }
                 accounts[index] = account
-                providers.removeValue(forKey: account.id)
+                if let provider = providers.removeValue(forKey: account.id) {
+                    Task { await provider.disconnect() }
+                }
             } else {
                 accounts.append(account)
             }
@@ -157,6 +172,7 @@ extension MailModel {
         if accounts.contains(where: { $0.connection != .sample }) { accounts.removeAll { $0.connection == .sample } }
         if accounts.isEmpty { accounts = [.sample, .samplePersonal] }
         saveAccounts()
+        if clock != nil { startWatching() }
         Task {
             await forgetRemovedAccounts()
             await reload()

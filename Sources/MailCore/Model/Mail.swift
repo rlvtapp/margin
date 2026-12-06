@@ -36,20 +36,31 @@ public struct Mailbox: Identifiable, Hashable, Codable, Sendable {
     /// Folders in tree order (each followed by the folders inside it) with how deep each sits.
     /// `order` is the person's own order of folder ids; folders not in it keep name order.
     public static func tree(_ folders: [Mailbox], order: [String] = []) -> [(mailbox: Mailbox, depth: Int)] {
-        let ids = Set(folders.map(\.id))
+        let valid = folders.filter { !$0.id.isEmpty }
+        let ids = Set(valid.map(\.id))
         let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         func sorted(_ list: [Mailbox]) -> [Mailbox] {
             list.sorted { (rank[$0.id] ?? Int.max, $0.name.lowercased()) < (rank[$1.id] ?? Int.max, $1.name.lowercased()) }
         }
-        let children = Dictionary(grouping: folders) { $0.parentID.flatMap { ids.contains($0) ? $0 : nil } ?? "" }
+        let children = Dictionary(grouping: valid) { folder -> String in
+            guard let parent = folder.parentID, parent != folder.id, ids.contains(parent) else { return "" }
+            return parent
+        }
         var result: [(Mailbox, Int)] = []
+        var visited: Set<String> = []
         func walk(_ parent: String, depth: Int) {
             for folder in sorted(children[parent] ?? []) {
+                guard visited.insert(folder.id).inserted else { continue }
                 result.append((folder, depth))
                 walk(folder.id, depth: depth + 1)
             }
         }
         walk("", depth: 0)
+        for folder in sorted(valid) where !visited.contains(folder.id) {
+            guard visited.insert(folder.id).inserted else { continue }
+            result.append((folder, 0))
+            walk(folder.id, depth: 1)
+        }
         return result
     }
 }
@@ -151,13 +162,23 @@ public struct MessageBody: Hashable, Codable, Sendable {
         self.reaction = reaction
     }
 
+    private static func isSafeInlineImageMIME(_ raw: String) -> Bool {
+        let lower = raw.lowercased()
+        guard lower.hasPrefix("image/") else { return false }
+        let subtype = lower.dropFirst("image/".count)
+        guard !subtype.isEmpty, subtype != "svg+xml", subtype != "svg", !subtype.hasPrefix("svg+") else { return false }
+        return subtype.allSatisfy { ch in
+            (ch >= "a" && ch <= "z") || (ch >= "0" && ch <= "9") || ch == "." || ch == "+" || ch == "-"
+        }
+    }
+
     /// Pictures the HTML shows with `cid:` put in place as `data:` URLs, and taken out of the
     /// attachment list, since they're part of the message rather than files sent with it.
     public func embeddingInlineImages() -> MessageBody {
         guard var html, html.range(of: "cid:", options: .caseInsensitive) != nil else { return self }
         var remaining: [AttachmentInfo] = []
         for file in attachments {
-            guard let id = file.contentID, let data = file.data, file.mimeType.lowercased().hasPrefix("image/"),
+            guard let id = file.contentID, let data = file.data, Self.isSafeInlineImageMIME(file.mimeType),
                   html.range(of: "cid:" + id, options: .caseInsensitive) != nil else {
                 remaining.append(file); continue
             }

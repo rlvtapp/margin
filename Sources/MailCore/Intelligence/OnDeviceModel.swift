@@ -226,7 +226,7 @@ struct AppleModel: MailLanguageModel {
     func groupLines(_ request: ModelRequest) async throws -> String {
         try await plainErrors {
             let result = try await session(request).respond(to: request.prompt, generating: Groups.self,
-                                                            options: GenerationOptions(sampling: .greedy)).content
+                                                            options: GenerationOptions(samplingMode: .greedy)).content
             return result.groups.compactMap { pick in pick.group.map { "\(pick.number): \($0)" } }.joined(separator: "\n")
         }
     }
@@ -241,7 +241,7 @@ struct AppleModel: MailLanguageModel {
     func askPlan(_ request: ModelRequest) async throws -> AskPlan {
         try await plainErrors {
             let plan = try await session(request).respond(to: request.prompt, generating: Plan.self,
-                                                          options: GenerationOptions(sampling: .greedy)).content
+                                                          options: GenerationOptions(samplingMode: .greedy)).content
             return AskPlan(search: plan.search.trimmingCharacters(in: .whitespaces), calendar: plan.calendar)
         }
     }
@@ -253,7 +253,7 @@ struct AppleModel: MailLanguageModel {
     func yesOrNo(_ request: ModelRequest) async throws -> Bool {
         try await plainErrors {
             try await session(request).respond(to: request.prompt, generating: YesOrNo.self,
-                                               options: GenerationOptions(sampling: .greedy)).content.answer
+                                               options: GenerationOptions(samplingMode: .greedy)).content.answer
         }
     }
 
@@ -276,7 +276,7 @@ struct AppleModel: MailLanguageModel {
     func verdicts(_ request: ModelRequest) async throws -> [Int: MailVerdict] {
         try await plainErrors {
             let result = try await session(request).respond(to: request.prompt, generating: Verdicts.self,
-                                                            options: GenerationOptions(sampling: .greedy)).content
+                                                            options: GenerationOptions(samplingMode: .greedy)).content
             var found: [Int: MailVerdict] = [:]
             for item in result.conversations {
                 found[item.number] = MailVerdict(automated: item.automated, needsReply: item.reply, asksToPay: item.pay)

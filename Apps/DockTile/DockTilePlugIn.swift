@@ -3,10 +3,10 @@ import AppKit
 /// Keeps the chosen icon colour on Margin's Dock tile while Margin isn't running.
 ///
 /// The Dock loads this bundle from Margin.app/Contents/PlugIns into a helper process of its own,
-/// when Margin's tile appears in the Dock and at login for a tile that's kept there. Margin is
-/// sandboxed and that helper isn't, so the two share no files or settings. Margin says which icon
-/// is chosen with a notification (`MailModel.applyAppIcon()`); the choice is remembered here, in
-/// the helper's own settings, for the times Margin is closed. See docs/app-icon.md.
+/// when Margin's tile appears in the Dock and at login for a tile that's kept there. Margin sends
+/// which icon is chosen with a distributed notification (`MailModel.applyAppIcon()`); the choice is
+/// remembered here, in this plug-in's own defaults suite, for the times Margin is closed. See
+/// docs/app-icon.md.
 @MainActor
 @objc(MarginDockTilePlugIn)
 final class DockTilePlugIn: NSObject, @preconcurrency NSDockTilePlugIn {
@@ -17,7 +17,7 @@ final class DockTilePlugIn: NSObject, @preconcurrency NSDockTilePlugIn {
     private var observer: NSObjectProtocol?
 
     private var appID: String { app?.bundleIdentifier ?? "app.relevate.margin" }
-    /// Where the choice is kept between logins. Not Margin's own settings: those live in its sandbox.
+    /// Where the choice is kept between logins, in a separate suite dedicated to the Dock plug-in.
     private var store: UserDefaults? { UserDefaults(suiteName: appID + ".docktile") }
 
     func setDockTile(_ dockTile: NSDockTile?) {

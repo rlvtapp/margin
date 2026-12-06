@@ -6,6 +6,8 @@ import SwiftUI
 struct MailCommand: Identifiable {
     let id: String
     let title: String
+    /// The English title, kept so typing English commands in another language still finds them.
+    let englishTitle: String
     let symbol: String
     let keys: [String]
     let needsThread: Bool
@@ -14,10 +16,11 @@ struct MailCommand: Identifiable {
     var keywords: [String] = []
     let run: @MainActor (MailModel) -> Void
 
-    init(id: String, title: String.LocalizationValue, symbol: String, keys: [String], needsThread: Bool, needsAssistant: Bool = false,
+    init(id: String, title: String.LocalizationValue, englishTitle: String? = nil, symbol: String, keys: [String], needsThread: Bool, needsAssistant: Bool = false,
          keywords: [String] = [], run: @escaping @MainActor (MailModel) -> Void) {
         self.id = id
         self.title = String(localized: title)
+        self.englishTitle = englishTitle ?? String(localized: title, locale: Locale(identifier: "en"))
         self.keywords = keywords
         self.symbol = symbol
         self.keys = keys
@@ -29,12 +32,16 @@ struct MailCommand: Identifiable {
     @MainActor static func all(for model: MailModel) -> [MailCommand] {
         var commands: [MailCommand] = [
             .init(id: "compose", title: "New message", symbol: "square.and.pencil", keys: ["C"], needsThread: false) { $0.startCompose() },
-            .init(id: "meeting", title: "New meeting", symbol: "calendar.badge.plus", keys: [], needsThread: false) { $0.isNewMeetingOpen = true },
+            .init(id: "meeting", title: "New meeting", symbol: "calendar.badge.plus", keys: ["⌥", "⌘", "N"], needsThread: false) { $0.isNewMeetingOpen = true },
             .init(id: "reply", title: "Reply", symbol: "arrowshape.turn.up.left", keys: ["R"], needsThread: true) { $0.startReply() },
             .init(id: "replyAll", title: "Reply all", symbol: "arrowshape.turn.up.left.2", keys: ["A"], needsThread: true) { $0.startReply(all: true) },
             .init(id: "forward", title: "Forward", symbol: "arrowshape.turn.up.right", keys: ["F"], needsThread: true) { $0.startForward() },
             .init(id: "done", title: "Mark done", symbol: "checkmark", keys: ["E"], needsThread: true) { $0.perform(.done) },
             .init(id: "star", title: "Star or unstar", symbol: "star", keys: ["S"], needsThread: true) { $0.toggleStar() },
+            .init(id: "pin", title: "Pin or unpin", symbol: "pin", keys: [], needsThread: true) { $0.togglePinOnSelection() },
+            .init(id: "mute", title: "Mute or unmute", symbol: "bell.slash", keys: [], needsThread: true) { model in
+                if let thread = model.selectedThread { model.toggleMute(thread) }
+            },
             .init(id: "read", title: "Mark read or unread", symbol: "envelope.badge", keys: ["U"], needsThread: true) { $0.toggleRead() },
             .init(id: "trash", title: "Move to Trash", symbol: "trash", keys: ["#"], needsThread: true) { $0.perform(.trash) },
             model.targetsAreJunk
@@ -47,8 +54,9 @@ struct MailCommand: Identifiable {
                 $0.sortMailWithAssistant()
             },
             .init(id: "agent.cards", title: "Find deliveries and bookings", symbol: "shippingbox", keys: [], needsThread: false, needsAssistant: true,
-                  keywords: ["orders", "packages", "parcels", "shipments", "tracking", "calendar cards", "trips", "flights", "reservations",
-                             "appointments", "refresh cards", "bestellingen", "pakketjes", "bezorging"]) {
+                  keywords: ["find deliveries", "deliveries", "bookings", "orders", "packages", "parcels", "shipments", "tracking",
+                             "calendar cards", "live cards", "trips", "flights", "reservations", "appointments", "refresh cards",
+                             "bestellingen", "pakketjes", "bezorging"]) {
                 $0.findLiveCards()
             },
             .init(id: "agent.ask", title: "Ask Margin to…", symbol: "sparkles", keys: [], needsThread: false, needsAssistant: true) { model in
@@ -124,23 +132,35 @@ struct MailCommand: Identifiable {
             $0.isPickingSnoozeDate = true
         })
         commands += [
+            .init(id: "go.home", title: "Go to Home", symbol: "house", keys: [], needsThread: false) { $0.go(to: .home(group: nil)) },
+            .init(id: "go.calendar", title: "Go to Calendar", symbol: "calendar", keys: [], needsThread: false) { $0.go(to: .calendar) },
+            .init(id: "go.vips", title: "Go to VIPs", symbol: "star.circle", keys: [], needsThread: false) { $0.go(to: .vips(account: $0.place.accountID)) },
             .init(id: "go.snoozed", title: "Go to Snoozed", symbol: "clock", keys: [], needsThread: false) { $0.go(to: .snoozed(account: $0.place.accountID)) },
             .init(id: "go.waiting", title: "Go to Waiting for reply", symbol: "arrowshape.turn.up.backward.badge.clock", keys: [], needsThread: false) {
                 $0.go(to: .waiting(account: $0.place.accountID))
             },
             .init(id: "go.subscriptions", title: "Go to Subscriptions", symbol: "newspaper", keys: [], needsThread: false) { $0.go(to: .subscriptions) },
             .init(id: "go.scheduled", title: "Go to Scheduled", symbol: "paperplane.circle", keys: [], needsThread: false) { $0.go(to: .scheduled) },
+            .init(id: "print", title: "Print conversation", symbol: "printer", keys: ["⌘", "P"], needsThread: true) { $0.printSelected() },
+            .init(id: "addToReminders", title: "Add to Reminders", symbol: "checklist", keys: [], needsThread: true) { model in
+                if let thread = model.selectedThread { model.addToReminders(thread) }
+            },
             .init(id: "selectAll", title: "Select all conversations", symbol: "checklist", keys: ["⌘", "A"], needsThread: false) { $0.selectAll() },
             .init(id: "filter.unread", title: "Show only unread", symbol: "circle.fill", keys: [], needsThread: false) { model in
                 if model.quickFilters.contains(.unread) { model.quickFilters.remove(.unread) } else { model.quickFilters.insert(.unread) }
             },
-            .init(id: "textBigger", title: "Make text bigger", symbol: "textformat.size.larger", keys: ["⌘", "+"], needsThread: false) {
+            .init(id: "textBigger", title: "Make text bigger", symbol: "textformat.size.larger", keys: ["⌥", "⌘", "+"], needsThread: false) {
                 $0.textScale = min($0.textScale + 0.1, 2)
             },
-            .init(id: "textSmaller", title: "Make text smaller", symbol: "textformat.size.smaller", keys: ["⌘", "−"], needsThread: false) {
+            .init(id: "textSmaller", title: "Make text smaller", symbol: "textformat.size.smaller", keys: ["⌥", "⌘", "−"], needsThread: false) {
                 $0.textScale = max($0.textScale - 0.1, 0.8)
             },
         ]
+        #if os(macOS)
+        commands.append(.init(id: "addToNotes", title: "Add to Notes", symbol: "note.text", keys: [], needsThread: true) { model in
+            if let thread = model.selectedThread { model.addToNotes(thread) }
+        })
+        #endif
         if let thread = model.selectedThread, let accountID = thread.accountID {
             commands.append(.init(id: "moveTo", title: "Move to…", symbol: "folder", keys: ["V"], needsThread: true) { model in
                 model.paletteSeed = String(localized: "Move to", comment: "Palette search text; must match the start of the “Move to …” commands")

@@ -15,14 +15,50 @@ public enum LiveCardPictures {
     }
 
     private static let tag = try! NSRegularExpression(pattern: #"<img\b[^>]*>"#, options: [.caseInsensitive])
+    private static let attributePatterns: [String: NSRegularExpression] = Dictionary(uniqueKeysWithValues: ["href", "src", "alt", "width"].map { name in
+        (name, try! NSRegularExpression(pattern: name + #"\s*=\s*(?:"([^"]*)"|'([^']*)')"#, options: [.caseInsensitive]))
+    })
     private static func attribute(_ name: String, in tag: String) -> String? {
-        let pattern = try? NSRegularExpression(pattern: name + #"\s*=\s*(?:"([^"]*)"|'([^']*)')"#, options: [.caseInsensitive])
+        let pattern = attributePatterns[name] ?? (try? NSRegularExpression(pattern: name + #"\s*=\s*(?:"([^"]*)"|'([^']*)')"#, options: [.caseInsensitive]))
         guard let match = pattern?.firstMatch(in: tag, range: NSRange(tag.startIndex..., in: tag)) else { return nil }
         for group in [1, 2] { if let range = Range(match.range(at: group), in: tag) { return String(tag[range]) } }
         return nil
     }
 
     private static let anchor = try! NSRegularExpression(pattern: #"<a\b([^>]*)>(.*?)</a>"#, options: [.caseInsensitive, .dotMatchesLineSeparators])
+    private static let htmlTags = try! NSRegularExpression(pattern: #"<[^>]+>"#)
+
+    /// Action links in HTML mail (tracking, order, booking, check-in) with their exact `href`
+    /// (`&amp;` decoded to `&`), so the assistant still sees tracking URLs even when the plain
+    /// text omits them. Footer noise (unsubscribe, social, privacy) is filtered out.
+    public static func actionLinks(in html: String, limit: Int = 10) -> [(label: String, url: String)] {
+        let noise = ["unsubscribe", "privacy", "terms", "facebook.com", "instagram.com", "twitter.com", "x.com/", "youtube.com", "linkedin.com", "tiktok.com"]
+        let priority = LiveCard.trackingWords + ["order", "bestelling", "bestellung", "commande", "pedido", "manage", "booking", "check-in", "checkin", "ticket", "package", "pakket", "paket", "parcel", "shipment"]
+        var seen = Set<String>()
+        var prioritized: [(label: String, url: String)] = []
+        var others: [(label: String, url: String)] = []
+        for match in anchor.matches(in: html, range: NSRange(html.startIndex..., in: html)) {
+            guard let open = Range(match.range(at: 1), in: html),
+                  let inner = Range(match.range(at: 2), in: html),
+                  let rawHref = attribute("href", in: "<a " + html[open] + ">") else { continue }
+            let url = rawHref.replacingOccurrences(of: "&amp;", with: "&").trimmingCharacters(in: .whitespacesAndNewlines)
+            let lowerURL = url.lowercased()
+            guard lowerURL.hasPrefix("https://") || lowerURL.hasPrefix("http://"),
+                  !noise.contains(where: { lowerURL.contains($0) }) else { continue }
+            let stripped = htmlTags.stringByReplacingMatches(in: String(html[inner]), range: NSRange(location: 0, length: (html[inner] as NSString).length), withTemplate: " ")
+            let label = HTMLText.decodeEntities(stripped).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let lowerLabel = label.lowercased()
+            guard label.count >= 2, label.count <= 80,
+                  !noise.contains(where: { lowerLabel.contains($0) }),
+                  seen.insert(url).inserted else { continue }
+            if priority.contains(where: { lowerLabel.contains($0) || lowerURL.contains($0) }) {
+                prioritized.append((label, url))
+            } else if others.count < limit {
+                others.append((label, url))
+            }
+        }
+        return Array((prioritized + others).prefix(limit))
+    }
 
     /// Every link in the HTML: where it goes (unwrapped), its text, and where it is.
     static func links(in html: String) -> [(range: Range<String.Index>, text: String, url: URL)] {
@@ -58,13 +94,33 @@ public enum LiveCardPictures {
 
     /// A picture for each name that has one, in the names' order.
     public static func pictures(for names: [String], in htmls: [String]) -> [Picture] {
-        let images = htmls.flatMap(imagesWithLinks(in:))
-        let pages = productLinks(for: names, in: htmls)
+        let parsed = htmls.map { (html: $0, links: links(in: $0)) }
+        let allLinks = parsed.flatMap(\.links)
+        let images = parsed.flatMap { imagesWithLinks(in: $0.html, links: $0.links) }
+        var pages: [String: URL] = [:]
+        for name in names {
+            if let link = images.first(where: { $0.link != nil && matches(name, $0.alt) })?.link
+                ?? allLinks.first(where: { matches(name, $0.text) })?.url {
+                pages[name] = link
+            }
+        }
         var used = Set<URL>()
         return names.compactMap { name in
             guard let image = images.first(where: { !used.contains($0.url) && matches(name, $0.alt) }) else { return nil }
             used.insert(image.url)
             return Picture(name: name, url: larger(image.url), link: image.link ?? pages[name])
+        }
+    }
+
+    private static func imagesWithLinks(in html: String, links: [(range: Range<String.Index>, text: String, url: URL)]) -> [(alt: String, url: URL, link: URL?)] {
+        tag.matches(in: html, range: NSRange(html.startIndex..., in: html)).compactMap { match -> (alt: String, url: URL, link: URL?)? in
+            guard let range = Range(match.range, in: html) else { return nil }
+            let tag = String(html[range])
+            guard let src = attribute("src", in: tag).map(HTMLText.decodeEntities), let url = URL(string: src), url.scheme == "https",
+                  let alt = attribute("alt", in: tag).map(HTMLText.decodeEntities)?.trimmingCharacters(in: .whitespaces), alt.count >= 6 else { return nil }
+            // A pixel isn't a picture.
+            if let width = attribute("width", in: tag).flatMap({ Int($0) }), width < 24 { return nil }
+            return (alt, url, links.first { $0.range.contains(range.lowerBound) }?.url)
         }
     }
 

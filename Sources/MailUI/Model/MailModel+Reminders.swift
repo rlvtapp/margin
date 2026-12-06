@@ -101,13 +101,17 @@ extension MailModel {
     // MARK: Add to Notes
 
     #if os(macOS)
-    /// Saves a conversation's latest message as a note in the Notes app, with who sent it, when,
-    /// and a link back. Notes has no framework, so this asks it through AppleScript; the Mac asks
-    /// once whether Margin may control Notes.
-    public func addToNotes(_ thread: MailThread) {
+    /// The plain text used when saving a conversation to Notes: loaded body first, then embedded body, then snippet.
+    func notesBodyText(for thread: MailThread) -> String {
+        let message = thread.latest
+        return String((bodies[Self.bodyKey(thread.accountID, message.id)]?.text ?? message.body?.text ?? message.snippet).prefix(20_000))
+    }
+
+    /// Builds the HTML body handed to Apple Notes for a conversation.
+    func notesHTML(for thread: MailThread) -> String {
         let message = thread.latest
         let title = thread.subject.isEmpty ? message.from.displayName : thread.subject
-        let text = String((message.body?.text ?? message.snippet).prefix(20_000))
+        let text = notesBodyText(for: thread)
         var html = "<h1>\(Self.html(title))</h1>"
         html += "<p>" + Self.html(String(localized: "From \(message.from.displayName)", table: "Calendar")) + " · "
             + Self.html(message.date.formatted(date: .abbreviated, time: .shortened)) + "</p>"
@@ -115,17 +119,30 @@ extension MailModel {
         if let link = Self.link(to: thread) {
             html += "<p><a href=\"\(Self.html(link.absoluteString))\">" + Self.html(String(localized: "Open in Margin", table: "Calendar")) + "</a></p>"
         }
+        return html
+    }
+
+    /// Saves a conversation's latest message as a note in the Notes app, with who sent it, when,
+    /// and a link back. Notes has no framework, so this asks it through AppleScript; the Mac asks
+    /// once whether Margin may control Notes.
+    public func addToNotes(_ thread: MailThread) {
+        let html = notesHTML(for: thread)
         let source = "tell application id \"com.apple.Notes\" to make new note with properties {body:\"\(Self.appleScriptString(html))\"}"
-        var error: NSDictionary?
-        NSAppleScript(source: source)?.executeAndReturnError(&error)
-        if let error {
-            // -1743: the Mac said no to controlling Notes.
-            let refused = (error[NSAppleScript.errorNumber] as? Int) == -1743
-            notice = Notice(text: refused ? String(localized: "Allow Margin to use Notes in System Settings → Privacy & Security → Automation.", table: "Calendar")
-                                          : String(localized: "Couldn't add it to Notes.", table: "Calendar"), isError: true)
-            return
+        Task {
+            let errorNumber: Int? = await Task.detached(priority: .userInitiated) {
+                var error: NSDictionary?
+                NSAppleScript(source: source)?.executeAndReturnError(&error)
+                return error.map { ($0[NSAppleScript.errorNumber] as? Int) ?? -1 }
+            }.value
+            if let errorNumber {
+                // -1743: the Mac said no to controlling Notes.
+                let refused = errorNumber == -1743
+                notice = Notice(text: refused ? String(localized: "Allow Margin to use Notes in System Settings → Privacy & Security → Automation.", table: "Calendar")
+                                              : String(localized: "Couldn't add it to Notes.", table: "Calendar"), isError: true)
+                return
+            }
+            notice = Notice(text: String(localized: "Added to Notes", table: "Calendar"))
         }
-        notice = Notice(text: String(localized: "Added to Notes", table: "Calendar"))
     }
 
     static func html(_ text: String) -> String {

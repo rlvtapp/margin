@@ -437,7 +437,9 @@
 "Show mail as" = "メールの表示形式";
 "Show this mailbox's calendar" = "このメールボックスのカレンダーを表示";
 "Sign In Again…" = "もう一度サインイン…";
+"Sign In…" = "サインイン…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "メールを受信し続けるには、もう一度サインインしてください。Margin は必要な許可をまとめて一度に求めます。";
+"Sign in needed" = "サインインが必要";
 "Sign-in codes" = "サインインコード";
 "Signature" = "署名";
 "Signature %lld" = "署名 %lld";
@@ -446,6 +448,7 @@
 "Signatures" = "署名";
 "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu." = "署名には書式、リンク、画像を入れられ、見たとおりに送信されます。作成中は署名メニューから別の署名を選べます。";
 "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures." = "すべての受信箱、ワークスペース、または1つの受信箱用の署名。書式や画像も使えます。";
+"Signing in in your browser…" = "ブラウザでサインイン中…";
 "Single keys" = "単一キー";
 "Single keys and swipes for the message list." = "メッセージリスト用の単一キーとスワイプ。";
 "Single-key shortcuts (E, R, J, K…)" = "1 キーショートカット(E、R、J、K…)";
@@ -485,6 +488,7 @@
 "Sync Now" = "今すぐ同期";
 "Sync with iCloud" = "iCloud と同期";
 "Synced %@" = "%@に同期";
+"System (%@)" = "システム（%@）";
 "Templates" = "テンプレート";
 "Text" = "テキスト";
 "Text size" = "文字サイズ";

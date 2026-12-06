@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "是否回应由对方的邮件 App 或服务器决定。";
 "Receipts" = "回执";
 "Read receipt and delivery report" = "已读回执和送达报告";
+"Earlier mail" = "先前的邮件";
+"Hide the earlier mail" = "隐藏先前的邮件";
+"Leave Out" = "不包含";
+"On %@, %@ wrote:" = "%@，%@ 写道：";
+"Send the reply without the earlier mail" = "发送回复时不包含先前的邮件";
+"Show the earlier mail sent along with this reply" = "显示随此回复一并发送的先前邮件";

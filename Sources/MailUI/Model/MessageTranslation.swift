@@ -296,8 +296,10 @@ enum HTMLTranslation {
     /// Where the quoted mail begins in a reply's HTML: Apple Mail's and others' blockquote,
     /// Gmail's quote, Outlook's containers, or a "From: / Sent:" header block. A message marked
     /// as forwarded isn't history.
-    /// "From" in the languages the header patterns know, as lowered bytes.
-    private static let fromLabels: [[UInt8]] = ["from", "van", "von", "de", "da", "från", "fra", "feladó", "от"].map { Array($0.utf8) }
+    /// "From" in the languages the header patterns know, as lowered bytes (split so ASCII stays
+    /// on the zero-allocation byte fast path while non-ASCII labels use full Unicode lowercasing).
+    private static let asciiFromLabels: [[UInt8]] = ["from", "van", "von", "de", "da", "fra"].map { Array($0.utf8) }
+    private static let unicodeFromLabels: [[UInt8]] = ["från", "feladó", "от"].map { Array($0.utf8) }
 
     /// Whether `label` is somewhere followed by a colon, with nothing but blank space between
     /// (the patterns allow any). A cheap "could this mail hold a quoted header at all?".
@@ -330,7 +332,12 @@ enum HTMLTranslation {
         }
         // The two header forms need a "from" label followed by a colon somewhere; most mail
         // (receipts, newsletters) has neither, and is spared the pattern search.
-        if Self.fromLabels.contains(where: { Self.hasLabel($0, in: bytes) }) {
+        let hasFromLabel = Self.asciiFromLabels.contains { Self.hasLabel($0, in: bytes) }
+            || (bytes.contains { $0 >= 0x80 } && {
+                let loweredBytes = Array(html.lowercased().utf8)
+                return Self.unicodeFromLabels.contains { Self.hasLabel($0, in: loweredBytes) }
+            }())
+        if hasFromLabel {
             if let block = headerBlockStart(in: html) { starts.append(block) }
             if let rows = headerRowsStart(in: html) { starts.append(rows) }
         }

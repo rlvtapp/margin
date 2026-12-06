@@ -133,13 +133,18 @@ extension MailModel {
                     let cantAct: Bool
                     if case AssistantError.toolsUnsupported = error { cantAct = true } else { cantAct = false }
                     if cantAct, let key = choice.supportKey { self.rememberActionSupport(false, key: key) }
+                    let needsSignIn: Bool
+                    if case AssistantError.needsSignIn = error { needsSignIn = true } else { needsSignIn = false }
+                    if needsSignIn { self.actionSettingsRevision += 1 }
                     // Apple's model runs out of room on big jobs; a bigger one carries on.
                     var tooBig = false
                     if case AssistantError.onDevice = error, choice.model.isCompact { tooBig = true }
-                    if (cantAct || tooBig), index + 1 < choices.count {
+                    if (cantAct || tooBig || needsSignIn), index + 1 < choices.count {
                         let next = choices[index + 1].name
                         self.agentRun?.handoffs.append(cantAct
                             ? String(localized: "\(choice.name) can't take actions, so \(next) took over.")
+                            : needsSignIn
+                            ? String(localized: "\(choice.name) isn't signed in, so \(next) took over.")
                             : String(localized: "\(choice.name) couldn't finish, so \(next) took over."))
                         index += 1
                         continue
@@ -250,10 +255,49 @@ extension MailModel {
         var ordered = AssistantProvider.actionOrder.compactMap { profiles[$0] }.filter { settings in
             canTakeActions(settings) != false && settings.makeAgent(apiKey: apiKey(for: settings)) != nil
         }
+        #if os(macOS)
+        // A CLI assistant known to be signed out drops behind ones that are ready.
+        let signedOut = ordered.filter { CommandLineTool.tool(for: $0.provider)?.cachedSignedIn == false }
+        if !signedOut.isEmpty {
+            ordered = ordered.filter { CommandLineTool.tool(for: $0.provider)?.cachedSignedIn != false } + signedOut
+        }
+        #endif
         if let choice = actionProviderChoice, let index = ordered.firstIndex(where: { $0.provider == choice }) {
             ordered.insert(ordered.remove(at: index), at: 0)
         }
         return ordered
+    }
+
+    /// Cached sign-in state for a command-line assistant (`nil` if not a CLI tool or not checked yet).
+    public func cachedSignInState(for provider: AssistantProvider) -> Bool? {
+        _ = actionSettingsRevision
+        #if os(macOS)
+        return CommandLineTool.tool(for: provider)?.cachedSignedIn
+        #else
+        return nil
+        #endif
+    }
+
+    /// Launches the command-line tool's own browser sign-in flow and refreshes UI state when done.
+    public func signInCommandLineAssistant(_ provider: AssistantProvider) async throws -> Bool {
+        #if os(macOS)
+        guard let tool = CommandLineTool.tool(for: provider) else { return false }
+        let signedIn = try await tool.signIn()
+        actionSettingsRevision += 1
+        return signedIn
+        #else
+        return false
+        #endif
+    }
+
+    /// Refreshes sign-in state for any installed command-line assistants in the background.
+    func refreshCommandLineSignInStates() async {
+        #if os(macOS)
+        await Task.detached {
+            for tool in CommandLineTool.allCases where tool.locate() != nil { _ = tool.isSignedIn(refresh: true) }
+        }.value
+        actionSettingsRevision += 1
+        #endif
     }
 
     /// The provider that takes actions now, if any.
@@ -316,6 +360,7 @@ extension MailModel {
         if run.kind == .sort, run.steps.contains(where: { !Self.readingTools.contains($0.tool) }) {
             // Other devices pick up the sorting, as after Sort Now.
             Task { await syncNow() }
+            Task { await refreshLiveCards() }
         }
     }
 
@@ -337,7 +382,9 @@ extension MailModel {
     /// Puts back everything the run changed that can be: labels and groups, snoozes, moves,
     /// read and star, folders, templates. Sent mail and unsubscribes stay.
     public func undoAgentRun() async {
-        guard var run = agentRun, canUndoAgentRun else { return }
+        guard !isUndoingAgentRun, var run = agentRun, canUndoAgentRun else { return }
+        isUndoingAgentRun = true
+        defer { isUndoingAgentRun = false }
         while agentChanges.count > run.changeMark {
             if (try? await undoLastAgentChange()) == nil { break }
         }
@@ -375,8 +422,16 @@ extension MailModel {
         }
         if compact { lines.append("Keep lists short: pass limit 10.") }
         lines.append("When you're done, answer in one or two short sentences, in \(language): what you did, with counts. No lists, no markdown.")
-        lines.append("Now: \(ISO8601DateFormatter().string(from: now)) (\(TimeZone.current.identifier)).")
+        lines.append("Now: \(Self.iso(now)) (\(Self.weekday(now)), \(TimeZone.current.identifier)).")
         return lines.joined(separator: "\n")
+    }
+
+    static func weekday(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "EEEE"
+        return formatter.string(from: date)
     }
 
     static func sortRequest(compact: Bool) -> String {

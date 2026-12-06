@@ -60,7 +60,11 @@ public enum MCPValue: Sendable, Equatable {
     }
 
     public var string: String? { if case .string(let value) = self { value } else { nil } }
-    public var int: Int? { if case .number(let value) = self { Int(value) } else { nil } }
+    public var int: Int? {
+        guard case .number(let value) = self, value.isFinite,
+              value >= Double(Int.min), value < Double(Int.max) else { return nil }
+        return Int(value)
+    }
     public var bool: Bool? { if case .bool(let value) = self { value } else { nil } }
 }
 

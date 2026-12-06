@@ -234,6 +234,9 @@ extension MailModel {
     /// bookings and put each on the calendar.
     public func findLiveCards() {
         guard makesLiveCards else { return }
+        liveCardRefresh?.cancel()
+        liveCardRefresh = nil
+        liveCardsAgain = false
         // What was read before is applied again first, on this Mac; the run only reads what's new.
         replayLiveCards()
         // Apple's on-device model can't hold a card's blocks; a bigger one does it, or the run
@@ -253,23 +256,36 @@ extension MailModel {
         items cancelled, a new time), use edit_calendar_card with the conversation ids; take off a card whose whole order \
         or booking was cancelled. Mail from a carrier (DHL, PostNL, UPS and the like) gets a card of its own with the \
         parcel's tracking number; Margin shows it with the shop's card. Give each card its own parcel's tracking numbers. \
-        Search with words like order, delivery, shipped, parcel, tracking, booking, reservation, flight, \
-        ticket (in the mail's languages too). Read each one and call put_card_on_calendar, with the same key as an \
+        Search with one word per call (like order, delivery, shipped, parcel, tracking, booking, reservation, flight, \
+        ticket — in the mail's languages too — or empty query to list recent mail). Read each one and call put_card_on_calendar, with the same key as an \
         existing card when it's the same thing. An order arriving in parts is a card per arrival day; if an existing card \
-        lumps several arrivals together, remove it with remove_calendar_card. Only things arranged ahead for a later time: skip receipts for \
+        lumps several arrivals together, remove it with remove_calendar_card. Relative days like "tomorrow", "Monday", \
+        "next Monday" or "in 2 days" DO count: work out the exact calendar date from the message's sent day/date. \
+        Only things arranged ahead for a later time: skip receipts for \
         something bought and handed over there and then (a meal eaten out or a takeaway, a shop purchase, a ride or parking \
         already paid), since there was nothing to wait for (a meal kit, grocery box or food order delivered on a later day \
-        is a delivery, not a meal), and mail that gives no date or time for the thing itself \
-        (when the mail was sent doesn't count). Skip newsletters and adverts.
+        is a delivery, not a meal), and mail that gives no delivery or event day at all \
+        (don't use the sent date itself as the delivery date). Skip newsletters and adverts.
         """
     }
 
     // MARK: Keeping them up to date
 
     /// Home's starter groups whose mail can become a card: Orders, Travel, and Meetings (where an
-    /// appointment at the dentist or the garage is sorted). The assistant's sorting already put it
-    /// there, so picking what to look at costs no extra model call.
-    static var cardGroupNames: Set<String> { [EmailGroup.starters[5].name, EmailGroup.starters[6].name, EmailGroup.starters[7].name] }
+    /// appointment at the dentist or the garage is sorted). Matched by current name, English name,
+    /// or starter detail so renaming a group or switching language doesn't break card pickup.
+    static var cardGroupNames: Set<String> {
+        [EmailGroup.starters[5].name, EmailGroup.starters[6].name, EmailGroup.starters[7].name, "Orders", "Travel", "Meetings"]
+    }
+
+    static var cardGroupDetails: Set<String> {
+        [EmailGroup.starters[5].detail, EmailGroup.starters[6].detail, EmailGroup.starters[7].detail]
+    }
+
+    static func isCardGroup(_ group: EmailGroup?) -> Bool {
+        guard let group else { return false }
+        return cardGroupNames.contains(group.name) || cardGroupDetails.contains(group.detail)
+    }
 
     private var liveCardSeenFile: JSONFile<[String: Date]> { JSONFile(url: environment.folder.appending(path: "live-cards-seen.json")) }
 
@@ -293,14 +309,13 @@ extension MailModel {
     /// Recent inbox mail the sorting put in Orders, Travel or Meetings that may need a new card: not
     /// looked at since its last message, and not already the mail of a card.
     func cardCandidates(now: Date = Date()) -> [MailThread] {
-        let names = Self.cardGroupNames
         let known = Set(liveCards.flatMap(\.conversations))
         let seen = liveCardSeen
         // Read into events before: replayed, never sent again.
         let read = LiveCardLedger.readMessages(liveCardEvents)
         return inboxThreads(nil).filter { thread in
             thread.date > now.addingTimeInterval(-14 * 86_400) && isVisible(thread)
-                && names.contains(group(of: thread)?.name ?? "") && !known.contains(thread.id)
+                && Self.isCardGroup(group(of: thread)) && !known.contains(thread.id)
                 // A real invitation is an event already, not a card.
                 && invite(in: thread) == nil
                 && thread.date > seen[thread.id] ?? .distantPast
@@ -317,50 +332,55 @@ extension MailModel {
         guard makesLiveCards else { return }
         fillInLogos()
         if liveCardRefresh != nil { liveCardsAgain = true; return }
-        guard agentTask == nil, canAskAgent, let choice = actionChoices().first, !choice.model.isCompact else { return }
+        let choices = actionChoices().filter { !$0.model.isCompact }
+        guard agentTask == nil, canAskAgent, !choices.isEmpty else { return }
         let recent = Date().addingTimeInterval(-14 * 86_400)
         let threads = inboxThreads(nil).filter { $0.date > recent && isVisible($0) }
-        var jobs: [(request: String, tools: Set<String>)] = []
+        var jobs: [(request: String, tools: Set<String>, checked: [(id: String, until: Date)])] = []
         var cards = liveCards
         // New mail about cards, by order: an order over several days goes as one job with all
         // its cards, so a cancelled item comes off the day it was on and the others are left.
-        var orders: [(cards: [Int], threads: [MailThread])] = []
-        let known = Set(cards.flatMap(\.allReferences))
-        for index in cards.indices where !cards[index].isFinished && cards[index].end > Date().addingTimeInterval(-86_400) {
+        var orders: [(cards: [Int], threads: [MailThread], checked: [(id: String, until: Date)])] = []
+        let cardRefs = cards.map(\.allReferences)
+        let known = Set(cardRefs.flatMap(\.self))
+        for index in cards.indices where !cards[index].isFinished && cards[index].end > recent {
             let card = cards[index]
+            let refs = cardRefs[index]
             let matching = threads.flatMap { thread in
-                thread.messages.filter { card.watches(from: $0.from.address, subject: $0.subject, snippet: $0.snippet, date: $0.date, known: known) }
+                thread.messages.filter { card.watches(from: $0.from.address, subject: $0.subject, snippet: $0.snippet, date: $0.date, known: known, references: refs) }
                     .map { (thread, $0.date) }
             }
             guard let newest = matching.map(\.1).max() else { continue }
             var fresh: [MailThread] = []
             for (thread, _) in matching where !fresh.contains(where: { $0.id == thread.id }) { fresh.append(thread) }
-            let references = Set(card.allReferences)
+            let references = Set(refs)
             if !references.isEmpty, let order = orders.firstIndex(where: { order in
-                order.cards.contains { !references.isDisjoint(with: cards[$0].allReferences) }
+                order.cards.contains { !references.isDisjoint(with: cardRefs[$0]) }
             }) {
                 orders[order].cards.append(index)
+                orders[order].checked.append((card.id, newest))
                 for thread in fresh where !orders[order].threads.contains(where: { $0.id == thread.id }) { orders[order].threads.append(thread) }
             } else {
                 // More orders than a pass takes: the rest go in the pass right after.
                 guard orders.count < 3 else { liveCardsAgain = true; continue }
-                orders.append(([index], fresh))
+                orders.append(([index], fresh, [(card.id, newest)]))
             }
-            // Looked at once: whatever the assistant makes of it, this mail isn't sent again.
-            cards[index].checkedUntil = newest
         }
         for order in orders {
             jobs.append((Self.updateRequest(order.cards.map { cards[$0] }, conversations: order.threads.prefix(3).map(\.id)),
-                         ["read_conversation", "edit_calendar_card", "put_card_on_calendar", "remove_calendar_card"]))
+                         ["read_conversation", "edit_calendar_card", "put_card_on_calendar", "remove_calendar_card"],
+                         order.checked))
         }
         // Cards made with older instructions, made again from their own mail: still to come or
         // from the last day, a few a pass. Marked at once, so a failed one isn't sent again.
+        var rebuilt = false
         for index in cards.indices where jobs.count < 3 && (cards[index].format ?? 0) < LiveCard.currentFormat
             && cards[index].end > Date().addingTimeInterval(-86_400) {
             cards[index].format = LiveCard.currentFormat
-            jobs.append((Self.rebuildRequest(cards[index]), ["read_conversation", "put_card_on_calendar", "edit_calendar_card", "remove_calendar_card"]))
+            rebuilt = true
+            jobs.append((Self.rebuildRequest(cards[index]), ["read_conversation", "put_card_on_calendar", "edit_calendar_card", "remove_calendar_card"], []))
         }
-        if !jobs.isEmpty { saveLiveCards(cards) }
+        if rebuilt { saveLiveCards(cards) }
         // Mail an update job reads already isn't sent again as a new card in the same pass.
         let updating = Set(orders.flatMap { $0.threads.prefix(3).map(\.id) })
         let candidates = Array(cardCandidates().filter { !updating.contains($0.id) }.prefix(3))
@@ -369,7 +389,7 @@ extension MailModel {
         var newCardJob: Int?
         if !candidates.isEmpty {
             newCardJob = jobs.count
-            jobs.append((Self.newCardRequest(candidates.map(\.id)), ["read_conversation", "list_calendar_cards", "put_card_on_calendar", "edit_calendar_card"]))
+            jobs.append((Self.newCardRequest(candidates.map(\.id)), ["read_conversation", "list_calendar_cards", "put_card_on_calendar", "edit_calendar_card"], []))
         }
         guard !jobs.isEmpty else { return }
         var permissions = connectionSettings
@@ -377,34 +397,65 @@ extension MailModel {
         permissions.allowSending = false
         permissions.allowSettings = false
         let instructions = Self.agentInstructions(compact: false, canChange: true, canSend: false)
-        let attribution = choice.model.attribution
         liveCardRefresh = Task { [weak self] in
+            var choiceIndex = 0
             for (number, job) in jobs.enumerated() {
                 guard let self, !Task.isCancelled else { break }
                 let toolbox = MailToolbox(model: self, permissions: permissions, only: job.tools)
                 let tools = await toolbox.tools()
-                let runID = UUID().uuidString
-                let perform: AgentToolRunner = { [weak self] call in
-                    do {
-                        let text = try await LiveCardRun.$by.withValue(attribution) {
-                            try await LiveCardRun.$id.withValue(runID) { try await toolbox.call(call.name, arguments: call.arguments) }
+                var finished = false
+                while choiceIndex < choices.count, !Task.isCancelled {
+                    let choice = choices[choiceIndex]
+                    let attribution = choice.model.attribution
+                    let runID = UUID().uuidString
+                    let perform: AgentToolRunner = { [weak self] call in
+                        do {
+                            let text = try await LiveCardRun.$by.withValue(attribution) {
+                                try await LiveCardRun.$id.withValue(runID) { try await toolbox.call(call.name, arguments: call.arguments) }
+                            }
+                            await self?.noteActivity(call.name, by: attribution)
+                            return AgentToolResult(callID: call.id, name: call.name, text: text)
+                        } catch {
+                            return AgentToolResult(callID: call.id, name: call.name, text: error.localizedDescription, isError: true)
                         }
-                        await self?.noteActivity(call.name, by: attribution)
-                        return AgentToolResult(callID: call.id, name: call.name, text: text)
+                    }
+                    do {
+                        let outcome = try await choice.model.run(instructions: instructions, request: job.request, tools: tools, maxSteps: 8, perform: perform)
+                        finished = !outcome.reachedLimit
+                        break
+                    } catch AssistantError.needsSignIn {
+                        self.actionSettingsRevision += 1
+                        choiceIndex += 1
                     } catch {
-                        return AgentToolResult(callID: call.id, name: call.name, text: error.localizedDescription, isError: true)
+                        break
                     }
                 }
-                let finished = (try? await choice.model.run(instructions: instructions, request: job.request, tools: tools, maxSteps: 8, perform: perform)) != nil
-                if finished, number == newCardJob { self.markCardCandidatesSeen(candidates) }
+                if finished {
+                    if !job.checked.isEmpty { self.markLiveCardsChecked(job.checked) }
+                    if number == newCardJob { self.markCardCandidatesSeen(candidates) }
+                }
             }
-            self?.liveCardRefresh = nil
-            // Mail that came in while this ran is looked at now, not at some later pass.
-            if self?.liveCardsAgain == true, !Task.isCancelled {
-                self?.liveCardsAgain = false
-                await self?.refreshLiveCards()
+            if !Task.isCancelled {
+                self?.liveCardRefresh = nil
+                // Mail that came in while this ran is looked at now, not at some later pass.
+                if self?.liveCardsAgain == true {
+                    self?.liveCardsAgain = false
+                    await self?.refreshLiveCards()
+                }
             }
         }
+    }
+
+    func markLiveCardsChecked(_ checked: [(id: String, until: Date)]) {
+        var cards = liveCards
+        var changed = false
+        for (id, until) in checked {
+            guard let index = cards.firstIndex(where: { $0.id == id }),
+                  until > (cards[index].checkedUntil ?? .distantPast) else { continue }
+            cards[index].checkedUntil = until
+            changed = true
+        }
+        if changed { saveLiveCards(cards) }
     }
 
     func markCardCandidatesSeen(_ threads: [MailThread]) {
@@ -417,18 +468,20 @@ extension MailModel {
     /// their mail's senders, and all-day ones showing a time window move into it, on the
     /// device: no model is asked.
     func fillInLogos() {
-        let loaded = inboxThreads(nil) + folder + visibleThreads
         var cards = liveCards
         var changed = false
         for index in cards.indices where cards[index].placeInWindow() { changed = true }
-        for index in cards.indices where cards[index].logoDomain == nil {
-            let senders = loaded.filter { cards[index].conversations.contains($0.id) }.flatMap { thread in
-                let mine = myAddresses(for: thread)
-                return thread.messages.map(\.from.address).filter { !mine.contains($0.lowercased()) }
+        if cards.contains(where: { $0.logoDomain == nil }) {
+            let loaded = inboxThreads(nil) + folder + visibleThreads
+            for index in cards.indices where cards[index].logoDomain == nil {
+                let senders = loaded.filter { cards[index].conversations.contains($0.id) }.flatMap { thread in
+                    let mine = myAddresses(for: thread)
+                    return thread.messages.map(\.from.address).filter { !mine.contains($0.lowercased()) }
+                }
+                guard let domain = LiveCard.company(of: senders) else { continue }
+                cards[index].logoDomain = domain
+                changed = true
             }
-            guard let domain = LiveCard.company(of: senders) else { continue }
-            cards[index].logoDomain = domain
-            changed = true
         }
         if changed { saveLiveCards(cards) }
     }
@@ -437,7 +490,8 @@ extension MailModel {
         """
         Mail just sorted into Orders, Travel or Meetings: conversations \(conversations.joined(separator: ", ")). Read each with \
         read_conversation. For each one about a delivery, trip, booking, appointment or pickup that is still to come or \
-        under way, call put_card_on_calendar. Call list_calendar_cards first and reuse a card's key when it's the same \
+        under way, call put_card_on_calendar. Relative days like "tomorrow", "Monday", "next Monday" or "in 2 days" DO \
+        count: work out the exact date from the message's sent day/date. Call list_calendar_cards first and reuse a card's key when it's the same \
         thing. Mail from a carrier (DHL, PostNL, UPS and the like) about a parcel: put a card of its own with what it says \
         (when, status, track link) and the tracking number, under its own key, even when the shop's card is on; Margin \
         shows the two as one by the tracking number, now or once the shop's mail is read. When the shop's card is \

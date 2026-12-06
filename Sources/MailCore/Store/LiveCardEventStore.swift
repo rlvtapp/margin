@@ -22,6 +22,7 @@ public final class LiveCardEventStore: @unchecked Sendable {
         var handle: OpaquePointer?
         let opened = sqlite3_open_v2(url?.path ?? ":memory:", &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil)
         db = opened == SQLITE_OK ? handle : nil
+        if let db { sqlite3_busy_timeout(db, 5000) }
         run("""
         PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;
         CREATE TABLE IF NOT EXISTS events (
@@ -34,17 +35,19 @@ public final class LiveCardEventStore: @unchecked Sendable {
         """)
     }
 
-    deinit { sqlite3_close(db) }
+    deinit { sqlite3_close_v2(db) }
 
-    public var isEmpty: Bool { scalar("SELECT count(*) FROM events", []) == 0 }
+    public var isEmpty: Bool { lock.withLock { scalar("SELECT count(*) FROM events", []) == 0 } }
 
     /// Every event this version can read, in the order saved.
     public func all() -> [LiveCardEvent] {
-        query("SELECT json, replaced_by FROM events ORDER BY seq, rowid", []) { row in
-            guard var event = row.blob(0).flatMap({ try? Self.decoder.decode(LiveCardEvent.self, from: $0) }) else { return nil }
-            event.replacedBy = row.text(1)
-            return event
-        }.compactMap { $0 }
+        lock.withLock {
+            query("SELECT json, replaced_by FROM events ORDER BY seq, rowid", []) { row in
+                guard var event = row.blob(0).flatMap({ try? Self.decoder.decode(LiveCardEvent.self, from: $0) }) else { return nil }
+                event.replacedBy = row.text(1)
+                return event
+            }.compactMap { $0 }
+        }
     }
 
     /// Saves new events, each with its order numbers and messages, in one transaction.
@@ -76,21 +79,27 @@ public final class LiveCardEventStore: @unchecked Sendable {
 
     /// Ids of the events about an order or booking number (normalized, `LiveCard.normalized`).
     public func eventIDs(reference: String) -> Set<String> {
-        Set(query("SELECT event FROM event_refs WHERE ref = ?", [.text(LiveCard.normalized(reference))]) { $0.text(0) }.compactMap { $0 })
+        lock.withLock {
+            Set(query("SELECT event FROM event_refs WHERE ref = ?", [.text(LiveCard.normalized(reference))]) { $0.text(0) }.compactMap { $0 })
+        }
     }
 
     /// Which of these messages were read into events already.
     public func read(_ messages: [String]) -> Set<String> {
-        var found = Set<String>()
-        for message in Set(messages) where scalar("SELECT count(*) FROM event_messages WHERE message = ?", [.text(message)]) > 0 {
-            found.insert(message)
+        lock.withLock {
+            var found = Set<String>()
+            for message in Set(messages) where scalar("SELECT count(*) FROM event_messages WHERE message = ?", [.text(message)]) > 0 {
+                found.insert(message)
+            }
+            return found
         }
-        return found
     }
 
     /// Every message read into events.
     public func allRead() -> Set<String> {
-        Set(query("SELECT DISTINCT message FROM event_messages", []) { $0.text(0) }.compactMap { $0 })
+        lock.withLock {
+            Set(query("SELECT DISTINCT message FROM event_messages", []) { $0.text(0) }.compactMap { $0 })
+        }
     }
 
     // MARK: SQLite
@@ -116,12 +125,15 @@ public final class LiveCardEventStore: @unchecked Sendable {
 
     private func transaction(_ body: () -> Void) {
         lock.lock(); defer { lock.unlock() }
-        run("BEGIN IMMEDIATE")
+        guard run("BEGIN IMMEDIATE") else { return }
         body()
-        run("COMMIT")
+        if !run("COMMIT") {
+            run("ROLLBACK")
+        }
     }
 
-    private func run(_ sql: String) { sqlite3_exec(db, sql, nil, nil, nil) }
+    @discardableResult
+    private func run(_ sql: String) -> Bool { sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK }
 
     @discardableResult
     private func execute(_ sql: String, _ values: [Value]) -> Bool {

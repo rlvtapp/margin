@@ -44,9 +44,11 @@ function Privacy() {
 				your mail provider, using the standard IMAP, SMTP and JMAP protocols,
 				or the provider's own interface for Google and Microsoft accounts.
 				Recent mail and mail you've opened is kept on your device so it's quick
-				and works offline.
-				It's stored in Margin's private storage and removed when you remove the
-				mailbox in Margin.
+				and works offline. On iPhone and iPad it sits in Margin's sandboxed app
+				storage; on Mac (where Margin is distributed outside the App Store and is
+				not sandboxed) it sits in your user account's local application storage,
+				protected by macOS user permissions and FileVault disk encryption when
+				enabled. It's removed when you remove the mailbox in Margin.
 			</p>
 			<p>
 				Sorting your inbox into people, updates and newsletters, rules, blocking,
@@ -116,8 +118,12 @@ function Privacy() {
 			<ul>
 				<li>
 					<b>On your device only.</b> Margin talks straight to Google from
-					your device. Your mail, contacts and calendar data are not sent to,
-					or stored on, any server of ours.
+					your device. Your mail content, contacts and calendar data are not
+					sent to, or stored on, any server of ours. On iPhone and iPad, if you
+					keep optional instant notifications turned on, Google Cloud Pub/Sub
+					sends a brief new-mail ping (containing only your Gmail address and a
+					history ID, never message content) to our push relay so Apple can wake
+					the app; see Instant notifications on iPhone and iPad below.
 				</li>
 				<li>
 					<b>Encrypted on the way.</b> Every connection to Google uses TLS
@@ -130,20 +136,26 @@ function Privacy() {
 					encrypts, and is only ever sent to Google.
 				</li>
 				<li>
-					<b>Saved mail in private storage.</b> Mail saved for speed and
-					offline use sits in Margin's own sandboxed storage, which other apps
-					can't read, and is covered by your disk's encryption (FileVault)
-					when that's on.
+					<b>Saved mail in local storage.</b> On iPhone and iPad, mail saved for
+					speed and offline use sits in Margin's sandboxed app storage, which
+					other apps can't read. On Mac, Margin is distributed outside the App
+					Store and is not sandboxed; saved mail sits in your user account's
+					local application storage, protected by macOS user permissions and
+					covered by your disk's encryption (FileVault) when that's on.
 				</li>
 			</ul>
 			<h3>Sharing and transfer</h3>
 			<p>
-				Margin does not send Google user data to Relevate servers or sell it.
-				Optional assistant connections can transfer Google user data to a
-				service you choose: if you choose an assistant other than the one on your Mac
-				and add your own key or sign-in for it, the conversation you ask about
-				(or, if you ask it to study your writing, a sample of your sent mail) is
-				sent from your Mac to that service when you ask.
+				Margin does not sell Google user data or send your Gmail messages,
+				contacts or calendar data to Relevate servers. If you use optional
+				instant notifications on iPhone and iPad, our push relay handles
+				transient Gmail new-mail pings as described below (without storing your
+				email address or seeing any mail content). Optional assistant
+				connections can transfer Google user data to a service you choose: if
+				you choose an assistant other than the one on your Mac and add your own
+				key or sign-in for it, the conversation you ask about (or, if you ask it
+				to study your writing, a sample of your sent mail) is sent from your Mac
+				to that service when you ask.
 			</p>
 			<h3>Keeping and deleting</h3>
 			<p>
@@ -190,6 +202,34 @@ function Privacy() {
 				sync with whatever accounts you set up there, as they always do. When you compare calendars with colleagues or
 				ask for suggested times, Margin asks your own account when those
 				people are busy or out of office. None of this passes through us.
+			</p>
+
+			<h2>Instant notifications on iPhone and iPad</h2>
+			<p>
+				On iPhone and iPad, Margin can use our optional push relay at{" "}
+				<code>push.margin.relevate.app</code> so new mail from Gmail, Microsoft
+				and JMAP accounts arrives right away. You can turn Instant notifications
+				off at any time in Margin's settings; doing so deletes your device and
+				its subscriptions from the relay and switches to periodic background
+				checks.
+			</p>
+			<p>
+				The relay never sees your mail, subjects, senders, contacts or
+				credentials. It stores only your device's Apple Push Notification
+				service (APNs) token, the app bundle identifier, a SHA-256 hash of a
+				random device secret, an opaque per-account identifier generated on your
+				device, and—for Gmail accounts—only the SHA-256 hash of your lowercased
+				email address (computed on your device).
+			</p>
+			<p>
+				For Gmail accounts, when new mail arrives, Google Cloud Pub/Sub delivers
+				a transient notification containing your <code>emailAddress</code> and{" "}
+				<code>historyId</code> (with no message content) to{" "}
+				<code>push.margin.relevate.app</code>. The relay hashes the address in
+				memory to find matching APNs device tokens, asks Apple to send a generic
+				new-mail wake-up to your device, and immediately discards the
+				notification without storing or logging your email address or history
+				ID.
 			</p>
 
 			<h2>Sync with iCloud</h2>

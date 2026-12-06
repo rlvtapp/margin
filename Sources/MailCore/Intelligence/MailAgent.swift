@@ -215,14 +215,14 @@ extension AssistantProvider {
         // Claude Code and Codex name Margin's tools in an answer of a fixed shape
         // (`CommandLineAgent`), their own tools kept off.
         case .off: .no
-        case .onDevice, .claude, .claudeCode, .codex, .chatGPT, .gemini, .grok: .yes
+        case .onDevice, .claude, .claudeCode, .codex, .antigravity, .grokCLI, .chatGPT, .gemini, .grok: .yes
         case .ollama, .lmStudio, .custom: .dependsOnModel
         }
     }
 
     /// The order Automatic picks a provider for actions in: hosted ones first, since actions
     /// over a whole inbox need a large context and many steps; Apple's on-device model last.
-    public static let actionOrder: [AssistantProvider] = [.claude, .chatGPT, .gemini, .grok, .claudeCode, .codex, .custom, .lmStudio, .ollama, .onDevice]
+    public static let actionOrder: [AssistantProvider] = [.claude, .chatGPT, .gemini, .grok, .claudeCode, .codex, .antigravity, .grokCLI, .custom, .lmStudio, .ollama, .onDevice]
 }
 
 extension AssistantSettings {
@@ -243,10 +243,9 @@ extension AssistantSettings {
         switch provider {
         case .off:
             return nil
-        case .claudeCode, .codex:
+        case .claudeCode, .codex, .antigravity, .grokCLI:
             #if os(macOS)
-            let tool: CommandLineTool = provider == .codex ? .codex : .claude
-            guard let executable = tool.locate() else { return nil }
+            guard let tool = CommandLineTool.tool(for: provider), let executable = tool.locate() else { return nil }
             return CommandLineAgent(tool: tool, executable: executable, model: model)
             #else
             return nil

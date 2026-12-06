@@ -64,13 +64,17 @@ public enum BackupBox {
         (try? JSONDecoder().decode(File.self, from: data))?.encrypted ?? false
     }
 
+    static let allowedRounds: ClosedRange<UInt32> = 100_000...2_000_000
+    static let maxSlots = 8
+
     /// Opens a backup with its password or its recovery key.
     public static func open(_ data: Data, password: String?) throws -> Data {
         guard let file = try? JSONDecoder().decode(File.self, from: data), file.format == format else { throw Failure.notABackup }
         guard file.encrypted else { return file.contents }
         guard let password, !password.isEmpty else { throw Failure.needsPassword }
-        guard let slots = file.slots, !slots.isEmpty else { throw Failure.notABackup }
+        guard let slots = file.slots, !slots.isEmpty, slots.count <= maxSlots else { throw Failure.notABackup }
         for slot in slots {
+            guard allowedRounds.contains(slot.rounds) else { throw Failure.notABackup }
             let secret = slot.kind == "recovery" ? normalized(password) : password
             guard let lock = try? deriveKey(secret, salt: slot.salt, rounds: slot.rounds),
                   let box = try? AES.GCM.SealedBox(combined: slot.key),
@@ -115,8 +119,10 @@ public enum BackupBox {
     }
 
     private static func randomBytes(_ count: Int) -> Data {
+        guard count > 0 else { return Data() }
         var data = Data(count: count)
-        _ = data.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, count, $0.baseAddress!) }
+        let status = data.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, count, $0.baseAddress!) }
+        precondition(status == errSecSuccess, "SecRandomCopyBytes failed: \(status)")
         return data
     }
 

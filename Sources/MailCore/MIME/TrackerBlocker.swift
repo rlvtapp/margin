@@ -80,13 +80,17 @@ public enum TrackerBlocker {
 
     /// A link without its tracking: the destination a redirect carries, minus tracking parameters.
     public static func cleanLink(_ link: String) -> String {
+        cleanLink(link, depth: 0)
+    }
+
+    private static func cleanLink(_ link: String, depth: Int) -> String {
         guard var components = URLComponents(string: link) else { return link }
         let lower = link.lowercased()
         let isTracker = trackerPatterns.contains { lower.contains($0.lowercased()) }
             || ["/click", "/redirect", "/track", "/ls/click", "/c/"].contains { (components.path.lowercased()).contains($0) }
-        if isTracker, let target = components.queryItems?.first(where: { destinationParameters.contains($0.name.lowercased()) })?.value,
-           let destination = URL(string: target), destination.scheme?.hasPrefix("http") == true {
-            return cleanLink(destination.absoluteString)
+        if depth < 4, isTracker, let target = components.queryItems?.first(where: { destinationParameters.contains($0.name.lowercased()) })?.value,
+           let destination = URL(string: target), ["http", "https"].contains(destination.scheme?.lowercased() ?? "") {
+            return cleanLink(destination.absoluteString, depth: depth + 1)
         }
         if let items = components.queryItems {
             let kept = items.filter { !trackingParameters.contains($0.name) && !$0.name.lowercased().hasPrefix("utm_") }
@@ -120,15 +124,18 @@ public enum TrackerBlocker {
         return parts.count > 2 ? parts.suffix(2).joined(separator: ".") : host
     }
 
+    private static let srcAttribute = try! NSRegularExpression(pattern: #"src\s*=\s*["']([^"']+)["']"#, options: [.caseInsensitive])
+
     private static func attribute(_ name: String, in tag: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: "\(name)\\s*=\\s*[\"']([^\"']+)[\"']", options: .caseInsensitive),
+        let regex = name == "src" ? srcAttribute : HTMLSanitizer.regex("\(name)\\s*=\\s*[\"']([^\"']+)[\"']")
+        guard let regex,
               let match = regex.firstMatch(in: tag, range: NSRange(tag.startIndex..., in: tag)),
               let range = Range(match.range(at: 1), in: tag) else { return nil }
         return String(tag[range])
     }
 
     private static func matches(in text: String, pattern: String) -> [Range<String.Index>] {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+        guard let regex = HTMLSanitizer.regex(pattern) else { return [] }
         return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text) }
     }
 }

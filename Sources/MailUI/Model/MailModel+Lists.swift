@@ -113,10 +113,12 @@ extension MailModel {
 
     /// The account a model-wide thread id belongs to (`MailModel.tag` puts it in front).
     nonisolated static func accountID(inThreadID id: String) -> UUID? {
-        guard id.utf8.count > 37 else { return nil }
-        let end = id.index(id.startIndex, offsetBy: 36)
-        guard id[end] == "|" else { return nil }
-        return UUID(uuidString: String(id[..<end]))
+        let utf8 = id.utf8
+        guard utf8.count > 37 else { return nil }
+        let barIndex = utf8.index(utf8.startIndex, offsetBy: 36)
+        guard utf8[barIndex] == UInt8(ascii: "|") else { return nil }
+        guard let prefix = String(utf8[..<barIndex]) else { return nil }
+        return UUID(uuidString: prefix)
     }
 
     /// The conversation in an inbox with this id, if it's there.

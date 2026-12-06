@@ -71,7 +71,10 @@ enum IMAPSearch {
     /// `14-Mar-2026`: IMAP's date, with its fixed English month names.
     static func date(_ date: Date, calendar: Calendar = .current) -> String {
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        return "\(parts.day ?? 1)-\(months[(parts.month ?? 1) - 1])-\(parts.year ?? 1970)"
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let parts = gregorian.dateComponents([.year, .month, .day], from: date)
+        let monthIndex = max(0, min(11, (parts.month ?? 1) - 1))
+        return "\(parts.day ?? 1)-\(months[monthIndex])-\(parts.year ?? 1970)"
     }
 }

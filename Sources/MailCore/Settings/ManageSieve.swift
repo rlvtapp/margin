@@ -122,8 +122,8 @@ actor ManageSieveClient {
             var line = String(decoding: try await transport.readLine(limit: 1 << 20), as: UTF8.self)
             // "\r\n" is one Character in Swift, so trim by scalars.
             line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\r\n"))
-            if let count = Self.literalLength(line) {
-                let prefix = line[..<line.lastIndex(of: "{")!].trimmingCharacters(in: .whitespaces)
+            if let count = Self.literalLength(line), let open = line.lastIndex(of: "{") {
+                let prefix = line[..<open].trimmingCharacters(in: .whitespaces)
                 let literal = String(decoding: try await transport.readExactly(count), as: UTF8.self)
                 // A literal on a status line is the server's reason.
                 let upper = prefix.uppercased()
@@ -144,9 +144,15 @@ actor ManageSieveClient {
         }
     }
 
+    static let maxLiteralBytes = 16_777_216
+
     static func literalLength(_ line: String) -> Int? {
         guard line.hasSuffix("}"), let open = line.lastIndex(of: "{") else { return nil }
-        return Int(line[line.index(after: open)..<line.index(before: line.endIndex)].replacingOccurrences(of: "+", with: ""))
+        let raw = line[line.index(after: open)..<line.index(before: line.endIndex)]
+        let digits = raw.hasSuffix("+") ? raw.dropLast() : raw
+        guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let count = Int(digits), (0...maxLiteralBytes).contains(count) else { return nil }
+        return count
     }
 
     static func quoted(_ text: String) -> String {

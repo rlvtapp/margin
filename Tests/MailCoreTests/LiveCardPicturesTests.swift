@@ -74,4 +74,17 @@ import Testing
         #expect(!card.isCollapsed(now: now.addingTimeInterval(2 * 86_400)))
         #expect(card.isCollapsed(now: now.addingTimeInterval(4 * 86_400)))
     }
+
+    @Test func actionLinksKeepTrackingURLsAndSkipFooterNoise() {
+        let html = """
+        <a href="https://www.amazon.nl/privacy">Privacy notice</a>
+        <a href="https://www.facebook.com/amazon">Facebook</a>
+        <a href="https://www.amazon.nl/gp/r.html?C=1&amp;U=https%3A%2F%2Fwww.amazon.nl%2Fprogress-tracker%2Fpackage">Track package</a>
+        <a href="https://www.amazon.nl/unsubscribe">Unsubscribe</a>
+        """
+        let links = LiveCardPictures.actionLinks(in: html)
+        #expect(links.count == 1)
+        #expect(links[0].label == "Track package")
+        #expect(links[0].url == "https://www.amazon.nl/gp/r.html?C=1&U=https%3A%2F%2Fwww.amazon.nl%2Fprogress-tracker%2Fpackage")
+    }
 }

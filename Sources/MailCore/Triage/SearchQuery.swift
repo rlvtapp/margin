@@ -148,7 +148,8 @@ public struct SearchQuery: Equatable, Sendable {
 
     /// `7d`, `2w`, `3m` or `1y` before `now`.
     static func ago(_ text: String, from now: Date, calendar: Calendar) -> Date? {
-        guard let unit = text.last, let count = Int(text.dropLast()), count >= 0 else { return nil }
+        guard let unit = text.last, let rawCount = Int(text.dropLast()), rawCount >= 0 else { return nil }
+        let count = min(rawCount, 10_000)
         let component: Calendar.Component
         var amount = count
         switch unit {

@@ -145,8 +145,14 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     /// Numbers no card has (a dispatch mail's tracking number) say nothing either way, and the
     /// sender decides.
     public func watches(from address: String, subject: String, snippet: String, date: Date, known: Set<String> = []) -> Bool {
+        watches(from: address, subject: subject, snippet: snippet, date: date, known: known, references: nil)
+    }
+
+    /// Same check, reusing precomputed `allReferences` when scanning many messages for one card.
+    public func watches(from address: String, subject: String, snippet: String, date: Date,
+                        known: Set<String> = [], references precomputed: [String]?) -> Bool {
         guard !isFinished, date > max(asOf, checkedUntil ?? asOf) else { return false }
-        let mine = allReferences
+        let mine = precomputed ?? allReferences
         // The card's own numbers anywhere in it, labelled or not ("Ihre Sendung 00340434…"):
         // long ones only, so a short number can't turn up by chance.
         let text = Self.normalized(subject + " " + snippet)
@@ -156,7 +162,7 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
             known.contains(number) || mine.contains(number) || (number.count == 17 && number.allSatisfy(\.isNumber))
         }
         if !named.isEmpty, !mine.isEmpty { return !named.isDisjoint(with: mine) }
-        let domain = address.split(separator: "@").last.map { $0.lowercased() } ?? ""
+        let domain = Self.unrelayed(address).split(separator: "@").last.map { $0.lowercased() } ?? ""
         if watchSenders.contains(where: { domain == $0 || domain.hasSuffix("." + $0) }) { return true }
         let words = (subject + " " + snippet).lowercased()
         return watchWords.contains { $0.count >= 4 && words.contains($0) }

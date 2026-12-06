@@ -437,7 +437,9 @@
 "Show mail as" = "मेल इस रूप में दिखाएँ";
 "Show this mailbox's calendar" = "इस मेलबॉक्स का कैलेंडर दिखाएं";
 "Sign In Again…" = "फिर से साइन इन करें…";
+"Sign In…" = "साइन इन करें…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "मेल मिलते रहने के लिए फिर से साइन इन करें। Margin अपनी ज़रूरत की हर चीज़ एक ही बार में माँगता है।";
+"Sign in needed" = "साइन इन ज़रूरी";
 "Sign-in codes" = "साइन-इन कोड";
 "Signature" = "हस्ताक्षर";
 "Signature %lld" = "हस्ताक्षर %lld";
@@ -446,6 +448,7 @@
 "Signatures" = "हस्ताक्षर";
 "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu." = "हस्ताक्षर में फ़ॉर्मैटिंग, लिंक और तस्वीरें हो सकती हैं, और वे वैसे ही भेजे जाते हैं जैसे आप उन्हें देखते हैं। लिखते समय हस्ताक्षर मेनू से कोई दूसरा चुनें।";
 "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures." = "सभी इनबॉक्स, किसी वर्कस्पेस या एक इनबॉक्स के लिए हस्ताक्षर, फ़ॉर्मैटिंग और तस्वीरों के साथ।";
+"Signing in in your browser…" = "आपके ब्राउज़र में साइन इन हो रहा है…";
 "Single keys" = "एकल कुंजियाँ";
 "Single keys and swipes for the message list." = "संदेश सूची के लिए एकल कुंजियाँ और स्वाइप।";
 "Single-key shortcuts (E, R, J, K…)" = "एक-कुंजी शॉर्टकट (E, R, J, K…)";
@@ -485,6 +488,7 @@
 "Sync Now" = "अभी सिंक करें";
 "Sync with iCloud" = "iCloud से सिंक करें";
 "Synced %@" = "%@ सिंक हुआ";
+"System (%@)" = "सिस्टम (%@)";
 "Templates" = "टेम्पलेट";
 "Text" = "टेक्स्ट";
 "Text size" = "टेक्स्ट का आकार";

@@ -437,7 +437,9 @@
 "Show mail as" = "郵件顯示方式";
 "Show this mailbox's calendar" = "顯示此信箱的行事曆";
 "Sign In Again…" = "重新登入…";
+"Sign In…" = "登入…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "請重新登入以繼續接收郵件。Margin 會一次要求所需的全部權限。";
+"Sign in needed" = "需要登入";
 "Sign-in codes" = "登入驗證碼";
 "Signature" = "簽名";
 "Signature %lld" = "簽名 %lld";
@@ -446,6 +448,7 @@
 "Signatures" = "簽名";
 "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu." = "簽名可以包含格式、連結和圖片，並按你看到的樣子寄出。撰寫時可從簽名選單選擇其他簽名。";
 "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures." = "適用於所有收件匣、某個工作區或單一收件匣的簽名，可含格式和圖片。";
+"Signing in in your browser…" = "正在瀏覽器中登入…";
 "Single keys" = "單鍵";
 "Single keys and swipes for the message list." = "用於郵件列表的單鍵和滑動。";
 "Single-key shortcuts (E, R, J, K…)" = "單鍵快速鍵（E、R、J、K⋯）";
@@ -485,6 +488,7 @@
 "Sync Now" = "立即同步";
 "Sync with iCloud" = "與 iCloud 同步";
 "Synced %@" = "已同步：%@";
+"System (%@)" = "系統（%@）";
 "Templates" = "範本";
 "Text" = "文字";
 "Text size" = "文字大小";

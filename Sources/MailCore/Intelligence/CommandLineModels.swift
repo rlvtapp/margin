@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS)
+import Darwin
+#endif
 
 /// A model to pick: its id, the name people know it by, and what it's good at.
 public struct ModelChoice: Hashable, Sendable, Identifiable {
@@ -18,16 +21,41 @@ public struct ModelChoice: Hashable, Sendable, Identifiable {
 /// subscription and their sign-in stays with the tool. Mac only: iPhone and iPad can't run
 /// other programs. Each request starts the tool afresh, so it takes a few seconds.
 public enum CommandLineTool: String, CaseIterable, Sendable {
-    case claude, codex
+    case claude, codex, agy, grok
 
     var executableName: String { rawValue }
+
+    /// The tool's name for messages ("Claude Code", "ChatGPT", "Antigravity", "Grok").
+    public var displayName: String {
+        switch self {
+        case .claude: "Claude Code"
+        case .codex: "ChatGPT"
+        case .agy: "Antigravity"
+        case .grok: "Grok"
+        }
+    }
+
+    /// The tool behind a command-line assistant provider, if any.
+    public static func tool(for provider: AssistantProvider) -> CommandLineTool? {
+        switch provider {
+        case .claudeCode: .claude
+        case .codex: .codex
+        case .antigravity: .agy
+        case .grokCLI: .grok
+        default: nil
+        }
+    }
 
     /// Places the tools install themselves, then the person's shell, which knows the rest.
     func candidates(home: String = NSHomeDirectory()) -> [String] {
         let name = executableName
         var paths = ["\(home)/.local/bin/\(name)", "/opt/homebrew/bin/\(name)", "/usr/local/bin/\(name)",
                      "\(home)/.npm-global/bin/\(name)", "\(home)/.bun/bin/\(name)", "\(home)/.volta/bin/\(name)"]
-        if self == .claude { paths.insert("\(home)/.claude/local/claude", at: 1) }
+        if self == .claude {
+            paths.insert("\(home)/.claude/local/claude", at: 1)
+            // Claude Desktop downloads Claude Code into Application Support for its Code tab.
+            paths.append(contentsOf: Self.claudeDesktopExecutables(home: home))
+        }
         if self == .codex {
             // The ChatGPT app carries Codex inside it, signed in with the same account.
             paths.insert(contentsOf: ["/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
@@ -36,6 +64,29 @@ public enum CommandLineTool: String, CaseIterable, Sendable {
             paths.append("\(home)/.cargo/bin/codex")
         }
         return paths
+    }
+
+    /// Claude Code binaries installed by the Claude desktop app, newest version first.
+    static func claudeDesktopExecutables(home: String) -> [String] {
+        let manager = FileManager.default
+        let root = URL(fileURLWithPath: home).appending(path: "Library/Application Support/Claude/claude-code", directoryHint: .isDirectory)
+        guard let versions = try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return [] }
+        var found: [String] = []
+        for version in versions.sorted(by: { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedDescending }) {
+            for direct in [version.appending(path: "claude").path, version.appending(path: "claude.app/Contents/MacOS/claude").path]
+            where manager.isExecutableFile(atPath: direct) {
+                found.append(direct)
+            }
+            if let children = try? manager.contentsOfDirectory(at: version, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+                for child in children.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+                    for nested in [child.appending(path: "claude.app/Contents/MacOS/claude").path, child.appending(path: "claude").path]
+                    where manager.isExecutableFile(atPath: nested) {
+                        found.append(nested)
+                    }
+                }
+            }
+        }
+        return found
     }
 
     /// Model names Claude Code takes, newest of each; Codex's come from `models()`.
@@ -61,7 +112,59 @@ public enum CommandLineTool: String, CaseIterable, Sendable {
                     guard let id = model["slug"] as? String else { return nil }
                     return ModelChoice(id: id, name: model["display_name"] as? String ?? id, detail: model["description"] as? String ?? "")
                 }
+        case .agy, .grok:
+            return []
         }
+    }
+
+    #if os(macOS)
+    /// Fetches live model lists for CLI tools that expose a `models` subcommand (`agy models`, `grok models`).
+    public func fetchModels(executable: String? = nil) -> [ModelChoice] {
+        switch self {
+        case .claude, .codex:
+            return models()
+        case .agy:
+            guard let path = executable ?? locate(),
+                  let result = try? CommandLineRunner.run(executable: path, arguments: ["models"], input: nil, timeout: 15,
+                                                          directory: CommandLineModel.workFolder),
+                  result.status == 0 else { return [] }
+            return Self.parseAgyModels(result.output)
+        case .grok:
+            guard let path = executable ?? locate(),
+                  let result = try? CommandLineRunner.run(executable: path, arguments: ["models"], input: nil, timeout: 15,
+                                                          directory: CommandLineModel.workFolder),
+                  result.status == 0 else { return [] }
+            return Self.parseGrokModels(result.output)
+        }
+    }
+    #endif
+
+    /// Parses tab-separated lines from `agy models`: `<id>\t<Display Name>`.
+    static func parseAgyModels(_ output: String) -> [ModelChoice] {
+        output.split(whereSeparator: \.isNewline).compactMap { line in
+            let parts = line.split(separator: "\t", maxSplits: 1)
+            guard parts.count == 2 else { return nil }
+            let id = String(parts[0]).trimmingCharacters(in: .whitespaces)
+            let name = String(parts[1]).trimmingCharacters(in: .whitespaces)
+            guard !id.isEmpty, !name.isEmpty else { return nil }
+            return ModelChoice(id: id, name: name)
+        }
+    }
+
+    /// Parses bullet lines from `grok models`: `  * grok-4.7 (default)` / `  - grok-4.7-build-fast`.
+    static func parseGrokModels(_ output: String) -> [ModelChoice] {
+        var found: [ModelChoice] = []
+        for line in output.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("* ") || trimmed.hasPrefix("- ") else { continue }
+            let body = trimmed.dropFirst(2).trimmingCharacters(in: .whitespaces)
+            let isDefault = body.contains("(default)")
+            let id = body.replacingOccurrences(of: "(default)", with: "").trimmingCharacters(in: .whitespaces)
+            guard !id.isEmpty else { continue }
+            let detail = isDefault ? String(localized: "Default") : (id.lowercased().contains("fast") ? String(localized: "Fastest") : "")
+            found.append(ModelChoice(id: id, name: id, detail: detail))
+        }
+        return found
     }
 
     /// The quickest, cheapest model Codex offers (its description says "fast" and
@@ -74,11 +177,14 @@ public enum CommandLineTool: String, CaseIterable, Sendable {
                 let text = choice.detail.lowercased()
                 return text.contains("fast") && (text.contains("affordable") || text.contains("cheap")) && !text.contains("coding")
             }?.id
+        case .agy, .grok:
+            return nil
         }
     }
 
     #if os(macOS)
     private static let found = FoundPaths()
+    private static let authStates = AuthStates()
 
     /// Where the tool is on this Mac, or nil when it isn't installed. Remembered, so starting
     /// Margin never waits on it; `refresh` looks again (after installing one, say).
@@ -89,11 +195,83 @@ public enum CommandLineTool: String, CaseIterable, Sendable {
         return path
     }
 
+    /// Last known sign-in state without running the tool (`nil` until checked or an error reveals it).
+    public var cachedSignedIn: Bool? { Self.authStates.get(self) ?? nil }
+
+    /// Remembers a known sign-in state (after a sign-in or a `needsSignIn` error).
+    public func setSignedIn(_ signedIn: Bool?) { Self.authStates.set(self, signedIn) }
+
+    /// Whether the tool is signed in to an account (`nil` when it isn't installed or couldn't be
+    /// checked). Remembered once checked; pass `refresh: true` to ask the tool again.
+    public func isSignedIn(refresh: Bool = false, executable: String? = nil) -> Bool? {
+        if !refresh, executable == nil, let known = Self.authStates.get(self) { return known }
+        guard let path = executable ?? locate() else {
+            if executable == nil { Self.authStates.set(self, nil) }
+            return nil
+        }
+        let status = checkSignedIn(at: path)
+        if executable == nil { Self.authStates.set(self, status) }
+        return status
+    }
+
+    private func checkSignedIn(at executable: String) -> Bool? {
+        switch self {
+        case .claude:
+            guard let result = try? CommandLineRunner.run(executable: executable, arguments: ["auth", "status", "--json"],
+                                                          input: nil, timeout: 8, directory: CommandLineModel.workFolder) else { return nil }
+            if let object = (try? JSONSerialization.jsonObject(with: Data(result.output.utf8))) as? [String: Any],
+               let loggedIn = object["loggedIn"] as? Bool {
+                return loggedIn
+            }
+            if Self.looksLikeSignInProblem(result.output + "\n" + result.errors) { return false }
+            return result.status == 0 ? true : nil
+        case .codex:
+            guard let result = try? CommandLineRunner.run(executable: executable, arguments: ["login", "status"],
+                                                          input: nil, timeout: 8, directory: CommandLineModel.workFolder) else { return nil }
+            if Self.looksLikeSignInProblem(result.output + "\n" + result.errors) { return false }
+            return result.status == 0 ? true : nil
+        case .agy, .grok:
+            return nil
+        }
+    }
+
+    /// Starts the tool's own browser sign-in flow (`claude auth login`, `codex login`, or
+    /// `grok login --oauth`) and waits for it to finish. Cancelling the task ends the process cleanly.
+    public func signIn(executable: String? = nil) async throws -> Bool {
+        guard self != .agy else { return false }
+        guard let path = executable ?? locate(refresh: true) else { throw AssistantError.unavailable }
+        let arguments: [String] = switch self {
+        case .claude: ["auth", "login"]
+        case .codex: ["login"]
+        case .grok: ["login", "--oauth"]
+        case .agy: []
+        }
+        for try await _ in CommandLineRunner.lines(executable: path, arguments: arguments, input: nil,
+                                                   timeout: 300, directory: CommandLineModel.workFolder) {}
+        try Task.checkCancellation()
+        let signedIn = isSignedIn(refresh: true, executable: executable) ?? true
+        if executable == nil { setSignedIn(signedIn) }
+        return signedIn
+    }
+
+    static func looksLikeSignInProblem(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        return ["not logged in", "please run /login", "please log in", "not signed in", "not authenticated",
+                "login required", "authentication required", "run codex login", "logged out"].contains { lower.contains($0) }
+    }
+
     private final class FoundPaths: @unchecked Sendable {
         private let lock = NSLock()
         private var paths: [CommandLineTool: String?] = [:]
         func get(_ tool: CommandLineTool) -> String?? { lock.withLock { paths[tool] } }
         func set(_ tool: CommandLineTool, _ path: String?) { lock.withLock { paths[tool] = .some(path) } }
+    }
+
+    private final class AuthStates: @unchecked Sendable {
+        private let lock = NSLock()
+        private var states: [CommandLineTool: Bool?] = [:]
+        func get(_ tool: CommandLineTool) -> Bool?? { lock.withLock { states[tool] } }
+        func set(_ tool: CommandLineTool, _ signedIn: Bool?) { lock.withLock { states[tool] = .some(signedIn) } }
     }
 
     private func search() -> String? {
@@ -134,10 +312,117 @@ enum CommandLineRunner {
         return environment
     }
 
+    /// Writes `input` to stdin on a background queue with `F_SETNOSIGPIPE` so a process that
+    /// exits early cannot crash Margin with `SIGPIPE` or `NSFileHandleOperationException`, and a
+    /// large input cannot deadlock with stdout/stderr draining.
+    private static func writeInputAsync(_ input: String?, to handle: FileHandle) {
+        let fd = handle.fileDescriptor
+        if fd >= 0 {
+            _ = fcntl(fd, F_SETNOSIGPIPE, 1)
+        }
+        guard let input, !input.isEmpty else {
+            try? handle.close()
+            return
+        }
+        let data = Data(input.utf8)
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? handle.write(contentsOf: data)
+            try? handle.close()
+        }
+    }
+
+    /// Serializes pipe draining, termination, cancellation, and timeout state for a running process.
+    private final class ProcessState: @unchecked Sendable {
+        private let lock = NSLock()
+        private var process: Process?
+        private var timer: DispatchWorkItem?
+        private var closed = false
+        private var timedOut = false
+        private var outEOF = false
+        private var errEOF = false
+
+        init(process: Process) { self.process = process }
+
+        func scheduleTimeout(_ timeout: TimeInterval) {
+            let item = DispatchWorkItem { [weak self] in
+                self?.markTimedOutAndTerminate()
+            }
+            let shouldSchedule = lock.withLock { () -> Bool in
+                guard !closed else { return false }
+                timer = item
+                return true
+            }
+            if shouldSchedule {
+                DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: item)
+            }
+        }
+
+        func cancelTimer() {
+            let item: DispatchWorkItem? = lock.withLock {
+                defer { timer = nil }
+                return timer
+            }
+            item?.cancel()
+        }
+
+        func leaveOut(_ group: DispatchGroup) {
+            let shouldLeave = lock.withLock {
+                guard !outEOF else { return false }
+                outEOF = true
+                return true
+            }
+            if shouldLeave { group.leave() }
+        }
+
+        func leaveErr(_ group: DispatchGroup) {
+            let shouldLeave = lock.withLock {
+                guard !errEOF else { return false }
+                errEOF = true
+                return true
+            }
+            if shouldLeave { group.leave() }
+        }
+
+        var isOutEOF: Bool { lock.withLock { outEOF } }
+        var isErrEOF: Bool { lock.withLock { errEOF } }
+
+        var isOpen: Bool { lock.withLock { !closed } }
+
+        func takeFinish() -> Bool? {
+            lock.withLock {
+                guard !closed else { return nil }
+                closed = true
+                process = nil
+                timer = nil
+                return timedOut
+            }
+        }
+
+        func markTimedOutAndTerminate() {
+            let target: Process? = lock.withLock {
+                guard !closed else { return nil }
+                timedOut = true
+                return process
+            }
+            if let target, target.isRunning { target.terminate() }
+        }
+
+        func cancelAndTerminate() {
+            let (target, item): (Process?, DispatchWorkItem?) = lock.withLock {
+                closed = true
+                let t = timer
+                timer = nil
+                return (process, t)
+            }
+            item?.cancel()
+            if let target, target.isRunning { target.terminate() }
+        }
+    }
+
     /// Runs a program and hands over each line it writes as it comes, for answers shown while
     /// they're written. Ends with what went wrong, in the program's words, when it fails.
     static func lines(executable: String, arguments: [String], input: String?, timeout: TimeInterval,
-                      directory: URL? = nil) -> AsyncThrowingStream<String, Error> {
+                      directory: URL? = nil, tool: CommandLineTool? = nil) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: executable)
@@ -148,43 +433,83 @@ enum CommandLineRunner {
             process.standardOutput = output
             process.standardError = errors
             process.standardInput = inputPipe
+            let outRead = output.fileHandleForReading
+            let errRead = errors.fileHandleForReading
             let buffer = LineBuffer()
             let collected = Collected()
-            output.fileHandleForReading.readabilityHandler = { handle in
+            let state = ProcessState(process: process)
+            let drainGroup = DispatchGroup()
+            drainGroup.enter()
+            drainGroup.enter()
+
+            outRead.readabilityHandler = { handle in
                 let data = handle.availableData
+                if data.isEmpty {
+                    handle.readabilityHandler = nil
+                    state.leaveOut(drainGroup)
+                    return
+                }
+                guard state.isOpen else { return }
                 collected.add(out: data)
                 for line in buffer.add(data) { continuation.yield(line) }
             }
-            errors.fileHandleForReading.readabilityHandler = { collected.add(err: $0.availableData) }
+            errRead.readabilityHandler = { handle in
+                let data = handle.availableData
+                if data.isEmpty {
+                    handle.readabilityHandler = nil
+                    state.leaveErr(drainGroup)
+                    return
+                }
+                guard state.isOpen else { return }
+                collected.add(err: data)
+            }
             process.terminationHandler = { finished in
-                output.fileHandleForReading.readabilityHandler = nil
-                errors.fileHandleForReading.readabilityHandler = nil
-                let rest = output.fileHandleForReading.readDataToEndOfFile()
-                collected.add(out: rest)
-                for line in buffer.add(rest) + buffer.flush() { continuation.yield(line) }
-                collected.add(err: errors.fileHandleForReading.readDataToEndOfFile())
-                if finished.terminationStatus == 0 {
-                    continuation.finish()
-                } else {
-                    continuation.finish(throwing: AssistantError.badResponse(String(
-                        ([collected.err, collected.out].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
-                         ?? String(localized: "It stopped without an answer.")).suffix(300))))
+                state.cancelTimer()
+                let status = finished.terminationStatus
+                DispatchQueue.global(qos: .userInitiated).async {
+                    _ = drainGroup.wait(timeout: .now() + .seconds(2))
+                    outRead.readabilityHandler = nil
+                    errRead.readabilityHandler = nil
+                    state.leaveOut(drainGroup)
+                    state.leaveErr(drainGroup)
+                    if let timedOut = state.takeFinish() {
+                        for line in buffer.flush() { continuation.yield(line) }
+                        if timedOut {
+                            continuation.finish(throwing: AssistantError.badResponse(String(localized: "It took too long to answer.")))
+                        } else if status == 0 {
+                            continuation.finish()
+                        } else {
+                            continuation.finish(throwing: Self.failure(output: collected.out, errors: collected.err, tool: tool))
+                        }
+                    }
+                    try? outRead.close()
+                    try? errRead.close()
                 }
             }
             do {
                 try process.run()
             } catch {
+                outRead.readabilityHandler = nil
+                errRead.readabilityHandler = nil
+                state.leaveOut(drainGroup)
+                state.leaveErr(drainGroup)
+                try? outRead.close()
+                try? output.fileHandleForWriting.close()
+                try? errRead.close()
+                try? errors.fileHandleForWriting.close()
+                try? inputPipe.fileHandleForReading.close()
+                try? inputPipe.fileHandleForWriting.close()
                 continuation.finish(throwing: error)
                 return
             }
-            if let input { inputPipe.fileHandleForWriting.write(Data(input.utf8)) }
-            try? inputPipe.fileHandleForWriting.close()
-            nonisolated(unsafe) let running = process
-            nonisolated(unsafe) let timer = DispatchWorkItem { if running.isRunning { running.terminate() } }
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+            writeInputAsync(input, to: inputPipe.fileHandleForWriting)
+            state.scheduleTimeout(timeout)
             continuation.onTermination = { _ in
-                timer.cancel()
-                if running.isRunning { running.terminate() }
+                state.cancelAndTerminate()
+                outRead.readabilityHandler = nil
+                errRead.readabilityHandler = nil
+                state.leaveOut(drainGroup)
+                state.leaveErr(drainGroup)
             }
         }
     }
@@ -223,13 +548,50 @@ enum CommandLineRunner {
         process.standardOutput = output
         process.standardError = errors
         process.standardInput = inputPipe
+        let outRead = output.fileHandleForReading
+        let errRead = errors.fileHandleForReading
         // Read both pipes while it runs, so a long answer can't fill one and stall the tool.
         let collected = Collected()
-        output.fileHandleForReading.readabilityHandler = { collected.add(out: $0.availableData) }
-        errors.fileHandleForReading.readabilityHandler = { collected.add(err: $0.availableData) }
-        try process.run()
-        if let input { inputPipe.fileHandleForWriting.write(Data(input.utf8)) }
-        try? inputPipe.fileHandleForWriting.close()
+        let state = ProcessState(process: process)
+        let drainGroup = DispatchGroup()
+        drainGroup.enter()
+        drainGroup.enter()
+        outRead.readabilityHandler = { handle in
+            let data = handle.availableData
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                state.leaveOut(drainGroup)
+                return
+            }
+            collected.add(out: data)
+        }
+        errRead.readabilityHandler = { handle in
+            let data = handle.availableData
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                state.leaveErr(drainGroup)
+                return
+            }
+            collected.add(err: data)
+        }
+        defer {
+            outRead.readabilityHandler = nil
+            errRead.readabilityHandler = nil
+            state.leaveOut(drainGroup)
+            state.leaveErr(drainGroup)
+            try? outRead.close()
+            try? errRead.close()
+        }
+        do {
+            try process.run()
+        } catch {
+            try? output.fileHandleForWriting.close()
+            try? errors.fileHandleForWriting.close()
+            try? inputPipe.fileHandleForReading.close()
+            try? inputPipe.fileHandleForWriting.close()
+            throw error
+        }
+        writeInputAsync(input, to: inputPipe.fileHandleForWriting)
         let deadline = Date().addingTimeInterval(timeout)
         while process.isRunning {
             // Whoever asked stopped waiting (an attachment check past its limit): stop the tool too.
@@ -243,10 +605,11 @@ enum CommandLineRunner {
             }
             Thread.sleep(forTimeInterval: 0.05)
         }
-        output.fileHandleForReading.readabilityHandler = nil
-        errors.fileHandleForReading.readabilityHandler = nil
-        collected.add(out: output.fileHandleForReading.readDataToEndOfFile())
-        collected.add(err: errors.fileHandleForReading.readDataToEndOfFile())
+        _ = drainGroup.wait(timeout: .now() + .seconds(2))
+        outRead.readabilityHandler = nil
+        errRead.readabilityHandler = nil
+        if !state.isOutEOF, let rest = try? outRead.readToEnd() { collected.add(out: rest) }
+        if !state.isErrEOF, let rest = try? errRead.readToEnd() { collected.add(err: rest) }
         return Result(output: collected.out, errors: collected.err, status: process.terminationStatus)
     }
 
@@ -257,6 +620,48 @@ enum CommandLineRunner {
         func add(err data: Data) { lock.withLock { errData.append(data) } }
         var out: String { lock.withLock { String(decoding: outData, as: UTF8.self) } }
         var err: String { lock.withLock { String(decoding: errData, as: UTF8.self) } }
+    }
+
+    /// Reads the real error message out of a failing CLI run (Claude Code writes structured JSON
+    /// to stdout even when exiting non-zero, e.g. `{"is_error":true,"result":"Not logged in…"}`)
+    /// and turns sign-in failures into `AssistantError.needsSignIn`.
+    static func failure(output: String, errors: String, tool: CommandLineTool?) -> AssistantError {
+        let extracted = jsonErrorMessage(in: output) ?? jsonErrorMessage(in: errors)
+        let message = extracted
+            ?? [errors, output].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+        return failure(message: message, tool: tool)
+    }
+
+    static func failure(message: String?, tool: CommandLineTool?) -> AssistantError {
+        let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = (trimmed?.isEmpty == false ? trimmed : nil) ?? String(localized: "It stopped without an answer.")
+        if let tool, CommandLineTool.looksLikeSignInProblem(text) {
+            tool.setSignedIn(false)
+            return .needsSignIn(tool.displayName)
+        }
+        return .badResponse(String(text.suffix(300)))
+    }
+
+    /// Pulls `"result"` or `"error"` out of a JSON object (or the last JSON line of `stream-json`).
+    static func jsonErrorMessage(in text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        func read(_ chunk: Substring) -> String? {
+            guard chunk.first == "{",
+                  let object = (try? JSONSerialization.jsonObject(with: Data(chunk.utf8))) as? [String: Any] else { return nil }
+            if let result = object["result"] as? String, !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               (object["is_error"] as? Bool == true || object["type"] as? String == "result") {
+                return result
+            }
+            if let error = object["error"] as? String, !error.isEmpty { return error }
+            if let error = object["error"] as? [String: Any], let msg = error["message"] as? String, !msg.isEmpty { return msg }
+            return nil
+        }
+        if let direct = read(trimmed[...]) { return direct }
+        for line in trimmed.split(whereSeparator: \.isNewline).reversed() {
+            if let found = read(line.drop(while: \.isWhitespace)) { return found }
+        }
+        return nil
     }
 }
 
@@ -278,6 +683,8 @@ public struct CommandLineModel: MailLanguageModel {
         switch tool {
         case .claude: String(localized: "by Claude Code", comment: "Who wrote an assistant answer")
         case .codex: String(localized: "by ChatGPT", comment: "Who wrote an assistant answer")
+        case .agy: String(localized: "by Antigravity", comment: "Who wrote an assistant answer")
+        case .grok: String(localized: "by Grok", comment: "Who wrote an assistant answer")
         }
     }
 
@@ -307,7 +714,7 @@ public struct CommandLineModel: MailLanguageModel {
         var final: String?
         let arguments = Self.claudeArguments(system: system, model: model, streaming: true)
         for try await line in CommandLineRunner.lines(executable: executable, arguments: arguments, input: prompt,
-                                                      timeout: 240, directory: Self.workFolder) {
+                                                      timeout: 240, directory: Self.workFolder, tool: tool) {
             guard let event = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { continue }
             switch event["type"] as? String {
             case "stream_event":
@@ -319,7 +726,7 @@ public struct CommandLineModel: MailLanguageModel {
                 }
             case "result":
                 if event["is_error"] as? Bool == true {
-                    throw AssistantError.badResponse(String((event["result"] as? String ?? String(localized: "It stopped without an answer.")).suffix(300)))
+                    throw CommandLineRunner.failure(message: event["result"] as? String, tool: tool)
                 }
                 final = event["result"] as? String
             default:
@@ -364,6 +771,15 @@ public struct CommandLineModel: MailLanguageModel {
         return arguments
     }
 
+    /// Writes a temporary file readable only by the current user (`0600`) inside `folder`.
+    static func writePrivateTempFile(_ content: String, prefix: String, in folder: URL) throws -> URL {
+        let url = folder.appending(path: "\(prefix)-\(UUID().uuidString).txt")
+        guard FileManager.default.createFile(atPath: url.path, contents: Data(content.utf8), attributes: [.posixPermissions: 0o600]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        return url
+    }
+
     /// Runs the tool once, with no tools of its own and nothing saved, in an empty folder so
     /// it picks up no project's instructions.
     func run(system: String, prompt: String) async throws -> String {
@@ -376,31 +792,64 @@ public struct CommandLineModel: MailLanguageModel {
             case .claude:
                 let arguments = Self.claudeArguments(system: system, model: model, streaming: false)
                 let result = try CommandLineRunner.run(executable: executable, arguments: arguments, input: prompt, timeout: 240, directory: folder)
-                return try Self.answer(result)
+                return try Self.answer(result, tool: tool)
             case .codex:
                 let last = folder.appending(path: "codex-\(UUID().uuidString).txt")
                 defer { try? FileManager.default.removeItem(at: last) }
                 // Nothing saved, nothing run, a quick answer, and none of the tool servers in its
-                // settings (one of which can be Margin itself).
+                // settings (one of which can be Margin itself). Prompt goes via stdin (`-`) to avoid
+                // exposing mail content in process arguments or hitting ARG_MAX.
                 var arguments = ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
                                  "-c", "model_reasoning_effort=low", "-c", "mcp_servers={}", "--output-last-message", last.path]
                 if !model.isEmpty { arguments += ["--model", model] }
-                arguments.append(system + "\n\n---\n\n" + prompt)
-                let result = try CommandLineRunner.run(executable: executable, arguments: arguments, input: nil, timeout: 240, directory: folder)
+                arguments.append("-")
+                let result = try CommandLineRunner.run(executable: executable, arguments: arguments,
+                                                       input: system + "\n\n---\n\n" + prompt, timeout: 240, directory: folder)
                 if let text = try? String(contentsOf: last, encoding: .utf8), !text.isEmpty { return text }
-                return try Self.answer(result)
+                return try Self.answer(result, tool: tool)
+            case .agy:
+                var arguments = ["--sandbox", "--mode", "plan", "--disable-slash-commands", "--effort", "low", "--output-format", "json"]
+                if !model.isEmpty { arguments += ["--model", model] }
+                arguments += ["-p", system + "\n\n---\n\n" + prompt]
+                let result = try CommandLineRunner.run(executable: executable, arguments: arguments, input: nil, timeout: 240, directory: folder)
+                return try Self.jsonTextAnswer(result, tool: tool)
+            case .grok:
+                let systemFile = try Self.writePrivateTempFile(system, prefix: "grok-system", in: folder)
+                let promptFile = try Self.writePrivateTempFile(prompt, prefix: "grok-prompt", in: folder)
+                defer {
+                    try? FileManager.default.removeItem(at: systemFile)
+                    try? FileManager.default.removeItem(at: promptFile)
+                }
+                var arguments = ["--tools", "", "--no-memory", "--no-subagents", "--disable-web-search",
+                                 "--sandbox", "enabled", "--output-format", "json",
+                                 "--system-prompt-file", systemFile.path, "--prompt-file", promptFile.path]
+                if !model.isEmpty { arguments += ["--model", model] }
+                let result = try CommandLineRunner.run(executable: executable, arguments: arguments, input: nil, timeout: 240, directory: folder)
+                return try Self.jsonTextAnswer(result, tool: tool)
             }
         }
         return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
     }
 
+    /// Reads the text payload out of a JSON response from `agy` (`response`) or `grok` (`text`).
+    static func jsonTextAnswer(_ result: CommandLineRunner.Result, tool: CommandLineTool) throws -> String {
+        let raw = try answer(result, tool: tool)
+        guard let object = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] else { return raw }
+        if object["is_error"] as? Bool == true || (object["status"] as? String)?.uppercased() == "ERROR" {
+            throw CommandLineRunner.failure(output: raw, errors: result.errors, tool: tool)
+        }
+        if let text = (object["response"] as? String) ?? (object["text"] as? String) ?? (object["result"] as? String),
+           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return text
+        }
+        return raw
+    }
+
     /// What the tool answered, or what went wrong in its own words (a usage limit, a sign-in).
-    static func answer(_ result: CommandLineRunner.Result) throws -> String {
+    static func answer(_ result: CommandLineRunner.Result, tool: CommandLineTool? = nil) throws -> String {
         let text = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
         if result.status == 0, !text.isEmpty { return text }
-        let problem = [result.errors, result.output].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first { !$0.isEmpty } ?? String(localized: "It stopped without an answer.")
-        throw AssistantError.badResponse(String(problem.suffix(300)))
+        throw CommandLineRunner.failure(output: result.output, errors: result.errors, tool: tool)
     }
 }
 /// Claude Code taking actions. Its own tools stay off (no shell, no files, no MCP servers):
@@ -427,6 +876,8 @@ public struct CommandLineAgent: AgentStepModel {
         switch tool {
         case .claude: String(localized: "by Claude Code", comment: "Who wrote an assistant answer")
         case .codex: String(localized: "by ChatGPT", comment: "Who wrote an assistant answer")
+        case .agy: String(localized: "by Antigravity", comment: "Who wrote an assistant answer")
+        case .grok: String(localized: "by Grok", comment: "Who wrote an assistant answer")
         }
     }
     /// The whole conversation is sent again each step, so results are kept shorter than for
@@ -435,15 +886,54 @@ public struct CommandLineAgent: AgentStepModel {
 
     public func next(instructions: String, entries: [AgentEntry], tools: [MCPTool]) async throws -> AgentTurn {
         if tool == .codex { return try await codexNext(instructions: instructions, entries: entries, tools: tools) }
-        let arguments = Self.arguments(system: Self.system(instructions, tools: tools), model: model)
+        let system = Self.system(instructions, tools: tools)
+        let transcript = Self.transcript(entries)
+        let folder = CommandLineModel.workFolder
+        var cleanupFiles: [URL] = []
+        defer {
+            for url in cleanupFiles { try? FileManager.default.removeItem(at: url) }
+        }
+        let arguments: [String]
+        let input: String?
+        switch tool {
+        case .claude:
+            arguments = Self.arguments(system: system, model: model)
+            input = transcript
+        case .agy:
+            arguments = Self.agyArguments(system: system, prompt: transcript, model: model)
+            input = nil
+        case .grok:
+            let systemFile = try CommandLineModel.writePrivateTempFile(system, prefix: "grok-agent-system", in: folder)
+            let promptFile = try CommandLineModel.writePrivateTempFile(transcript, prefix: "grok-agent-prompt", in: folder)
+            cleanupFiles = [systemFile, promptFile]
+            arguments = Self.grokArguments(systemFile: systemFile.path, promptFile: promptFile.path, model: model)
+            input = nil
+        case .codex:
+            return try await codexNext(instructions: instructions, entries: entries, tools: tools)
+        }
         var lines: [String] = []
         // Lines, not a blocking run: stopping the run ends the stream, which ends the tool.
-        for try await line in CommandLineRunner.lines(executable: executable, arguments: arguments, input: Self.transcript(entries),
-                                                      timeout: 300, directory: CommandLineModel.workFolder) {
+        for try await line in CommandLineRunner.lines(executable: executable, arguments: arguments, input: input,
+                                                      timeout: 300, directory: folder, tool: tool) {
             lines.append(line)
         }
         try Task.checkCancellation()
-        return try Self.turn(from: lines.joined(separator: "\n"), step: entries.count)
+        return try Self.turn(from: lines.joined(separator: "\n"), step: entries.count, tool: tool)
+    }
+
+    static func agyArguments(system: String, prompt: String, model: String) -> [String] {
+        var arguments = ["--sandbox", "--mode", "plan", "--disable-slash-commands", "--effort", "low", "--output-format", "json", "--json-schema", answerSchema]
+        if !model.isEmpty { arguments += ["--model", model] }
+        arguments += ["-p", system + "\n\n---\n\n" + prompt]
+        return arguments
+    }
+
+    static func grokArguments(systemFile: String, promptFile: String, model: String) -> [String] {
+        var arguments = ["--tools", "", "--no-memory", "--no-subagents", "--disable-web-search",
+                         "--sandbox", "enabled", "--system-prompt-file", systemFile, "--prompt-file", promptFile,
+                         "--output-format", "json", "--json-schema", answerSchema]
+        if !model.isEmpty { arguments += ["--model", model] }
+        return arguments
     }
 
     /// What every answer must look like: words, and the calls to make (none when done). Closed
@@ -465,13 +955,12 @@ public struct CommandLineAgent: AgentStepModel {
         let arguments = Self.codexArguments(system: Self.system(instructions, tools: tools), model: model, schema: schema.path, last: last.path)
         var lines: [String] = []
         for try await line in CommandLineRunner.lines(executable: executable, arguments: arguments, input: Self.transcript(entries),
-                                                      timeout: 300, directory: folder) {
+                                                      timeout: 300, directory: folder, tool: tool) {
             lines.append(line)
         }
         try Task.checkCancellation()
         guard let text = try? String(contentsOf: last, encoding: .utf8), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            let said = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            throw AssistantError.badResponse(String((said.isEmpty ? String(localized: "It stopped without an answer.") : said).suffix(300)))
+            throw CommandLineRunner.failure(output: lines.joined(separator: "\n"), errors: "", tool: tool)
         }
         return Self.turn(answer: (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any], step: entries.count)
     }
@@ -543,16 +1032,26 @@ public struct CommandLineAgent: AgentStepModel {
     /// The tool's JSON output read as a turn. An answer not in the shape asked for comes back
     /// as a call the loop doesn't run, so the model is told and answers again rather than the
     /// run ending on it.
-    static func turn(from output: String, step: Int) throws -> AgentTurn {
+    static func turn(from output: String, step: Int, tool: CommandLineTool? = nil) throws -> AgentTurn {
         guard let object = (try? JSONSerialization.jsonObject(with: Data(output.utf8))) as? [String: Any] else {
-            throw AssistantError.badResponse(String(output.trimmingCharacters(in: .whitespacesAndNewlines).suffix(300)))
+            throw CommandLineRunner.failure(output: output, errors: "", tool: tool)
         }
-        if object["is_error"] as? Bool == true {
-            throw AssistantError.badResponse(String((object["result"] as? String ?? String(localized: "It stopped without an answer.")).suffix(300)))
+        if object["is_error"] as? Bool == true || (object["status"] as? String)?.uppercased() == "ERROR" {
+            throw CommandLineRunner.failure(message: (object["result"] as? String) ?? (object["response"] as? String) ?? (object["error"] as? String), tool: tool)
         }
+        let textField = (object["result"] as? String) ?? (object["response"] as? String) ?? (object["text"] as? String)
         let answer = object["structured_output"] as? [String: Any]
-            ?? (object["result"] as? String).flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
+            ?? (object["calls"] != nil ? object : nil)
+            ?? textField.flatMap { Self.jsonObject(in: $0) }
         return turn(answer: answer, step: step)
+    }
+
+    private static func jsonObject(in text: String) -> [String: Any]? {
+        if let direct = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] { return direct }
+        if let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end {
+            return (try? JSONSerialization.jsonObject(with: Data(text[start...end].utf8))) as? [String: Any]
+        }
+        return nil
     }
 
     /// An answer object (`say` and `calls`) as a turn.

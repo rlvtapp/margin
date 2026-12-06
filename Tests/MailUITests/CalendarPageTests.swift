@@ -281,4 +281,22 @@ import Testing
         let item = try #require(model.agenda(from: Date(), to: Date().addingTimeInterval(2 * 86_400)).first { $0.title == "Vendor call" })
         #expect(!model.canChange(item) && model.canDelete(item))
     }
+
+    /// Choosing Monday or Sunday as the first day of the week shifts both Week view and MonthGrid.
+    @Test func firstDayOfWeekChangesWeekAndMonthGrid() throws {
+        let model = MailModel(environment: .preview())
+        // Wednesday, 2 December 2026 (Dec 1 is a Tuesday).
+        let dec2 = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 12)))
+        let dec1 = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 1)))
+
+        model.firstWeekday = 2 // Monday
+        let mondayWeek = CalendarPage.days(for: .week, around: dec2, calendar: model.calendar)
+        #expect(model.calendar.component(.weekday, from: try #require(mondayWeek.first)) == 2)
+        #expect(model.calendar.component(.weekday, from: MonthGrid.firstShown(in: dec1, calendar: model.calendar)) == 2)
+
+        model.firstWeekday = 1 // Sunday
+        let sundayWeek = CalendarPage.days(for: .week, around: dec2, calendar: model.calendar)
+        #expect(model.calendar.component(.weekday, from: try #require(sundayWeek.first)) == 1)
+        #expect(model.calendar.component(.weekday, from: MonthGrid.firstShown(in: dec1, calendar: model.calendar)) == 1)
+    }
 }

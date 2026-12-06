@@ -8,6 +8,9 @@ struct OnboardingAssistants: View {
     let model: MailModel
     /// Found by the onboarding as it opened (`isAvailableHere` runs a shell).
     let found: [AssistantProvider]
+    @State private var signingIn: AssistantProvider?
+    @State private var signInTask: Task<Void, Never>?
+    @State private var signInError: String?
 
     private var shown: [AssistantProvider] {
         (OnDeviceModel.isAvailable ? [.onDevice] : []) + found
@@ -16,6 +19,13 @@ struct OnboardingAssistants: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(shown, id: \.self) { provider in row(provider) }
+            if let signInError {
+                Text(verbatim: signInError)
+                    .font(TypeScale.label)
+                    .foregroundStyle(Status.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
+            }
             if shown.isEmpty {
                 Text("Nothing found on this device. Add an assistant with an API key in Settings → AI whenever you like.")
                     .font(TypeScale.row)
@@ -29,14 +39,33 @@ struct OnboardingAssistants: View {
                     .padding(.top, 4)
             }
         }
+        .onDisappear { signInTask?.cancel() }
     }
 
     private func isAdded(_ provider: AssistantProvider) -> Bool {
         model.assistantSettings.provider == provider || model.assistantProfiles[provider] != nil
     }
 
+    private func startSignIn(_ provider: AssistantProvider) {
+        signInTask?.cancel()
+        signInError = nil
+        signingIn = provider
+        signInTask = Task {
+            defer { signingIn = nil }
+            do {
+                if try await model.signInCommandLineAssistant(provider) {
+                    withAnimation(.snappy) { model.addFoundAssistant(provider) }
+                }
+            } catch is CancellationError {
+            } catch {
+                signInError = error.localizedDescription
+            }
+        }
+    }
+
     private func row(_ provider: AssistantProvider) -> some View {
         let added = isAdded(provider)
+        let needsSignIn = provider.usesCommandLine && model.cachedSignInState(for: provider) == false
         let main = model.assistantSettings.provider == provider
         return HStack(spacing: Space.m) {
             ProviderIcon(provider: provider, size: 28)
@@ -46,7 +75,27 @@ struct OnboardingAssistants: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Space.s)
-            if added {
+            if signingIn == provider {
+                HStack(spacing: Space.s) {
+                    ProgressView().controlSize(.small)
+                    Button("Cancel") { signInTask?.cancel() }
+                        .buttonStyle(.borderless)
+                        .font(TypeScale.label)
+                }
+            } else if needsSignIn && provider == .antigravity {
+                Text("Sign in via agy in Terminal")
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Ink.secondary)
+                    .multilineTextAlignment(.trailing)
+            } else if needsSignIn {
+                Button("Sign In") { startSignIn(provider) }
+                    .font(.system(size: Look.size(12), weight: .semibold))
+                    .foregroundStyle(Ink.inverse)
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .background(Ink.primary, in: Capsule())
+                    .buttonStyle(.plain)
+            } else if added {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: Look.size(20)))
                     .foregroundStyle(Palette.accent)
@@ -72,7 +121,9 @@ struct OnboardingAssistants: View {
     static func detail(_ provider: AssistantProvider) -> String {
         switch provider {
         case .claudeCode: String(localized: "Your Claude subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar.")
-        case .codex: String(localized: "Your ChatGPT subscription, signed in on this Mac.")
+        case .codex: String(localized: "Your ChatGPT subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar.")
+        case .antigravity: String(localized: "Your Google Antigravity CLI (agy), signed in on this Mac. Can also put deliveries and bookings on your calendar.")
+        case .grokCLI: String(localized: "Your Grok subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar.")
         default: String(localized: "Apple's model, on this device. Mail never leaves it.")
         }
     }

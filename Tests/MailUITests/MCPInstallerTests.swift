@@ -20,6 +20,12 @@ import Testing
         #expect(((root["mcpServers"] as? [String: Any])?["margin"] as? [String: Any])?["command"] as? String == MCPInstaller.executable)
     }
 
+    @Test func refusesToOverwriteMalformedJSON() {
+        #expect(throws: Error.self) {
+            _ = try MCPInstaller.mcpServersConfig("{ \"mcpServers\": { \"other\": {} }")
+        }
+    }
+
     @Test func linksCarryTheServer() throws {
         func config(_ url: URL) throws -> [String: Any] {
             let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)

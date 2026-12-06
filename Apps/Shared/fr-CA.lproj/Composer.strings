@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "Leur app de courriel ou leur serveur décide de répondre ou non.";
 "Receipts" = "Accusés";
 "Read receipt and delivery report" = "Accusé de lecture et de réception";
+"Earlier mail" = "Courriel précédent";
+"Hide the earlier mail" = "Masquer le courriel précédent";
+"Leave Out" = "Exclure";
+"On %@, %@ wrote:" = "Le %@, %@ a écrit :";
+"Send the reply without the earlier mail" = "Envoyer la réponse sans le courriel précédent";
+"Show the earlier mail sent along with this reply" = "Afficher le courriel précédent joint à cette réponse";

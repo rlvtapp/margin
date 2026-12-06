@@ -34,8 +34,8 @@ extension MailModel {
 struct CoreToolbox: MCPToolbox {
     let model: MailModel
 
-    /// Tools that only make sense with Margin on screen.
-    static let needsTheApp: Set<String> = ["create_draft", "get_selection"]
+    /// Tools that only make sense with Margin on screen, or mutate mail / trigger sync.
+    static let needsTheApp: Set<String> = ["create_draft", "get_selection", "open_in_margin", "check_new_mail", "save_draft", "update_draft"]
 
     private func allowed() async -> (permissions: ConnectionSettings, names: Set<String>) {
         let settings = await model.connectionSettings

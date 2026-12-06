@@ -15,6 +15,14 @@ enum EmailHTMLWriter {
     /// Marks a signature in the editor, so the HTML wraps it in one `margin-signature` block.
     static let signatureKey = NSAttributedString.Key("MarginSignature")
 
+    /// Link schemes allowed in outgoing mail: web and email addresses only (never `javascript:` or `file:`).
+    static let allowedSchemes: Set<String> = ["http", "https", "mailto"]
+
+    static func isSafeLink(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return allowedSchemes.contains(scheme)
+    }
+
     struct Result: Equatable {
         var html: String
         var images: [OutgoingAttachment]
@@ -81,8 +89,10 @@ enum EmailHTMLWriter {
             if let background = attributes[.backgroundColor] as? NSColor, let hex = hex(background) { css.append("background-color:\(hex)") }
             if !css.isEmpty { piece = "<span style=\"\(css.joined(separator: ";"))\">\(piece)</span>" }
             if let link = attributes[.link] {
-                let url = (link as? URL)?.absoluteString ?? (link as? String) ?? ""
-                if !url.isEmpty { piece = "<a href=\"\(escape(url))\">\(piece)</a>" }
+                let raw = (link as? URL)?.absoluteString ?? (link as? String) ?? ""
+                if let url = (link as? URL) ?? URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)), isSafeLink(url) {
+                    piece = "<a href=\"\(escape(url.absoluteString))\">\(piece)</a>"
+                }
             }
             out += piece
         }
@@ -117,10 +127,13 @@ enum EmailHTMLWriter {
     /// A family other devices understand; nil for the editor's normal one.
     static func family(of font: NSFont) -> String? {
         let name = font.familyName ?? ""
-        if name.hasPrefix(".") || name == "Helvetica Neue" { return nil }
+        if name.isEmpty || name.hasPrefix(".") || name == "Helvetica Neue" { return nil }
         let generic = font.fontDescriptor.symbolicTraits.contains(.monoSpace) ? "monospace"
             : ["Georgia", "Times New Roman", "Times", "Palatino", "Baskerville", "New York"].contains(name) ? "serif" : "sans-serif"
-        return "'\(name)', \(generic)"
+        let safeName = escape(name
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "'", with: "\\'"))
+        return "'\(safeName)', \(generic)"
     }
 
     static func hex(_ color: NSColor) -> String? {

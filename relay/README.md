@@ -16,8 +16,9 @@ The protocol is described in [`../docs/push.md`](../docs/push.md) ("Relay protoc
   - Gmail through Pub/Sub → `POST /v1/hooks/gmail?token=…` (one shared endpoint)
 - When a provider calls a hook, the relay sends the phone a "new mail" alert (at most one per
   subscription every 10 seconds). JMAP verification codes go to the phone as a silent push.
-- If Apple says a device token is gone (`410`), the device and its subscriptions are deleted.
-- `GET /healthz` answers `200`.
+- If Apple says a device token is gone (`410`, or `400 BadDeviceToken` / `DeviceTokenNotForTopic`),
+  the device and its subscriptions are deleted.
+- `GET /healthz` checks SQLite and answers `200`.
 
 ## What it stores
 
@@ -29,7 +30,8 @@ One SQLite file with:
   (SHA-256 of the lowercased address, computed on the phone), the Graph client state, and the
   time of the last push.
 
-No addresses in plain text, no mail, no credentials. Logs carry only method, path and status.
+No addresses in plain text, no mail, no credentials. Logs carry only method, matched route template
+and status (never capability secret path parameters or query tokens).
 
 ## Configuration
 
@@ -43,6 +45,7 @@ No addresses in plain text, no mail, no credentials. Logs carry only method, pat
 | `APNS_KEY_ID`      | yes      | The key's id (the `XXXXXXXXXX` part).                                    |
 | `APNS_TEAM_ID`     | yes      | Your Apple developer team id.                                            |
 | `GMAIL_PUSH_TOKEN` | yes      | A long random secret that the Pub/Sub push subscription adds as `token`. |
+| `ALLOWED_TOPICS`   | no       | Optional comma-separated allowlist of APNs bundle id topics.               |
 | `RUST_LOG`         | no       | Log filter, default `info`.                                              |
 
 \* One of `APNS_KEY_PATH` or `APNS_KEY`. In `APNS_KEY`, line breaks may be written as `\n`.

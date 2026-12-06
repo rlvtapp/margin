@@ -51,10 +51,11 @@ final class DragSelectScroll {
             guard active != nil else { return }
             last = event
             if timer == nil, speed() != 0 {
-                timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { _ in
+                let created = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { _ in
                     MainActor.assumeIsolated { DragSelectScroll.shared.tick() }
                 }
-                RunLoop.main.add(timer!, forMode: .eventTracking)
+                RunLoop.main.add(created, forMode: .eventTracking)
+                timer = created
             }
         default:
             stop()

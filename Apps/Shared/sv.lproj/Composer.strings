@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "Deras mejlapp eller server avgör om svar skickas.";
 "Receipts" = "Kvitton";
 "Read receipt and delivery report" = "Läskvitto och leveransrapport";
+"Earlier mail" = "Tidigare mejl";
+"Hide the earlier mail" = "Dölj tidigare mejl";
+"Leave Out" = "Utelämna";
+"On %@, %@ wrote:" = "Den %@ skrev %@:";
+"Send the reply without the earlier mail" = "Skicka svaret utan tidigare mejl";
+"Show the earlier mail sent along with this reply" = "Visa tidigare mejl som skickas med svaret";

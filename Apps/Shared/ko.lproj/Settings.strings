@@ -437,7 +437,9 @@
 "Show mail as" = "메일 표시 방식";
 "Show this mailbox's calendar" = "이 메일함의 캘린더 표시";
 "Sign In Again…" = "다시 로그인…";
+"Sign In…" = "로그인…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "메일을 계속 받으려면 다시 로그인하세요. Margin은 필요한 권한을 한 번에 모두 요청해요.";
+"Sign in needed" = "로그인 필요";
 "Sign-in codes" = "로그인 코드";
 "Signature" = "서명";
 "Signature %lld" = "서명 %lld";
@@ -446,6 +448,7 @@
 "Signatures" = "서명";
 "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu." = "서명에 서식, 링크, 사진을 넣을 수 있으며 보이는 그대로 보내집니다. 작성 중에 서명 메뉴에서 다른 서명을 고르세요.";
 "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures." = "모든 받은편지함, 작업 공간 또는 받은편지함 하나에 쓸 서명. 서식과 사진 포함.";
+"Signing in in your browser…" = "브라우저에서 로그인 중…";
 "Single keys" = "단일 키";
 "Single keys and swipes for the message list." = "메시지 목록용 단일 키와 스와이프.";
 "Single-key shortcuts (E, R, J, K…)" = "한 글자 단축키(E, R, J, K…)";
@@ -485,6 +488,7 @@
 "Sync Now" = "지금 동기화";
 "Sync with iCloud" = "iCloud와 동기화";
 "Synced %@" = "%@ 동기화됨";
+"System (%@)" = "시스템(%@)";
 "Templates" = "템플릿";
 "Text" = "텍스트";
 "Text size" = "텍스트 크기";

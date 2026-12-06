@@ -94,10 +94,9 @@ public enum Unsubscribe: Hashable, Sendable {
             if loose {
                 // The sentence says it, the link beside it is "here": the first link after the
                 // last such word, or failing that the last one shortly before it.
-                let whole = lowered as NSString
                 var lastWord: Int?
                 for word in linkWords {
-                    let found = whole.range(of: word, options: .backwards)
+                    let found = source.range(of: word, options: [.backwards, .caseInsensitive])
                     if found.location != NSNotFound { lastWord = max(lastWord ?? 0, found.location) }
                 }
                 if let lastWord {
@@ -111,10 +110,10 @@ public enum Unsubscribe: Hashable, Sendable {
         }
         // Mail with no formatting: the address written out after the word.
         guard html.isEmpty, loose, let plainLink else { return nil }
-        let plain = text as NSString, loweredText = text.lowercased() as NSString
+        let plain = text as NSString
         for word in linkWords {
-            let found = loweredText.range(of: word, options: .backwards)
-            guard found.location != NSNotFound else { continue }
+            let found = plain.range(of: word, options: [.backwards, .caseInsensitive])
+            guard found.location != NSNotFound, found.location <= plain.length else { continue }
             let window = NSRange(location: found.location, length: min(400, plain.length - found.location))
             if let match = plainLink.firstMatch(in: text, range: window), let url = URL(string: plain.substring(with: match.range)) {
                 return .web(url)

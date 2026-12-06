@@ -9,7 +9,7 @@ public enum MessageBuilder {
     }
 
     public static func build(_ draft: Draft, date: Date = Date(), messageID: String? = nil, boundary: String? = nil) -> [UInt8] {
-        let id = messageID ?? newMessageID(for: draft)
+        let id = sanitizeHeaderToken(messageID ?? newMessageID(for: draft))
         var lines: [String] = [
             "Date: \(MailDate.format(date))",
             "From: \(draft.from.encodedHeaderValue)",
@@ -19,15 +19,15 @@ public enum MessageBuilder {
         // Bcc is never written into the message; it only goes into the envelope.
         lines.append("Subject: \(MIMEWords.encodeWords(draft.subject))")
         lines.append("Message-ID: <\(id)>")
-        if let inReplyTo = draft.inReplyTo { lines.append("In-Reply-To: <\(inReplyTo)>") }
-        if !draft.references.isEmpty { lines.append("References: \(draft.references.map { "<\($0)>" }.joined(separator: " "))") }
+        if let inReplyTo = draft.inReplyTo { lines.append("In-Reply-To: <\(sanitizeHeaderToken(inReplyTo))>") }
+        if !draft.references.isEmpty { lines.append("References: \(draft.references.map { "<\(sanitizeHeaderToken($0))>" }.joined(separator: " "))") }
         // A read receipt asked for: to the sender's own address (RFC 8098 §2.1).
         if draft.receipts?.read == true { lines.append("Disposition-Notification-To: \(draft.from.encodedHeaderValue)") }
         lines.append("MIME-Version: 1.0")
         // Long headers (many recipients, a long subject) folded as Apple Mail folds them.
         lines = lines.map { MIMEWords.fold($0) }
 
-        let marker = boundary ?? "margin-\(UUID().uuidString.lowercased())"
+        let marker = sanitizeHeaderToken(boundary ?? "margin-\(UUID().uuidString.lowercased())")
         // A read receipt: the readable text, then the machine-readable report (RFC 8098 §3).
         if let receipt = draft.readReceipt {
             lines += [
@@ -125,11 +125,13 @@ public enum MessageBuilder {
                 "--\(related)",
             ] + textPart
             for file in inline {
+                let safeType = Self.sanitizeMimeType(file.mimeType)
+                let safeCID = Self.sanitizeHeaderToken(file.contentID ?? "").filter { $0 != "<" && $0 != ">" }
                 part += [
                     "--\(related)",
-                    "Content-Type: \(file.mimeType); name=\"\(Self.quotedName(file.filename))\"",
+                    "Content-Type: \(safeType); name=\"\(Self.quotedName(file.filename))\"",
                     "Content-Disposition: inline; \(Self.filenameParameter(file.filename))",
-                    "Content-ID: <\(file.contentID ?? "")>",
+                    "Content-ID: <\(safeCID)>",
                     "Content-Transfer-Encoding: base64",
                     "",
                     file.data.base64EncodedString(options: [.lineLength76Characters, .endLineWithCarriageReturn, .endLineWithLineFeed]),
@@ -146,8 +148,9 @@ public enum MessageBuilder {
             lines.append("--\(marker)")
             lines += textPart
             for file in files {
+                let safeType = Self.sanitizeMimeType(file.mimeType)
                 lines.append("--\(marker)")
-                lines.append("Content-Type: \(file.mimeType); name=\"\(Self.quotedName(file.filename))\"")
+                lines.append("Content-Type: \(safeType); name=\"\(Self.quotedName(file.filename))\"")
                 lines.append("Content-Disposition: attachment; \(Self.filenameParameter(file.filename))")
                 lines.append("Content-Transfer-Encoding: base64")
                 lines.append("")
@@ -158,16 +161,35 @@ public enum MessageBuilder {
         return Array((lines.joined(separator: "\r\n") + "\r\n").utf8)
     }
 
+    private static func sanitizeHeaderToken(_ text: String) -> String {
+        MIMEWords.stripHeaderBreaks(text)
+    }
+
+    private static func sanitizeMimeType(_ raw: String) -> String {
+        let cleaned = MIMEWords.stripHeaderBreaks(raw)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(separator: ";", maxSplits: 1).first
+            .map(String.init) ?? ""
+        let safe = cleaned.filter { ch in
+            ch.isASCII && (ch.isLetter || ch.isNumber || ch == "/" || ch == "-" || ch == "." || ch == "+")
+        }
+        return safe.contains("/") ? safe : "application/octet-stream"
+    }
+
     /// `filename="plan.pdf"`, or the RFC 2231 form for names that aren't plain ASCII.
     static func filenameParameter(_ name: String) -> String {
-        if name.unicodeScalars.allSatisfy({ $0.isASCII && $0 != "\"" && $0 != "\\" }) { return "filename=\"\(name)\"" }
+        let safe = MIMEWords.stripHeaderBreaks(name)
+        if safe.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value < 0x7F && $0 != "\"" && $0 != "\\" }) {
+            return "filename=\"\(safe)\""
+        }
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
         allowed.formIntersection(CharacterSet(charactersIn: Unicode.Scalar(0)...Unicode.Scalar(127)))
-        return "filename*=utf-8''\(name.addingPercentEncoding(withAllowedCharacters: allowed) ?? "file")"
+        return "filename*=utf-8''\(safe.addingPercentEncoding(withAllowedCharacters: allowed) ?? "file")"
     }
 
     static func quotedName(_ name: String) -> String {
-        MIMEWords.encodeIfNeeded(name.replacingOccurrences(of: "\"", with: "'"))
+        let safe = MIMEWords.stripHeaderBreaks(name).replacingOccurrences(of: "\"", with: "'")
+        return MIMEWords.encodeIfNeeded(safe)
     }
 }

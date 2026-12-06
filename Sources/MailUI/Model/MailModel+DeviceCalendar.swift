@@ -19,6 +19,7 @@ extension MailModel {
         showsDeviceCalendar = on
         environment.defaults.set(on, forKey: "calendar.device")
         if !on {
+            deviceCalendarRefreshGeneration += 1
             deviceEvents = []
             deviceCalendars = []
         }
@@ -32,7 +33,10 @@ extension MailModel {
         }
         showsReminders = on
         environment.defaults.set(on, forKey: "calendar.reminders")
-        if !on { dueReminders = [] }
+        if !on {
+            deviceCalendarRefreshGeneration += 1
+            dueReminders = []
+        }
         deviceCalendarRange = nil
         await refreshDeviceCalendar(around: Date(), force: true)
     }
@@ -72,6 +76,8 @@ extension MailModel {
         let start = calendar.date(byAdding: .day, value: -7, to: month.start) ?? month.start
         let end = calendar.date(byAdding: .day, value: 14, to: month.end) ?? month.end
         if !force, let range = deviceCalendarRange, range.contains(start), range.contains(end) { return }
+        deviceCalendarRefreshGeneration += 1
+        let generation = deviceCalendarRefreshGeneration
         watchDeviceCalendar()
         let device = DeviceCalendar.shared
         let showsEvents = showsDeviceCalendar, showsDue = showsReminders
@@ -79,10 +85,13 @@ extension MailModel {
         // Overdue ones too, from a month back.
         let overdueFrom = calendar.date(byAdding: .month, value: -1, to: calendar.startOfDay(for: Date())) ?? start
         async let reminders = showsDue ? device.reminders(from: min(start, overdueFrom), to: end) : []
-        deviceEvents = await events
-        deviceCalendars = showsEvents ? device.calendars() : []
-        dueReminders = await reminders
-        deviceCalendarRange = start...end
+        let fetchedEvents = await events
+        let fetchedReminders = await reminders
+        guard generation == deviceCalendarRefreshGeneration else { return }
+        deviceEvents = showsDeviceCalendar ? fetchedEvents : []
+        deviceCalendars = showsDeviceCalendar ? device.calendars() : []
+        dueReminders = showsReminders ? fetchedReminders : []
+        deviceCalendarRange = (showsDeviceCalendar || showsReminders) ? start...end : nil
         Self.calendarLog.info("device calendar: \(self.deviceEvents.count, privacy: .public) events, \(self.dueReminders.count, privacy: .public) reminders")
     }
 

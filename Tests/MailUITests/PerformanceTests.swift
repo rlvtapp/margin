@@ -133,14 +133,22 @@ import Testing
         }
         let clock = ContinuousClock()
         var people: [EmailAddress] = []
-        let typed = clock.measure { }
-        _ = typed
-        let start = clock.now
-        for _ in 0..<10 { people = await cache.people(matching: "pers") }
-        let peopleMs = Double((clock.now - start).components.attoseconds) / 1e15 / 10 + Double((clock.now - start).components.seconds) * 100
-        let start2 = clock.now
-        for _ in 0..<10 { _ = await cache.history(with: "person7@company7.example") }
-        let historyMs = Double((clock.now - start2).components.attoseconds) / 1e15 / 10 + Double((clock.now - start2).components.seconds) * 100
+        var peopleSamples: [Double] = []
+        for _ in 0..<10 {
+            let start = clock.now
+            people = await cache.people(matching: "pers")
+            let elapsed = clock.now - start
+            peopleSamples.append(Double(elapsed.components.seconds) * 1_000 + Double(elapsed.components.attoseconds) / 1e15)
+        }
+        var historySamples: [Double] = []
+        for _ in 0..<10 {
+            let start = clock.now
+            _ = await cache.history(with: "person7@company7.example")
+            let elapsed = clock.now - start
+            historySamples.append(Double(elapsed.components.seconds) * 1_000 + Double(elapsed.components.attoseconds) / 1e15)
+        }
+        let peopleMs = peopleSamples.sorted()[peopleSamples.count / 2]
+        let historyMs = historySamples.sorted()[historySamples.count / 2]
         print(String(format: "PERF people(matching:) over 6,000     %8.2f ms", peopleMs))
         print(String(format: "PERF history(with:) over 6,000         %8.2f ms", historyMs))
         #expect(!people.isEmpty)

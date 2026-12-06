@@ -198,7 +198,7 @@ extension MailModel {
         writingProfile = saved.version < WritingProfile.currentVersion ? saved.startedAgain : saved
     }
 
-    private func saveWritingProfile() {
+    func saveWritingProfile() {
         writingFile.save(writingProfile)
     }
 }

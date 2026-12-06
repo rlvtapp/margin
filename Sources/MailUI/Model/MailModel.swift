@@ -225,8 +225,12 @@ public final class MailModel {
         // Archiving or deleting in a folder updates what's remembered for it too.
         didSet { if place.isFolder, !folder.isEmpty || oldValue.count == 1 { folderMemory[place] = folder } }
     }
-    /// Message bodies by `BodyKey`.
-    public internal(set) var bodies: [String: MessageBody] = [:]
+    /// Message bodies by `BodyKey`. Bounded in memory to avoid unbounded growth over long sessions.
+    public internal(set) var bodies: [String: MessageBody] = [:] {
+        didSet { trimBodiesIfNeeded() }
+    }
+    @ObservationIgnored var isTrimmingBodies = false
+    static let maxCachedBodies = 400
     public internal(set) var loadErrors: [UUID: String] = [:]
     /// The accounts whose last refresh failed because the network couldn't be reached, as
     /// opposed to the account refusing (a sign-in problem says so; it isn't "offline").
@@ -342,8 +346,7 @@ public final class MailModel {
         if isWindowNarrow != narrow { isWindowNarrow = narrow }
     }
     /// Senders whose pictures load without asking (kept on this device only).
-    public internal(set) var trustedPictureSenders: Set<String> =
-        Set(UserDefaults.standard.stringArray(forKey: "trustedPictureSenders") ?? [])
+    public internal(set) var trustedPictureSenders: Set<String>
 
     // Overlays
     public var isPaletteOpen = false
@@ -436,6 +439,9 @@ public final class MailModel {
     public internal(set) var askChats: [AskChat] = []
     public var currentAskChatID: UUID?
     var askChatsLoaded = false
+    @ObservationIgnored var askTask: Task<Void, Never>?
+    @ObservationIgnored var askRunID = UUID()
+    @ObservationIgnored var confirmingCalendarActions: Set<UUID> = []
 
     // Read receipts and delivery reports (MailModel+Receipts)
     /// What reports said about mail sent from here, by the sent message's Message-ID.
@@ -467,6 +473,10 @@ public final class MailModel {
     public internal(set) var calendarEvents: [UUID: [CalendarEvent]] = [:]
     /// The days `calendarEvents` covers.
     @ObservationIgnored var calendarEventsRange: ClosedRange<Date>?
+    @ObservationIgnored var calendarRefreshGeneration = 0
+    @ObservationIgnored var deviceCalendarRefreshGeneration = 0
+    /// Events last read for AI apps outside the Calendar page's months.
+    @ObservationIgnored var lastToolEvents: [AgendaItem] = []
     /// Events from this device's Calendar app, when it's shown (`MailModel+DeviceCalendar`).
     public internal(set) var deviceEvents: [CalendarEvent] = []
     /// Reminders with a due date from the Reminders app, when they're shown.
@@ -503,6 +513,16 @@ public final class MailModel {
     @ObservationIgnored var colleagueRange: ClosedRange<Date>?
     public internal(set) var waitingCount = 0
     var pendingSend: PendingSend? { didSet { keepUnsent() } }
+    /// Scheduled/queued outbox messages currently being sent, preventing duplicate delivery.
+    @ObservationIgnored var sendingOutbox: Set<UUID> = []
+    /// Reply-reminder delays attached to scheduled outbox items (outbox item id → days).
+    @ObservationIgnored var scheduledReminderStore: [UUID: Int]?
+    /// Attachment previewed on iOS (also kept for tests/UI bindings).
+    public var previewedAttachmentURL: URL?
+    @ObservationIgnored var attachmentPresenter: AnyObject?
+    @ObservationIgnored var isRefreshingPush = false
+    @ObservationIgnored var refreshPushAgain = false
+    @ObservationIgnored var isUndoingAgentRun = false
     /// Send pressed and its attachment check still running, for the reply bar (`true`) or the
     /// composer (`false`): pressing Send again meanwhile does nothing, so it can't go twice.
     @ObservationIgnored var checkingSend: Set<Bool> = []
@@ -575,6 +595,7 @@ public final class MailModel {
     /// Addresses in your contacts, lowercased, for as many contacts as `count` says.
     @ObservationIgnored var knownAddressCache: (count: Int, addresses: Set<String>)?
     @ObservationIgnored var sentMailLoaded: [UUID: Date] = [:]
+    @ObservationIgnored var loadingSentMail: Set<UUID> = []
     /// Sign-in codes and links already looked for, by message and whether its body was there.
     @ObservationIgnored var signInCodes: [String: String?] = [:]
     @ObservationIgnored var signInLinks: [String: FoundLink?] = [:]
@@ -694,6 +715,9 @@ public final class MailModel {
     @ObservationIgnored var sortingCheckedCache: [String: String]?
     /// The assistant reading the inbox (`judgeInbox`).
     @ObservationIgnored var verdictTask: Task<Void, Never>?
+    @ObservationIgnored var verdictNotifyTask: Task<Void, Never>?
+    @ObservationIgnored var verdictNotifyAgain = false
+    @ObservationIgnored var verdictInFlight: Set<String> = []
     /// Newest messages the assistant couldn't read or left out, by `MailVerdicts.key`.
     @ObservationIgnored var verdictSkipped: Set<String> = []
     /// How far "Sort now" has come: done, of how many.
@@ -734,6 +758,7 @@ public final class MailModel {
     var isSyncing = false
     /// Bumped when alert settings change, so views read them again.
     public var alertRevision = 0
+    var calendarRevision = 0
     /// New mail waiting to slide down from the top of the screen (Mac).
     public var dropDownAlert: MailThread?
     /// What was here before the last restore, so it can be undone.
@@ -784,6 +809,7 @@ public final class MailModel {
         credentials = KeychainCredentials(keychain: environment.keychain, oauth: environment.oauth)
         labelStore = environment.labels
         prefersPlainText = environment.defaults.bool(forKey: "prefersPlainText")
+        trustedPictureSenders = Set(environment.defaults.stringArray(forKey: "trustedPictureSenders") ?? [])
         appearance = AppAppearance(rawValue: environment.defaults.string(forKey: "appearance") ?? "") ?? .system
         accentIndex = environment.defaults.object(forKey: "accentIndex") as? Int ?? 0
         appIcon = AppIconChoice(rawValue: environment.defaults.string(forKey: "appIcon") ?? "") ?? .blue
@@ -852,7 +878,7 @@ public final class MailModel {
 
     /// The account new mail is written from: the one in view, or the first.
     public var currentAccount: MailAccount {
-        account(place.accountID) ?? account(selectedThread?.accountID) ?? accounts[0]
+        account(place.accountID) ?? account(selectedThread?.accountID) ?? accounts.first ?? calendarAccounts.first ?? .sample
     }
 
     public var title: String {
@@ -891,6 +917,25 @@ public final class MailModel {
 
     static func bodyKey(_ accountID: UUID?, _ messageID: String) -> String {
         "\(accountID?.uuidString ?? "-")|\(messageID)"
+    }
+
+    /// Keeps `bodies` bounded in memory, preserving the open conversation's messages.
+    private func trimBodiesIfNeeded() {
+        guard !isTrimmingBodies, bodies.count > Self.maxCachedBodies else { return }
+        isTrimmingBodies = true
+        defer { isTrimmingBodies = false }
+        let keep: Set<String> = if let thread = selectedThread {
+            Set(conversation(thread).messages.map { Self.bodyKey(thread.accountID, $0.id) })
+        } else {
+            []
+        }
+        let target = Self.maxCachedBodies / 2
+        var toDrop = bodies.count - target
+        for key in bodies.keys where !keep.contains(key) {
+            bodies.removeValue(forKey: key)
+            toDrop -= 1
+            if toDrop <= 0 { break }
+        }
     }
 
     public func start() async {
@@ -1177,7 +1222,10 @@ public final class MailModel {
             selectedThreadID = thread
             Task {
                 await loadFolder(for: place)
-                selectedThreadID = thread ?? firstConversation
+                guard self.place == place else { return }
+                if selectedThreadID == nil || selectedThreadID == thread {
+                    selectedThreadID = thread ?? firstConversation
+                }
                 await loadBodies()
             }
         } else {
@@ -1505,7 +1553,7 @@ public final class MailModel {
 
     public func trustPictures(from sender: EmailAddress) {
         trustedPictureSenders.insert(sender.address.lowercased())
-        UserDefaults.standard.set(Array(trustedPictureSenders).sorted(), forKey: "trustedPictureSenders")
+        environment.defaults.set(Array(trustedPictureSenders).sorted(), forKey: "trustedPictureSenders")
     }
 
     public func toggleCollapsed(_ id: UUID) {

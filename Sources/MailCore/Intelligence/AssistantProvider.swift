@@ -4,7 +4,7 @@ import Foundation
 /// this computer, or a hosted model with the person's own key. Requests go straight from
 /// the app to that provider; there is no service of ours in between.
 public enum AssistantProvider: String, Codable, CaseIterable, Sendable {
-    case off, onDevice, claudeCode, codex, ollama, lmStudio, claude, chatGPT, gemini, grok, custom
+    case off, onDevice, claudeCode, codex, antigravity, grokCLI, ollama, lmStudio, claude, chatGPT, gemini, grok, custom
 
     public var title: String {
         switch self {
@@ -17,6 +17,8 @@ public enum AssistantProvider: String, Codable, CaseIterable, Sendable {
             #endif
         case .claudeCode: String(localized: "Claude Code (your subscription)")
         case .codex: String(localized: "ChatGPT (your subscription)")
+        case .antigravity: String(localized: "Antigravity (Google)")
+        case .grokCLI: String(localized: "Grok (your subscription)")
         case .ollama: "Ollama"
         case .lmStudio: "LM Studio"
         case .claude: String(localized: "Claude (API key)")
@@ -33,6 +35,8 @@ public enum AssistantProvider: String, Codable, CaseIterable, Sendable {
         case .onDevice: "Apple Intelligence"
         case .claudeCode: "Claude Code"
         case .codex, .chatGPT: "ChatGPT"
+        case .antigravity: "Antigravity"
+        case .grokCLI: "Grok"
         case .claude: "Claude"
         default: title
         }
@@ -44,6 +48,8 @@ public enum AssistantProvider: String, Codable, CaseIterable, Sendable {
         case .claude: "Claude"
         case .chatGPT, .codex: "ChatGPT"
         case .claudeCode: "Claude Code"
+        case .antigravity: "Antigravity"
+        case .grokCLI: "Grok"
         default: title
         }
     }
@@ -61,6 +67,8 @@ public enum AssistantProvider: String, Codable, CaseIterable, Sendable {
         case .ollama, .lmStudio: String(localized: "Runs on a model on this computer. Mail never leaves it.")
         case .claudeCode: String(localized: "Runs Claude Code on this Mac with your own Claude sign-in. The conversation you ask about goes to Anthropic; nothing goes through Margin. Each answer takes a few seconds.")
         case .codex: String(localized: "Runs Codex, from the ChatGPT app or installed on its own, on this Mac with your ChatGPT sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds.")
+        case .antigravity: String(localized: "Runs Google Antigravity (agy) on this Mac with your Google sign-in. The conversation you ask about goes to Google; nothing goes through Margin. Each answer takes a few seconds.")
+        case .grokCLI: String(localized: "Runs Grok Build on this Mac with your xAI sign-in. The conversation you ask about goes to xAI; nothing goes through Margin. Each answer takes a few seconds.")
         case .claude: String(localized: "The conversation you ask about is sent to Anthropic with your API key. Nothing goes through Margin.")
         case .chatGPT: String(localized: "The conversation you ask about is sent to OpenAI with your API key. Nothing goes through Margin.")
         case .gemini: String(localized: "The conversation you ask about is sent to Google with your API key. Nothing goes through Margin.")
@@ -107,25 +115,19 @@ public enum AssistantProvider: String, Codable, CaseIterable, Sendable {
     }
 
     public var needsKey: Bool { [.claude, .chatGPT, .gemini, .grok].contains(self) }
-    /// Runs a tool installed on this Mac (Claude Code, Codex) with the person's own sign-in.
-    public var usesCommandLine: Bool { self == .claudeCode || self == .codex }
+    /// Runs a tool installed on this Mac (Claude Code, Codex, Antigravity, Grok Build) with the person's own sign-in.
+    public var usesCommandLine: Bool { [.claudeCode, .codex, .antigravity, .grokCLI].contains(self) }
     /// Whether this device can use it: the tools only run on a Mac that has them.
     public var isAvailableHere: Bool {
-        switch self {
-        case .claudeCode:
+        if let tool = CommandLineTool.tool(for: self) {
             #if os(macOS)
-            CommandLineTool.claude.locate() != nil
+            return tool.locate() != nil
             #else
-            false
+            _ = tool
+            return false
             #endif
-        case .codex:
-            #if os(macOS)
-            CommandLineTool.codex.locate() != nil
-            #else
-            false
-            #endif
-        default: true
         }
+        return true
     }
     public var acceptsKey: Bool { needsKey || self == .custom }
     public var hasServerURL: Bool { self == .ollama || self == .lmStudio || self == .custom }
@@ -165,10 +167,9 @@ public struct AssistantSettings: Codable, Equatable, Sendable {
             return nil
         case .onDevice:
             return OnDeviceModel.make()
-        case .claudeCode, .codex:
+        case .claudeCode, .codex, .antigravity, .grokCLI:
             #if os(macOS)
-            let tool: CommandLineTool = self.provider == .claudeCode ? .claude : .codex
-            guard let executable = tool.locate() else { return nil }
+            guard let tool = CommandLineTool.tool(for: provider), let executable = tool.locate() else { return nil }
             return CommandLineModel(tool: tool, executable: executable, model: model)
             #else
             return nil
@@ -199,12 +200,15 @@ public enum AssistantError: LocalizedError, Equatable, Sendable {
     case onDevice(String)
     /// The provider (named) doesn't support tool calling, so it can't take actions.
     case toolsUnsupported(String)
+    /// A command-line assistant (Claude Code, Codex) isn't signed in to its account yet.
+    case needsSignIn(String)
 
     public var errorDescription: String? {
         switch self {
         case .unavailable: String(localized: "The assistant isn't available right now.")
         case .onDevice(let detail): detail
         case .toolsUnsupported(let name): String(localized: "\(name) can answer questions but can't take actions.")
+        case .needsSignIn(let name): String(localized: "\(name) isn't signed in. Sign in from Settings → AI.")
         case .refused: String(localized: "The model declined to help with this conversation.")
         case .badResponse(let detail): String(localized: "The model's answer couldn't be read. \(detail)")
         case .http(401, _), .http(403, _): String(localized: "The API key was refused. Check it in Settings → AI.")

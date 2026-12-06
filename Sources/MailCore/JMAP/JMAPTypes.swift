@@ -7,15 +7,43 @@ struct JMAPSession: Sendable {
     var uploadURL: String = ""
     var downloadURL: String = ""
 
-    static func parse(_ data: Data) throws -> JMAPSession {
+    static func parse(_ data: Data, sessionURL: URL? = nil) throws -> JMAPSession {
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let api = (object["apiUrl"] as? String).flatMap(URL.init(string:)),
               let primary = object["primaryAccounts"] as? [String: Any],
               let accountID = primary["urn:ietf:params:jmap:mail"] as? String else {
             throw MailError.protocolViolation("The JMAP session has no mail account.")
         }
+        if let sessionURL, !isAllowedURL(api, for: sessionURL) {
+            throw MailError.insecureConnection
+        }
         return JMAPSession(apiURL: api, accountID: accountID,
                            uploadURL: object["uploadUrl"] as? String ?? "", downloadURL: object["downloadUrl"] as? String ?? "")
+    }
+
+    static func isAllowedURL(_ url: URL, for sessionURL: URL) -> Bool {
+        guard let host = url.host()?.lowercased(), !host.isEmpty,
+              let sessionHost = sessionURL.host()?.lowercased(), !sessionHost.isEmpty else { return false }
+        let scheme = url.scheme?.lowercased() ?? ""
+        let isLocal = sessionHost == "localhost" || sessionHost == "127.0.0.1"
+        if scheme == "http" {
+            guard isLocal && host == sessionHost else { return false }
+        } else if scheme != "https" {
+            return false
+        }
+        return host == sessionHost || registrableHost(of: host) == registrableHost(of: sessionHost)
+    }
+
+    private static func registrableHost(of host: String) -> String {
+        let parts = host.lowercased().split(separator: ".").map(String.init)
+        guard parts.count >= 2 else { return host.lowercased() }
+        let tld = parts[parts.count - 1]
+        let sld = parts[parts.count - 2]
+        let twoLevelSLDs: Set<String> = ["co", "com", "org", "net", "gov", "edu", "ac", "ne", "or", "go"]
+        if parts.count >= 3, tld.count == 2, twoLevelSLDs.contains(sld) {
+            return parts.suffix(3).joined(separator: ".")
+        }
+        return parts.suffix(2).joined(separator: ".")
     }
 }
 

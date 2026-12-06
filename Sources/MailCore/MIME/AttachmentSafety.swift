@@ -34,8 +34,13 @@ public enum AttachmentSafety {
         }))
         cleaned = cleaned.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .replacingOccurrences(of: "\\", with: "-")
-        while cleaned.hasPrefix(".") { cleaned.removeFirst() }
-        cleaned = cleaned.trimmingCharacters(in: .whitespaces)
+        while true {
+            let before = cleaned
+            cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+            while cleaned.hasPrefix(".") { cleaned.removeFirst() }
+            if cleaned == before { break }
+        }
+        if cleaned == "." || cleaned == ".." { return "" }
         return String(cleaned.prefix(200))
     }
 }

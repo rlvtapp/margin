@@ -112,8 +112,9 @@ public struct OnboardingView: View {
             #if os(macOS)
             // Finding a tool runs a shell: off the main thread.
             foundAssistants = await Task.detached {
-                [AssistantProvider.claudeCode, .codex].filter(\.isAvailableHere)
+                [AssistantProvider.claudeCode, .codex, .antigravity, .grokCLI].filter(\.isAvailableHere)
             }.value
+            await model.refreshCommandLineSignInStates()
             #endif
         }
     }

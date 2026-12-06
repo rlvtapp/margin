@@ -77,3 +77,9 @@
 "Their mail app or server decides whether to answer." = "Ihre Mail-App oder ihr Server entscheidet, ob geantwortet wird.";
 "Receipts" = "Bestätigungen";
 "Read receipt and delivery report" = "Lesebestätigung und Zustellbericht";
+"Earlier mail" = "Vorherige E-Mail";
+"Hide the earlier mail" = "Vorherige E-Mail ausblenden";
+"Leave Out" = "Weglassen";
+"On %@, %@ wrote:" = "Am %@ schrieb %@:";
+"Send the reply without the earlier mail" = "Antwort ohne vorherige E-Mail senden";
+"Show the earlier mail sent along with this reply" = "Vorherige E-Mail einblenden, die mit dieser Antwort gesendet wird";

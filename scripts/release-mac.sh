@@ -29,15 +29,35 @@ if [[ -n $NOTARIZE ]]; then
   : ${NOTARY_KEY_ID:?Set NOTARY_KEY_ID to that key id}
   : ${NOTARY_ISSUER_ID:?Set NOTARY_ISSUER_ID to the key issuer id}
 fi
+github_release_exists() {
+  local tag=$1 err
+  if err=$(gh release view "$tag" --repo "${MARGIN_GITHUB_REPO:-rlvtapp/margin}" 2>&1 >/dev/null); then
+    return 0
+  fi
+  if [[ $err == *"release not found"* || $err == *"Not Found"* || $err == *"HTTP 404"* ]]; then
+    return 1
+  fi
+  print "Could not check GitHub release $tag: $err" >&2
+  exit 1
+}
+
+xml_escape() {
+  python3 -c 'import sys; from xml.sax.saxutils import escape; print(escape(sys.argv[1], {"\"": "&quot;", "\x27": "&apos;"}), end="")' "$1"
+}
+
 if [[ -z ${MARGIN_VERSION:-} ]]; then
   MARGIN_VERSION=$(date +%Y.%-m.%-d)
   next=1
   base=$MARGIN_VERSION
   while git -C "$ROOT" rev-parse -q --verify "refs/tags/v$MARGIN_VERSION" >/dev/null \
-    || gh release view "v$MARGIN_VERSION" --repo "${MARGIN_GITHUB_REPO:-rlvtapp/margin}" >/dev/null 2>&1; do
+    || github_release_exists "v$MARGIN_VERSION"; do
     MARGIN_VERSION=$base.$next
     next=$((next + 1))
   done
+fi
+if [[ ! $MARGIN_VERSION =~ '^[0-9]+(\.[0-9]+)+$' ]]; then
+  print "MARGIN_VERSION must be dot-separated numbers (e.g. 2026.11.19), got: $MARGIN_VERSION" >&2
+  exit 1
 fi
 REPO=${MARGIN_GITHUB_REPO:-rlvtapp/margin}
 DOWNLOADS=${MARGIN_DOWNLOAD_BASE:-https://github.com/$REPO/releases/download/v$MARGIN_VERSION}
@@ -78,6 +98,7 @@ fi
 
 if [[ -n $NOTARIZE ]]; then
 log "Signing with Developer ID"
+DEVELOPMENT_TEAM_XML=$(xml_escape "$DEVELOPMENT_TEAM")
 cat > "$OUT/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -88,7 +109,7 @@ cat > "$OUT/ExportOptions.plist" <<PLIST
 	<key>signingStyle</key>
 	<string>automatic</string>
 	<key>teamID</key>
-	<string>$DEVELOPMENT_TEAM</string>
+	<string>$DEVELOPMENT_TEAM_XML</string>
 </dict>
 </plist>
 PLIST
@@ -142,20 +163,25 @@ MINIMUM=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$APP/Conte
 # What's New for this version, in each language, shown in the update window (docs/changelog.md).
 NOTES=$("$ROOT/scripts/release-notes.py" "$MARGIN_VERSION")
 [[ -n $NOTES ]] || print "No What's New notes up to $MARGIN_VERSION; the update window shows none."
+MARGIN_VERSION_XML=$(xml_escape "$MARGIN_VERSION")
+BUILD_XML=$(xml_escape "$BUILD")
+MINIMUM_XML=$(xml_escape "$MINIMUM")
+RELEASE_NOTES_URL_XML=$(xml_escape "https://github.com/$REPO/releases/tag/v$MARGIN_VERSION")
+ENCLOSURE_URL_XML=$(xml_escape "$DOWNLOADS/Margin.zip")
 cat > "$OUT/appcast.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>Margin</title>
     <item>
-      <title>Margin $MARGIN_VERSION</title>
+      <title>Margin $MARGIN_VERSION_XML</title>
       <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
-      <sparkle:version>$BUILD</sparkle:version>
-      <sparkle:shortVersionString>$MARGIN_VERSION</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>$MINIMUM</sparkle:minimumSystemVersion>
+      <sparkle:version>$BUILD_XML</sparkle:version>
+      <sparkle:shortVersionString>$MARGIN_VERSION_XML</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>$MINIMUM_XML</sparkle:minimumSystemVersion>
 $NOTES
-      <sparkle:fullReleaseNotesLink>https://github.com/$REPO/releases/tag/v$MARGIN_VERSION</sparkle:fullReleaseNotesLink>
-      <enclosure url="$DOWNLOADS/Margin.zip" type="application/octet-stream" $ENCLOSURE/>
+      <sparkle:fullReleaseNotesLink>$RELEASE_NOTES_URL_XML</sparkle:fullReleaseNotesLink>
+      <enclosure url="$ENCLOSURE_URL_XML" type="application/octet-stream" $ENCLOSURE/>
     </item>
   </channel>
 </rss>

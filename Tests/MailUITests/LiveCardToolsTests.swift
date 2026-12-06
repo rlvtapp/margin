@@ -266,6 +266,26 @@ import Testing
         model.liveCardSeen = [thread.id: thread.date]
         #expect(model.cardCandidates(now: now).isEmpty)
     }
+
+    /// A renamed or re-localized Orders group still feeds live cards via its starter detail, and
+    /// `read_conversation` exposes both the message's weekday (`day`) and HTML tracking links even
+    /// when raised cents (`<sup>`) trigger plain-text regeneration.
+    @Test func renamedOrdersGroupAndHTMLTrackingLinksWork() async throws {
+        let renamed = EmailGroup(name: "Bestellingen", detail: EmailGroup.starters[5].detail)
+        #expect(MailModel.isCardGroup(renamed))
+        #expect(!MailModel.isCardGroup(EmailGroup.starters[4])) // Receipts
+
+        let model = await model(changes: true)
+        let thread = try #require(model.inboxThreads(nil).first)
+        let message = try #require(thread.messages.first)
+        let html = #"<p>Total €12<sup>99</sup></p><a href="https://www.amazon.nl/gp/r.html?U=https%3A%2F%2Fwww.amazon.nl%2Fprogress-tracker%2Fpackage">Track package</a>"#
+        model.bodies[MailModel.bodyKey(thread.accountID, message.id)] = MessageBody(text: "Total €1299", html: html)
+        let raw = try await MailToolbox(model: model).call("read_conversation", arguments: ["id": .string(thread.id)])
+        #expect(raw.contains("€12.99"))
+        #expect(raw.contains("Track package"))
+        #expect(raw.contains("progress-tracker"))
+        #expect(raw.contains("\"day\""))
+    }
 }
 
 /// What's coming on the calendar, unless there's no logo to say who: then the shop and kind.

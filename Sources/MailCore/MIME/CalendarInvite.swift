@@ -71,14 +71,17 @@ public struct CalendarInvite: Codable, Hashable, Sendable {
     /// An iTIP REPLY saying whether `attendee` accepts, declines or might come.
     public func reply(from attendee: EmailAddress, status: Response, now: Date = Date()) -> String {
         let stamp = Self.utcStamp(now)
+        let safeUID = Self.stripLineBreaks(uid)
         var lines = [
             "BEGIN:VCALENDAR", "PRODID:-//Margin//Mail//EN", "VERSION:2.0", "METHOD:REPLY",
-            "BEGIN:VEVENT", "UID:\(uid)", "DTSTAMP:\(stamp)", "SEQUENCE:\(sequence)", "SUMMARY:\(Self.escape(summary))",
+            "BEGIN:VEVENT", "UID:\(safeUID)", "DTSTAMP:\(stamp)", "SEQUENCE:\(sequence)", "SUMMARY:\(Self.escape(summary))",
         ]
         if let start { lines.append(isAllDay ? "DTSTART;VALUE=DATE:\(Self.dayStamp(start))" : "DTSTART:\(Self.utcStamp(start))") }
         if let end { lines.append(isAllDay ? "DTEND;VALUE=DATE:\(Self.dayStamp(end))" : "DTEND:\(Self.utcStamp(end))") }
-        if let organizer { lines.append("ORGANIZER\(organizer.name.map { ";CN=\(Self.paramValue($0))" } ?? ""):mailto:\(organizer.address)") }
-        lines.append("ATTENDEE;PARTSTAT=\(status.rawValue)\(attendee.name.map { ";CN=\(Self.paramValue($0))" } ?? ""):mailto:\(attendee.address)")
+        if let organizer {
+            lines.append("ORGANIZER\(organizer.name.map { ";CN=\(Self.paramValue($0))" } ?? ""):mailto:\(Self.stripLineBreaks(organizer.address))")
+        }
+        lines.append("ATTENDEE;PARTSTAT=\(status.rawValue)\(attendee.name.map { ";CN=\(Self.paramValue($0))" } ?? ""):mailto:\(Self.stripLineBreaks(attendee.address))")
         lines += ["END:VEVENT", "END:VCALENDAR"]
         return lines.joined(separator: "\r\n") + "\r\n"
     }
@@ -124,13 +127,22 @@ public struct CalendarInvite: Codable, Hashable, Sendable {
             .replacingOccurrences(of: "\\,", with: ",").replacingOccurrences(of: "\\;", with: ";").replacingOccurrences(of: "\\\\", with: "\\")
     }
 
+    static func stripLineBreaks(_ text: String) -> String {
+        String(text.unicodeScalars.filter { $0 != "\r" && $0 != "\n" && $0 != "\0" })
+    }
+
     static func escape(_ text: String) -> String {
-        text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ";", with: "\\;")
-            .replacingOccurrences(of: ",", with: "\\,").replacingOccurrences(of: "\n", with: "\\n")
+        text.replacingOccurrences(of: "\0", with: "")
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: ";", with: "\\;")
+            .replacingOccurrences(of: ",", with: "\\,")
+            .replacingOccurrences(of: "\n", with: "\\n")
     }
 
     static func paramValue(_ text: String) -> String {
-        "\"\(text.replacingOccurrences(of: "\"", with: "'"))\""
+        "\"\(stripLineBreaks(text).replacingOccurrences(of: "\"", with: "'"))\""
     }
 
     /// `20261112T090000Z` (UTC), `20261112T100000` with TZID or floating, `20261112` (all day).
@@ -179,7 +191,8 @@ public struct CalendarInvite: Codable, Hashable, Sendable {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
         let matches = detector.matches(in: text, range: NSRange(text.startIndex..., in: text))
         return matches.compactMap(\.url).first { url in
-            url.scheme == "https" && hosts.contains { url.host()?.lowercased().hasSuffix($0) == true }
+            guard url.scheme?.lowercased() == "https", let host = url.host()?.lowercased() else { return false }
+            return hosts.contains { host == $0 || host.hasSuffix("." + $0) }
         }
     }
 }

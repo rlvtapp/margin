@@ -35,35 +35,59 @@ public enum SandboxMigration {
         // already here (pictures cached by a test run) stays; the rest comes over.
         let old = container.appending(path: "Library/Application Support/\(appName)", directoryHint: .isDirectory)
         let new = home.appending(path: "Library/Application Support/\(appName)", directoryHint: .isDirectory)
-        copied += copyMissing(from: old, to: new, fileManager: fileManager)
+        let result = copyMissingWithStatus(from: old, to: new, fileManager: fileManager)
+        copied += result.copied
         // Settings: the container's preferences win, since they're the ones that were in use.
+        // Skip security-scoped bookmarks from the sandbox, which aren't valid outside it.
+        let skipKeys: Set<String> = ["backupFolderBookmark", doneKey]
         let preferences = container.appending(path: "Library/Preferences/\(bundleID).plist")
         if let values = NSDictionary(contentsOf: preferences) as? [String: Any] {
-            for (key, value) in values where !key.hasPrefix("NS") && !key.hasPrefix("Apple") && !key.hasPrefix("com.apple.") {
+            for (key, value) in values where !key.hasPrefix("NS") && !key.hasPrefix("Apple") && !key.hasPrefix("com.apple.") && !skipKeys.contains(key) {
                 defaults.set(value, forKey: key)
             }
             copied.append("settings (\(values.count))")
         }
-        defaults.set(true, forKey: doneKey)
+        if result.allSucceeded {
+            defaults.set(true, forKey: doneKey)
+        }
         return copied
     }
 
     /// Copies each item of `source` that `destination` doesn't have; folders that exist on
     /// both sides are merged the same way.
     static func copyMissing(from source: URL, to destination: URL, fileManager: FileManager) -> [String] {
-        guard let items = try? fileManager.contentsOfDirectory(at: source, includingPropertiesForKeys: [.isDirectoryKey]) else { return [] }
-        try? fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+        copyMissingWithStatus(from: source, to: destination, fileManager: fileManager).copied
+    }
+
+    private static func copyMissingWithStatus(from source: URL, to destination: URL, fileManager: FileManager) -> (copied: [String], allSucceeded: Bool) {
+        guard fileManager.fileExists(atPath: source.path) else { return ([], true) }
+        guard let items = try? fileManager.contentsOfDirectory(at: source, includingPropertiesForKeys: [.isDirectoryKey]) else { return ([], false) }
+        do {
+            try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+        } catch {
+            return ([], false)
+        }
         var copied: [String] = []
+        var allSucceeded = true
         for item in items {
             let target = destination.appending(path: item.lastPathComponent)
             let isFolder = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
             if fileManager.fileExists(atPath: target.path) {
-                if isFolder { copied += copyMissing(from: item, to: target, fileManager: fileManager) }
+                if isFolder {
+                    let sub = copyMissingWithStatus(from: item, to: target, fileManager: fileManager)
+                    copied += sub.copied
+                    if !sub.allSucceeded { allSucceeded = false }
+                }
                 continue
             }
-            if (try? fileManager.copyItem(at: item, to: target)) != nil { copied.append(item.lastPathComponent) }
+            do {
+                try fileManager.copyItem(at: item, to: target)
+                copied.append(item.lastPathComponent)
+            } catch {
+                allSucceeded = false
+            }
         }
-        return copied
+        return (copied, allSucceeded)
     }
 }
 #endif

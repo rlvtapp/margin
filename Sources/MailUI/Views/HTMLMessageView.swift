@@ -196,6 +196,8 @@ final class HTMLWebCoordinator: NSObject, WKNavigationDelegate {
     var onMailto: (URL) -> Void
     var loaded: (document: String, allowsRemote: Bool)?
     private var generation = 0
+    @MainActor private var loadTask: Task<Void, Never>?
+    @MainActor private var finishTask: Task<Void, Never>?
 
     init(height: Binding<CGFloat>, onMailto: @escaping (URL) -> Void) {
         self.height = height
@@ -222,14 +224,23 @@ final class HTMLWebCoordinator: NSObject, WKNavigationDelegate {
         }
         generation += 1
         let current = generation
-        Task { @MainActor in
+        loadTask?.cancel()
+        loadTask = Task { @MainActor [weak self, weak webView] in
+            let rules: WKContentRuleList?
+            if !allowsRemote {
+                guard let compiled = await RemoteContentRules.blockRemote() else {
+                    if let self, current == self.generation { self.firstLoadEnded() }
+                    return
+                }
+                rules = compiled
+            } else {
+                rules = nil
+            }
+            guard let self, let webView, !Task.isCancelled, current == self.generation,
+                  webView.navigationDelegate === self else { return }
             let controller = webView.configuration.userContentController
             controller.removeAllContentRuleLists()
-            if !allowsRemote {
-                guard let rules = await RemoteContentRules.blockRemote() else { self.firstLoadEnded(); return }
-                controller.add(rules)
-            }
-            guard current == self.generation else { return }
+            if let rules { controller.add(rules) }
             webView.loadHTMLString(document, baseURL: nil)
         }
     }
@@ -320,13 +331,25 @@ final class HTMLWebCoordinator: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         // Make room for the first HTML layout while images and other resources finish.
-        Task { @MainActor in measure(webView) }
+        Task { @MainActor [weak self, weak webView] in
+            guard let self, let webView, webView.navigationDelegate === self else { return }
+            self.measure(webView)
+        }
     }
 
     @MainActor func firstLoadEnded() {
         guard countsAsLoading else { return }
         countsAsLoading = false
         MailPages.ended()
+    }
+
+    @MainActor func tearDown() {
+        generation += 1
+        loadTask?.cancel()
+        loadTask = nil
+        finishTask?.cancel()
+        finishTask = nil
+        firstLoadEnded()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -338,12 +361,19 @@ final class HTMLWebCoordinator: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        Task { @MainActor in
-            measure(webView)
-            firstLoadEnded()
-            // Data images and late layout can change the height once more.
-            try? await Task.sleep(for: .milliseconds(250))
-            measure(webView)
+        Task { @MainActor [weak self, weak webView] in
+            guard let self, let webView, webView.navigationDelegate === self else { return }
+            let current = self.generation
+            self.measure(webView)
+            self.firstLoadEnded()
+            self.finishTask?.cancel()
+            self.finishTask = Task { @MainActor [weak self, weak webView] in
+                // Data images and late layout can change the height once more.
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, let webView, !Task.isCancelled,
+                      current == self.generation, webView.navigationDelegate === self else { return }
+                self.measure(webView)
+            }
         }
     }
 
@@ -450,6 +480,7 @@ struct HTMLWebView: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ webView: MailWebView, coordinator: HTMLWebCoordinator) {
+        coordinator.tearDown()
         MailWebViewPool.release(webView, by: coordinator)
     }
 
@@ -488,6 +519,7 @@ struct HTMLWebView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ webView: MailWebView, coordinator: HTMLWebCoordinator) {
+        coordinator.tearDown()
         MailWebViewPool.release(webView, by: coordinator)
     }
 
@@ -519,6 +551,7 @@ enum MailWebViewPool {
     private static var parked: [MailWebView] = []
     /// A look change (a zoom step, a theme) is redrawing the window right now.
     private(set) static var isRedrawing = false
+    private static var redrawTimer: Task<Void, Never>?
 
     private struct Weak { weak var view: MailWebView? }
 
@@ -526,10 +559,13 @@ enum MailWebViewPool {
     /// shows the same mail takes over the old one's web view (already loaded, only its zoom
     /// changes) instead of loading the mail again in a new, white one.
     static func redrawing() {
-        guard !isRedrawing else { return }
         isRedrawing = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        redrawTimer?.cancel()
+        redrawTimer = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
             isRedrawing = false
+            redrawTimer = nil
             let left = parked
             parked = []
             left.forEach(give)
@@ -612,7 +648,7 @@ enum MailWebViewPool {
     }
 
     /// For tests.
-    static func empty() { ready = []; reused = 0; parked = []; shown = []; isRedrawing = false }
+    static func empty() { redrawTimer?.cancel(); redrawTimer = nil; ready = []; reused = 0; parked = []; shown = []; isRedrawing = false }
 
     /// Makes `count` views ahead of time, each with its page process started, and gets the
     /// remote-content rules ready. Called at launch for the mail open on the last screen:

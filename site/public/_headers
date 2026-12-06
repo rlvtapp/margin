@@ -1,3 +1,10 @@
+# Security headers for every response on the static site.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
 # Cache rules for the static site (Cloudflare reads this file from the built output).
 # Built files have a hash in their names, so they can be kept for a year.
 /assets/*

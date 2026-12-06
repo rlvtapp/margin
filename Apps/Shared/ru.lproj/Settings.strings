@@ -437,7 +437,9 @@
 "Show mail as" = "Показывать почту как";
 "Show this mailbox's calendar" = "Показывать календарь этого ящика";
 "Sign In Again…" = "Войти снова…";
+"Sign In…" = "Войти…";
 "Sign in again to keep getting mail. Margin asks for everything it needs at once." = "Войдите снова, чтобы продолжать получать почту. Margin запросит всё нужное за один раз.";
+"Sign in needed" = "Нужен вход";
 "Sign-in codes" = "Коды входа";
 "Signature" = "Подпись";
 "Signature %lld" = "Подпись %lld";
@@ -446,6 +448,7 @@
 "Signatures" = "Подписи";
 "Signatures can have formatting, links and pictures, and go out the way you see them. Pick another one while writing from the signature menu." = "Подписи могут содержать форматирование, ссылки и изображения и отправляются так, как вы их видите. Во время написания выберите другую в меню подписи.";
 "Signatures for all inboxes, a workspace or one inbox, with formatting and pictures." = "Подписи для всех ящиков, рабочего пространства или одного ящика, с форматированием и изображениями.";
+"Signing in in your browser…" = "Вход в браузере…";
 "Single keys" = "Одиночные клавиши";
 "Single keys and swipes for the message list." = "Одиночные клавиши и свайпы для списка сообщений.";
 "Single-key shortcuts (E, R, J, K…)" = "Однокнопочные сочетания (E, R, J, K…)";
@@ -485,6 +488,7 @@
 "Sync Now" = "Синхронизировать";
 "Sync with iCloud" = "Синхронизация с iCloud";
 "Synced %@" = "Синхронизировано %@";
+"System (%@)" = "Система (%@)";
 "Templates" = "Шаблоны";
 "Text" = "Текст";
 "Text size" = "Размер текста";

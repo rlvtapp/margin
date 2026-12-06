@@ -62,8 +62,16 @@ public final class WatchBridge: NSObject {
     fileprivate func handle(_ message: WatchMessage) {
         guard let model, let thread = SiriBridgeThreads.find(message.id, in: model) else { return }
         switch message.action {
-        case "done": Task { await model.apply(.done, to: [thread], announce: false) }
-        case "trash": Task { await model.apply(.trash, to: [thread], announce: false) }
+        case "done":
+            Task {
+                await model.apply(.done, to: [thread], announce: false)
+                await model.flushPendingChange()
+            }
+        case "trash":
+            Task {
+                await model.apply(.trash, to: [thread], announce: false)
+                await model.flushPendingChange()
+            }
         case "star": Task { await model.apply(thread.isStarred ? .unstar : .star, to: [thread], announce: false) }
         case "read": Task { await model.apply(.markRead, to: [thread], announce: false) }
         case "reply":

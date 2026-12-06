@@ -34,14 +34,23 @@ import Testing
     }
 
     /// Another ending, or another word for it, still finds a command.
-    @Test func findsDeliveriesByWhatPeopleType() async {
+    @Test func findsDeliveriesByWhatPeopleType() async throws {
         let model = MailModel(environment: .preview())
         await model.reload()
         model.applyAssistant(AssistantSettings(provider: .claudeCode, model: ""), apiKey: nil)
         let cards = try? #require(MailCommand.all(for: model).first { $0.id == "agent.cards" })
-        for query in ["find deliveries", "find delivery", "delivery", "bookings", "booking", "orders", "parcels", "calendar cards"] {
+        for query in ["find", "find deliveries", "find delivery", "find orders", "find packages", "find parcels", "find cards",
+                      "refresh deliveries", "delivery", "bookings", "booking", "orders", "parcels", "calendar cards"] {
             #expect(cards.flatMap { CommandPalette.score($0, query) } != nil, "\(query)")
         }
+        // Typing English still finds a command whose visible title is localized.
+        var localized = try #require(cards)
+        localized = MailCommand(id: localized.id, title: "Bezorgingen en boekingen zoeken", englishTitle: "Find deliveries and bookings",
+                                symbol: localized.symbol, keys: localized.keys, needsThread: localized.needsThread,
+                                needsAssistant: localized.needsAssistant, keywords: localized.keywords, run: localized.run)
+        #expect(CommandPalette.score(localized, "find") != nil)
+        #expect(CommandPalette.score(localized, "find deliveries") != nil)
+        #expect(CommandPalette.score(localized, "find orders") != nil)
         #expect(CommandPalette.score("Find deliveries and bookings", "find delivery")! < CommandPalette.score("Find deliveries and bookings", "find deliveries")!)
         // Short words stay exact: "new" doesn't find "news".
         #expect(!CommandPalette.starts("news", with: "nex"))

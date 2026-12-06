@@ -25,6 +25,8 @@
 "%@ is no longer a VIP" = "%@ artık VIP değil";
 "%@ is on now." = "%@ şu anda sürüyor.";
 "%@ isn't installed." = "%@ yüklü değil.";
+"%@ isn't signed in, so %@ took over." = "%1$@ oturum açmadığı için %2$@ devraldı.";
+"%@ isn't signed in. Sign in from Settings → AI." = "%@ oturum açmamış. Ayarlar → Yapay Zeka’dan oturum açın.";
 "%@ might come" = "%@ gelebilir";
 "%@ opened to add Margin." = "Margin’i eklemek için %@ açıldı.";
 "%@ reacted to your message" = "%@ iletinize tepki verdi";
@@ -139,6 +141,7 @@
 "Accept" = "Kabul Et";
 "Accepted" = "Kabul Edildi";
 "Accepted: %@" = "Kabul Edildi: %@";
+"Account" = "Hesap";
 "Account column" = "Hesap sütunu";
 "Accounts in the EU data center use imap.zoho.eu and smtp.zoho.eu." = "AB veri merkezindeki hesaplar imap.zoho.eu ve smtp.zoho.eu kullanır.";
 "Act on these conversations" = "Bu yazışmalarla işlem yapın";
@@ -208,6 +211,7 @@
 "Answer while you're away" = "Siz yokken yanıtla";
 "Answer “%@”" = "“%@” yanıtla";
 "Answers in Ask, drafts, summaries, rules in your words and translations." = "Ask’teki yanıtlar, taslaklar, özetler, kendi sözlerinizle yazdığınız kurallar ve çeviriler.";
+"Antigravity (Google)" = "Antigravity (Google)";
 "Any bills I still need to pay?" = "Ödemem gereken fatura var mı?";
 "App icon" = "Uygulama simgesi";
 "App password" = "Uygulamaya özel parola";
@@ -459,6 +463,7 @@
 "Everything on this page works. The switch on the AI page turns all of it off." = "Bu sayfadaki her şey çalışıyor. Yapay Zekâ sayfasındaki anahtar hepsini kapatır.";
 "Everything's handled. Enjoy the quiet." = "Her şey halledildi. Sessizliğin tadını çıkarın.";
 "Expanded" = "Genişletildi";
+"Fastest" = "En hızlı";
 "Fastest and cheapest" = "En hızlı ve en ucuz";
 "Fill in at least one condition." = "En az bir koşul girin.";
 "Filter" = "Filtrele";
@@ -466,6 +471,7 @@
 "Find in Sent Mail" = "Gönderilmiş Postalarda Bul";
 "Finding labels…" = "Etiketler bulunuyor…";
 "Finished after %lld steps." = "%lld adımda tamamlandı.";
+"First day of week" = "Haftanın ilk günü";
 "Fold" = "Daralt";
 "Folder" = "Klasör";
 "Folders" = "Klasörler";
@@ -516,6 +522,7 @@
 "Good morning" = "Günaydın";
 "Graphite" = "Grafit";
 "Green" = "Yeşil";
+"Grok (your subscription)" = "Grok (aboneliğiniz)";
 "Group your mailboxes, like Work and Personal. Pick one at the top of the sidebar, or with ⌥⌘1, ⌥⌘2…, to see only its mail. The others keep checking quietly: no alerts except sign-in codes." = "Posta kutularınızı İş ve Kişisel gibi gruplara ayırın. Yalnızca birinin postalarını görmek için kenar çubuğunun üstünden veya ⌥⌘1, ⌥⌘2… ile seçin. Diğerleri sessizce denetlenmeye devam eder: Giriş kodları dışında uyarı yok.";
 "Guests are told" = "Konuklara bildirilir";
 "Has an attachment" = "Eki var";
@@ -895,6 +902,7 @@
 "Open in browser" = "Tarayıcıda aç";
 "Open recent mail instantly" = "Yeni e-postaları anında aç";
 "Opens this message" = "Bu iletiyi açar";
+"Opens your browser to sign in with your subscription." = "Aboneliğinizle oturum açmak için tarayıcınızı açar.";
 "Optional" = "İsteğe bağlı";
 "Or write to %@." = "Ya da %@ adresine yazın.";
 "Orange" = "Turuncu";
@@ -1019,6 +1027,8 @@
 "Runs" = "Çalıştığı yer";
 "Runs Claude Code on this Mac with your own Claude sign-in. The conversation you ask about goes to Anthropic; nothing goes through Margin. Each answer takes a few seconds." = "Claude Code’u bu Mac’te kendi Claude girişinizle çalıştırır. Sorduğunuz yazışma Anthropic’e gider; hiçbir şey Margin üzerinden geçmez. Her yanıt birkaç saniye sürer.";
 "Runs Codex, from the ChatGPT app or installed on its own, on this Mac with your ChatGPT sign-in. The conversation you ask about goes to OpenAI; nothing goes through Margin. Each answer takes a few seconds." = "Codex’i (ChatGPT uygulamasından veya ayrı olarak yüklenmiş) bu Mac’te ChatGPT girişinizle çalıştırır. Sorduğunuz yazışma OpenAI’a gider; hiçbir şey Margin üzerinden geçmez. Her yanıt birkaç saniye sürer.";
+"Runs Google Antigravity (agy) on this Mac with your Google sign-in. The conversation you ask about goes to Google; nothing goes through Margin. Each answer takes a few seconds." = "Google oturumunuzla bu Mac'te Google Antigravity'yi (agy) çalıştırır. Konuşma Google'a gider; Margin'den hiçbir şey geçmez. Her yanıt birkaç saniye sürer.";
+"Runs Grok Build on this Mac with your xAI sign-in. The conversation you ask about goes to xAI; nothing goes through Margin. Each answer takes a few seconds." = "xAI oturumunuzla bu Mac'te Grok Build'i çalıştırır. Konuşma xAI'ye gider; Margin'den hiçbir şey geçmez. Her yanıt birkaç saniye sürer.";
 "Runs on Apple's on-device model. Mail never leaves this Mac." = "Apple’ın aygıt üzerindeki modelinde çalışır. Postalar bu Mac’ten asla çıkmaz.";
 "Runs on Apple's on-device model. Mail never leaves this device." = "Apple’ın aygıt üzerindeki modelinde çalışır. Postalar bu aygıttan asla çıkmaz.";
 "Runs on a model on this computer. Mail never leaves it." = "Bu bilgisayardaki bir modelde çalışır. Postalar bilgisayardan asla çıkmaz.";
@@ -1459,6 +1469,7 @@
 "Where meetings come from" = "Toplantılar nereden geliyor";
 "Whether %@ can take actions depends on the model." = "%@ ile işlem yapılıp yapılamayacağı modele bağlıdır.";
 "Which assistant and model answers" = "Hangi asistan ve model yanıt veriyor";
+"Which day starts each week in your calendar." = "Takviminizde her haftanın hangi gün başlayacağı.";
 "While writing, hold the space bar and speak. A short press is still a space." = "Yazarken boşluk tuşunu basılı tutup konuş. Kısa basış yine boşluk bırakır.";
 "While you address mail. Contacts stay on this device." = "Siz postayı adreslerken. Kişiler bu aygıtta kalır.";
 "White" = "Beyaz";
@@ -1509,6 +1520,9 @@
 "You're not going" = "Katılmıyorsun";
 "You're not going · %@ has been told" = "Katılmıyorsun · %@ bilgilendirildi";
 "Your @icloud.com address" = "@icloud.com adresin";
+"Your ChatGPT subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Bu Mac'te oturum açılmış ChatGPT aboneliğin. Teslimatları ve rezervasyonları takvimine de ekleyebilir.";
+"Your Google Antigravity CLI (agy), signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Bu Mac'te oturum açılmış Google Antigravity CLI'ınız (agy). Teslimatları ve rezervasyonları takvimine de ekleyebilir.";
+"Your Grok subscription, signed in on this Mac. Can also put deliveries and bookings on your calendar." = "Bu Mac'te oturum açılmış Grok aboneliğin. Teslimatları ve rezervasyonları takvimine de ekleyebilir.";
 "Your mail" = "Postanız";
 "Your mail and calendar are allowed on the same page. Your mail and settings stay as they are." = "Postana ve takvimine aynı sayfada izin verilir. Postaların ve ayarların olduğu gibi kalır.";
 "Your mail and settings stay as they are. If your provider uses app passwords, enter one of those." = "Postaların ve ayarların olduğu gibi kalır. Sağlayıcın uygulama parolaları kullanıyorsa onlardan birini gir.";
@@ -1533,10 +1547,12 @@
 "bills to open" = "açılacak fatura";
 /* Who wrote an assistant answer: a server or provider name */
 "by %@" = "%@ tarafından";
+"by Antigravity" = "Antigravity tarafından";
 "by ChatGPT" = "ChatGPT tarafından";
 /* Who wrote an assistant answer: a server or provider name */
 "by Claude" = "Claude tarafından";
 "by Claude Code" = "Claude Code tarafından";
+"by Grok" = "Grok tarafından";
 "code" = "kod";
 "contains" = "içerir";
 "https://" = "https://";

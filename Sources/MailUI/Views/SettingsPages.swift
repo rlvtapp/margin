@@ -182,7 +182,8 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
     var keywords: [String] {
         switch self {
         case .general: ["language", "default mail app", "email links", "mailto", "login", "startup", "launch", "privacy", "tracker", "screen sharing", "recording",
-                        "storage", "offline", "download", "disk", "saved mail", "cache"]
+                        "storage", "offline", "download", "disk", "saved mail", "cache",
+                        "first day", "week", "monday", "sunday", "calendar"]
         case .mailboxes: ["account", "add", "remove", "signature", "alias", "send as", "server", "password", "picture", "imap", "smtp", "all inboxes", "sign in"]
         case .contacts: ["people", "address book", "carddav", "microsoft", "google", "outlook", "rooms", "calendar", "suggestions"]
         case .workspaces: ["work", "personal", "group", "switch"]
@@ -198,7 +199,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .sorting: ["groups", "home", "classifier", "sort now", "bills", "travel", "people", "updates", "newsletters"]
         case .templates: ["template", "canned", "snippet", "fill-in"]
         case .shortcuts: ["keyboard", "keys", "hotkey", "swipe", "trackpad", "gesture", "hover"]
-        case .assistant: ["ai", "assistant", "turn off ai", "disable ai", "no ai", "model", "claude", "chatgpt", "gemini", "grok", "ollama",
+        case .assistant: ["ai", "assistant", "turn off ai", "disable ai", "no ai", "model", "claude", "chatgpt", "gemini", "grok", "antigravity", "agy", "ollama",
                           "apple intelligence", "api key", "summaries", "suggest", "actions"]
         case .ask: ["ai", "ask", "answer", "questions", "chat", "instructions"]
         case .permissions: ["ai", "permissions", "allow", "changes", "sending", "activity", "actions"]
@@ -850,6 +851,15 @@ struct GeneralSettings: View {
             SettingsHeader(.general)
             Section {
                 LabeledContent { LanguageSetting() } label: { SettingLabel("Language", detail: "Margin's own language, apart from the system's.") }
+                Picker(selection: Binding(get: { model.firstWeekday }, set: { model.firstWeekday = $0 })) {
+                    let systemDay = Calendar.current.standaloneWeekdaySymbols[Calendar.current.firstWeekday - 1]
+                    Text("System (\(systemDay))", tableName: "Settings").tag(0)
+                    ForEach([2, 1, 7, 3, 4, 5, 6], id: \.self) { weekday in
+                        Text(verbatim: Calendar.current.standaloneWeekdaySymbols[weekday - 1]).tag(weekday)
+                    }
+                } label: {
+                    SettingLabel("First day of week", detail: "Which day starts each week in your calendar.")
+                }
                 #if os(macOS)
                 LabeledContent {
                     let _ = model.defaultAppRevision

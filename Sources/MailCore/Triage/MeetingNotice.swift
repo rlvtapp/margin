@@ -38,7 +38,9 @@ public struct MeetingNotice: Hashable, Sendable {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
         let hosts = ["outlook.office365.com", "outlook.office.com", "outlook.live.com", "calendar.google.com"]
         for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
-            guard let url = match.url, let host = url.host()?.lowercased(), hosts.contains(where: { host.hasSuffix($0) }) else { continue }
+            guard let url = match.url, url.scheme?.lowercased() == "https",
+                  let host = url.host()?.lowercased(),
+                  hosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { continue }
             // Outlook's "change your settings" link isn't the meeting.
             if url.absoluteString.contains("path=/options") { continue }
             return url

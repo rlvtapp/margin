@@ -104,6 +104,28 @@ extension MailModel {
     nonisolated static func calendarKey(device name: String) -> String { "device:\(name)" }
     nonisolated static let remindersKey = "reminders"
 
+    /// First day of the week in the Calendar: 0 follows the system region, 1 is Sunday, 2 is
+    /// Monday, …, 7 is Saturday (`Calendar.firstWeekday`).
+    public var firstWeekday: Int {
+        get {
+            _ = calendarRevision
+            let saved = environment.defaults.integer(forKey: "calendar.firstWeekday")
+            return (1...7).contains(saved) ? saved : 0
+        }
+        set {
+            let value = (1...7).contains(newValue) ? newValue : 0
+            environment.defaults.set(value, forKey: "calendar.firstWeekday")
+            calendarRevision += 1
+        }
+    }
+
+    /// `Calendar.current` with the person's chosen first day of the week applied.
+    public var calendar: Calendar {
+        var calendar = Calendar.current
+        if firstWeekday != 0 { calendar.firstWeekday = firstWeekday }
+        return calendar
+    }
+
     /// Whether a calendar in the list is ticked.
     public func isCalendarShown(_ key: String) -> Bool { !hiddenCalendars.contains(key) }
 
@@ -144,7 +166,7 @@ extension MailModel {
         func invitation(uid: String?, title: String, start: Date) -> String? {
             uid.flatMap { invitations[Self.meetingUID($0)] } ?? invitationsByTime[Self.sameMeetingKey(title, start)]
         }
-        for account in accounts {
+        for account in calendarSources {
             for event in accountEvents[account.id] ?? [] where !event.isCancelled && event.end > start && event.start < end {
                 let key = Self.meetingUID(event.uid ?? event.id) + "|\(event.start.timeIntervalSince1970)"
                 guard seen.insert(key).inserted else { continue }
@@ -267,7 +289,7 @@ extension MailModel {
 
     /// Whether ⌘+ and ⌘− zoom the hours instead of the text: Day or Week is on screen.
     public var zoomsCalendar: Bool {
-        place == .calendar && ["day", "week"].contains(UserDefaults.standard.string(forKey: "calendarMode") ?? "")
+        place == .calendar && ["day", "week"].contains(environment.defaults.string(forKey: "calendarMode") ?? "")
     }
 
     static func sameMeetingKey(_ title: String, _ start: Date) -> String {
@@ -310,6 +332,8 @@ extension MailModel {
         await refreshDeviceCalendar(around: day, force: force)
         await refreshColleagues(around: day, force: force)
         if !force, let range = calendarEventsRange, range.contains(start), range.contains(end) { return }
+        calendarRefreshGeneration += 1
+        let generation = calendarRefreshGeneration
         var readers: [(UUID, any CalendarReading)] = []
         for account in calendarSources where usesAccountCalendar(account) {
             do {
@@ -323,7 +347,8 @@ extension MailModel {
                 if force { show(error, account: account.id) }
             }
         }
-        Self.calendarLog.info("calendar refresh: \(readers.count, privacy: .public) of \(self.accounts.count, privacy: .public) mailboxes connected")
+        guard generation == calendarRefreshGeneration else { return }
+        Self.calendarLog.info("calendar refresh: \(readers.count, privacy: .public) of \(self.calendarSources.count, privacy: .public) calendars connected")
         guard !readers.isEmpty else { return }
         let results = await withTaskGroup(of: (UUID, Result<([AccountCalendar]?, [CalendarEvent]), Error>).self) { group in
             for (id, reader) in readers {
@@ -335,6 +360,7 @@ extension MailModel {
             for await result in group { all.append(result) }
             return all
         }
+        guard generation == calendarRefreshGeneration else { return }
         for (id, result) in results {
             switch result {
             case .success(let (calendars, events)):

@@ -63,10 +63,15 @@ final class WatchStore: NSObject {
         change(&mails[index])
     }
 
-    private func send(_ message: [String: Any]) {
+    private func send(_ message: [String: String]) {
         guard let session, session.activationState == .activated else { return }
         if session.isReachable {
-            session.sendMessage(message, replyHandler: nil)
+            session.sendMessage(message, replyHandler: nil) { [weak self] _ in
+                Task { @MainActor in
+                    // Reachability dropped mid-flight: queue for when the iPhone wakes.
+                    _ = self?.session?.transferUserInfo(message)
+                }
+            }
         } else {
             // Delivered when the iPhone app next wakes.
             session.transferUserInfo(message)

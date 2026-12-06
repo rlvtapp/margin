@@ -9,11 +9,19 @@ const REDIRECTS = {
 
 export default {
 	fetch(request, env) {
-		const target = REDIRECTS[new URL(request.url).pathname];
+		let { pathname } = new URL(request.url);
+		if (pathname.startsWith("/download/") && pathname.length > 1) {
+			pathname = pathname.replace(/\/+$/, "");
+		}
+		const target = REDIRECTS[pathname];
 		if (target) {
 			return new Response(null, {
 				status: 302,
-				headers: { Location: target, "Cache-Control": "public, max-age=300" },
+				headers: {
+					Location: target,
+					"Cache-Control": "public, max-age=300",
+					"X-Content-Type-Options": "nosniff",
+				},
 			});
 		}
 		return env.ASSETS.fetch(request);

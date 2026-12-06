@@ -134,28 +134,7 @@ public actor JMAPProvider: MailProvider {
         let list = identities.first?.arguments["list"] as? [[String: Any]] ?? []
         let identity = list.first { ($0["email"] as? String)?.lowercased() == draft.from.address.lowercased() } ?? list.first
         guard let identityID = identity?["id"] as? String else { throw MailError.notSupported(String(localized: "No sending identity for this address.")) }
-        let addresses = { (list: [EmailAddress]) in list.map { ["name": $0.name ?? "", "email": $0.address] } }
-        var email: [String: Any] = [
-            "mailboxIds": [drafts: true], "keywords": ["$draft": true, "$seen": true],
-            "from": addresses([draft.from]), "to": addresses(draft.to), "cc": addresses(draft.cc), "bcc": addresses(draft.bcc),
-            "subject": draft.subject,
-            "bodyValues": ["body": ["value": draft.text]],
-            "textBody": [["partId": "body", "type": "text/plain"]],
-        ]
-        if !draft.attachments.isEmpty {
-            var parts: [[String: Any]] = []
-            for file in draft.attachments {
-                let blob = try await upload(file, session: session)
-                parts.append(["blobId": blob, "type": file.mimeType, "name": file.filename, "disposition": "attachment"])
-            }
-            email["attachments"] = parts
-        }
-        if let inReplyTo = draft.inReplyTo { email["inReplyTo"] = [inReplyTo] }
-        // A read receipt asked for (RFC 8098), in JMAP's header form (RFC 8621 §4.1.3).
-        if draft.receipts?.read == true {
-            email["header:Disposition-Notification-To:asAddresses"] = [["name": draft.from.name ?? "", "email": draft.from.address]]
-        }
-        if !draft.references.isEmpty { email["references"] = draft.references }
+        let email = try await buildEmail(draft, in: drafts, session: session)
         let responses = try await call([
             ["Email/set", ["accountId": session.accountID, "create": ["draft": email]], "c"],
             ["EmailSubmission/set", [
@@ -169,6 +148,48 @@ public actor JMAPProvider: MailProvider {
                 throw MailError.serverRejected((first["description"] as? String) ?? (first["type"] as? String) ?? "Sending failed.")
             }
         }
+    }
+
+    private func buildEmail(_ draft: Draft, in mailboxID: String, session: JMAPSession) async throws -> [String: Any] {
+        let addresses = { (list: [EmailAddress]) in list.map { ["name": $0.name ?? "", "email": $0.address] } }
+        var bodyValues: [String: Any] = ["body": ["value": draft.text.replacingOccurrences(of: "\u{FFFC}", with: "")]]
+        var email: [String: Any] = [
+            "mailboxIds": [mailboxID: true], "keywords": ["$draft": true, "$seen": true],
+            "from": addresses([draft.from]), "to": addresses(draft.to), "cc": addresses(draft.cc), "bcc": addresses(draft.bcc),
+            "subject": draft.subject,
+            "textBody": [["partId": "body", "type": "text/plain"]],
+        ]
+        if let html = draft.html {
+            bodyValues["html"] = ["value": html]
+            email["htmlBody"] = [["partId": "html", "type": "text/html"]]
+        }
+        var attachmentParts: [[String: Any]] = []
+        if let calendar = draft.calendar {
+            bodyValues["calendar"] = ["value": calendar]
+            attachmentParts.append([
+                "partId": "calendar",
+                "type": "text/calendar",
+                "name": "invite.ics",
+                "disposition": "inline",
+            ])
+        }
+        for file in draft.attachments {
+            let blob = try await upload(file, session: session)
+            if draft.html != nil, let cid = file.contentID {
+                attachmentParts.append(["blobId": blob, "type": file.mimeType, "name": file.filename, "disposition": "inline", "cid": cid])
+            } else {
+                attachmentParts.append(["blobId": blob, "type": file.mimeType, "name": file.filename, "disposition": "attachment"])
+            }
+        }
+        email["bodyValues"] = bodyValues
+        if !attachmentParts.isEmpty { email["attachments"] = attachmentParts }
+        if let inReplyTo = draft.inReplyTo { email["inReplyTo"] = [inReplyTo] }
+        // A read receipt asked for (RFC 8098), in JMAP's header form (RFC 8621 §4.1.3).
+        if draft.receipts?.read == true {
+            email["header:Disposition-Notification-To:asAddresses"] = [["name": draft.from.name ?? "", "email": draft.from.address]]
+        }
+        if !draft.references.isEmpty { email["references"] = draft.references }
+        return email
     }
 
     public func disconnect() async { session = nil }
@@ -206,13 +227,11 @@ public actor JMAPProvider: MailProvider {
     public func saveDraft(_ draft: Draft) async throws {
         let session = try await connected()
         guard let drafts = folders.first(where: { $0.role == .drafts })?.id else { throw MailError.notSupported(String(localized: "This account has no Drafts folder.")) }
-        let addresses = { (list: [EmailAddress]) in list.map { ["name": $0.name ?? "", "email": $0.address] } }
-        let email: [String: Any] = [
-            "mailboxIds": [drafts: true], "keywords": ["$draft": true, "$seen": true],
-            "from": addresses([draft.from]), "to": addresses(draft.to), "cc": addresses(draft.cc), "subject": draft.subject,
-            "bodyValues": ["body": ["value": draft.text]], "textBody": [["partId": "body", "type": "text/plain"]],
-        ]
-        _ = try await call([["Email/set", ["accountId": session.accountID, "create": ["draft": email]], "d"]])
+        let email = try await buildEmail(draft, in: drafts, session: session)
+        let responses = try await call([["Email/set", ["accountId": session.accountID, "create": ["draft": email]], "d"]])
+        if let failed = responses.first?.arguments["notCreated"] as? [String: Any], let first = failed.values.first as? [String: Any] {
+            throw MailError.serverRejected((first["description"] as? String) ?? (first["type"] as? String) ?? "Saving the draft failed.")
+        }
     }
 
     private func mailboxChange(_ arguments: [String: Any]) async throws {
@@ -228,17 +247,24 @@ public actor JMAPProvider: MailProvider {
         _ = try await mailboxes()
     }
 
+    private static let templateSegmentAllowed: CharacterSet = {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?&#%")
+        return allowed
+    }()
+
     public func attachmentData(_ attachment: AttachmentInfo, of message: MailMessage) async throws -> Data {
         if let data = attachment.data { return data }
         let session = try await connected()
         guard let blob = attachment.blobID, !session.downloadURL.isEmpty else { throw MailError.notSupported(String(localized: "This attachment can't be downloaded.")) }
-        let encode = { (value: String) in value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? value }
+        let encode = { (value: String) in value.addingPercentEncoding(withAllowedCharacters: Self.templateSegmentAllowed) ?? "" }
         let address = session.downloadURL
             .replacingOccurrences(of: "{accountId}", with: encode(session.accountID))
             .replacingOccurrences(of: "{blobId}", with: encode(blob))
             .replacingOccurrences(of: "{type}", with: encode(attachment.mimeType))
             .replacingOccurrences(of: "{name}", with: encode(attachment.filename))
         guard let url = URL(string: address) else { throw MailError.protocolViolation(String(localized: "Bad download address.")) }
+        guard JMAPSession.isAllowedURL(url, for: sessionURL) else { throw MailError.insecureConnection }
         var request = URLRequest(url: url)
         request.setValue(try await authorization(), forHTTPHeaderField: "Authorization")
         let (data, response) = try await http.data(for: request)
@@ -248,8 +274,10 @@ public actor JMAPProvider: MailProvider {
 
     /// Uploads a file and returns its blob id (RFC 8620 §6.1).
     private func upload(_ file: OutgoingAttachment, session: JMAPSession) async throws -> String {
-        let address = session.uploadURL.replacingOccurrences(of: "{accountId}", with: session.accountID)
+        let encodedAccount = session.accountID.addingPercentEncoding(withAllowedCharacters: Self.templateSegmentAllowed) ?? ""
+        let address = session.uploadURL.replacingOccurrences(of: "{accountId}", with: encodedAccount)
         guard let url = URL(string: address) else { throw MailError.notSupported(String(localized: "This server doesn't accept uploads.")) }
+        guard JMAPSession.isAllowedURL(url, for: sessionURL) else { throw MailError.insecureConnection }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue(file.mimeType, forHTTPHeaderField: "Content-Type")
@@ -293,7 +321,7 @@ public actor JMAPProvider: MailProvider {
         request.setValue(try await authorization(), forHTTPHeaderField: "Authorization")
         let (data, response) = try await http.data(for: request)
         try Self.check(response)
-        let session = try JMAPSession.parse(data)
+        let session = try JMAPSession.parse(data, sessionURL: sessionURL)
         self.session = session
         if folders.isEmpty { _ = try await mailboxes() }
         return session
@@ -301,6 +329,7 @@ public actor JMAPProvider: MailProvider {
 
     func call(_ calls: [[Any]], using capabilities: [String] = []) async throws -> [JMAPResponse] {
         let session = try await connected()
+        guard JMAPSession.isAllowedURL(session.apiURL, for: sessionURL) else { throw MailError.insecureConnection }
         var request = URLRequest(url: session.apiURL)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

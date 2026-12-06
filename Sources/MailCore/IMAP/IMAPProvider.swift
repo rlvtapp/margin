@@ -501,7 +501,9 @@ public actor IMAPProvider: MailProvider {
         Task {
             await smtp.quit()
             if filesCopy, let sent = folder(.sent) {
-                _ = try? await checkedConnection().append(to: sent.id, message: message)
+                _ = try? await self.exclusive {
+                    try await self.checkedConnection().append(to: sent.id, message: message)
+                }
             }
         }
     }
@@ -636,7 +638,9 @@ public actor IMAPProvider: MailProvider {
     }
 
     public func createMailbox(named name: String) async throws {
-        try await checkedConnection().create(name)
+        try await exclusive {
+            try await self.checkedConnection().create(name)
+        }
         _ = try await listedAgain()
     }
 
@@ -661,7 +665,9 @@ public actor IMAPProvider: MailProvider {
     /// Appends the message to Drafts with the \Draft flag (RFC 9051 §6.3.12).
     public func saveDraft(_ draft: Draft) async throws {
         guard let drafts = folder(.drafts) else { throw MailError.notSupported(String(localized: "This account has no Drafts folder.")) }
-        try await checkedConnection().append(to: drafts.id, message: MessageBuilder.build(draft), flags: "(\\Seen \\Draft)")
+        try await exclusive {
+            try await self.checkedConnection().append(to: drafts.id, message: MessageBuilder.build(draft), flags: "(\\Seen \\Draft)")
+        }
     }
 
     public func disconnect() async {
@@ -1040,7 +1046,8 @@ public actor IMAPProvider: MailProvider {
 
     static func serverFilesSent(_ host: String) -> Bool {
         let lower = host.lowercased()
-        return ["gmail.com", "googlemail.com", "office365.com", "outlook.com", "hotmail.com"].contains { lower.hasSuffix($0) }
+        return ["gmail.com", "googlemail.com", "office365.com", "outlook.com", "hotmail.com"]
+            .contains { lower == $0 || lower.hasSuffix("." + $0) }
     }
 }
 

@@ -118,6 +118,8 @@ public final class ContactPictures {
 }
 
 extension MailModel {
+    private static let pictureSession = URLSession(configuration: .ephemeral)
+
     var pictureStore: ContactPictureStore { ContactPictureStore(folder: environment.folder.appending(path: "pictures")) }
 
     /// Pictures that came with the contacts themselves (the Contacts app, vCards) are written to
@@ -157,9 +159,15 @@ extension MailModel {
         case .url(let address):
             // Straight from the address the provider gave, with no cookies or account attached.
             if let url = URL(string: address), url.scheme == "https",
-               let (data, response) = try? await URLSession(configuration: .ephemeral).data(from: url) {
-                answered = true
-                if (response as? HTTPURLResponse)?.statusCode == 200 { found = data }
+               let (data, response) = try? await Self.pictureSession.data(from: url),
+               let http = response as? HTTPURLResponse {
+                if http.statusCode == 200 {
+                    answered = true
+                    found = data
+                } else if http.statusCode != 429 && !(500...599).contains(http.statusCode) {
+                    // Don't cache 7-day misses on transient rate-limit or server errors.
+                    answered = true
+                }
             }
         case .microsoftContact, .microsoftUser:
             for account in accounts where apiAccess[account.id]?.contains(.contacts) == true && oauthProvider(of: account) == .microsoft {

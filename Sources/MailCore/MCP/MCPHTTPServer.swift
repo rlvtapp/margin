@@ -18,8 +18,11 @@ public final class MCPHTTPServer: @unchecked Sendable {
     }
 
     public func start() throws {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+            throw POSIXError(.EINVAL)
+        }
         let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: port)!)
+        parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: nwPort)
         parameters.allowLocalEndpointReuse = true
         let listener = try NWListener(using: parameters)
         listener.newConnectionHandler = { [weak self] connection in
@@ -27,13 +30,18 @@ public final class MCPHTTPServer: @unchecked Sendable {
             connection.start(queue: self.queue)
             self.read(connection, buffer: Data())
         }
-        listener.start(queue: queue)
-        self.listener = listener
+        queue.sync {
+            self.listener?.cancel()
+            listener.start(queue: self.queue)
+            self.listener = listener
+        }
     }
 
     public func stop() {
-        listener?.cancel()
-        listener = nil
+        queue.sync {
+            listener?.cancel()
+            listener = nil
+        }
     }
 
     private func read(_ connection: NWConnection, buffer: Data) {
@@ -75,7 +83,7 @@ public final class MCPHTTPServer: @unchecked Sendable {
     }
 
     static func isLocal(_ origin: String) -> Bool {
-        guard let host = URL(string: origin)?.host() else { return origin == "null" }
+        guard let host = URL(string: origin)?.host()?.lowercased() else { return false }
         return ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host)
     }
 
@@ -88,7 +96,8 @@ public final class MCPHTTPServer: @unchecked Sendable {
     /// A fresh random token for the Authorization header.
     public static func makeToken() -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        precondition(status == errSecSuccess, "SecRandomCopyBytes failed: \(status)")
         return Data(bytes).base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
@@ -96,6 +105,7 @@ public final class MCPHTTPServer: @unchecked Sendable {
 
 /// Just enough HTTP/1.1 to read one request: method, path, headers, Content-Length body.
 struct HTTPRequest {
+    static let maxBodyBytes = 4 << 20
     var method: String
     var path: String
     var headers: [String: String]
@@ -114,7 +124,13 @@ struct HTTPRequest {
             headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
         }
         self.headers = headers
-        let length = Int(headers["content-length"] ?? "0") ?? 0
+        let length: Int
+        if let rawLength = headers["content-length"] {
+            guard let parsed = Int(rawLength), parsed >= 0, parsed <= Self.maxBodyBytes else { return nil }
+            length = parsed
+        } else {
+            length = 0
+        }
         let bodyStart = end.upperBound
         guard data.count - bodyStart >= length else { return nil }
         body = data[bodyStart..<(bodyStart + length)]

@@ -198,10 +198,7 @@ struct CalendarPage: View {
     }
 
     private var monthView: some View {
-        MonthGrid(month: $month, day: $day,
-                  marked: model.daysWithEvents(from: MonthGrid.firstShown(in: month, calendar: model.calendar),
-                                               to: MonthGrid.lastShown(in: month, calendar: model.calendar)),
-                  calendar: model.calendar)
+        SidebarMonthGrid(model: model, month: $month, day: $day)
     }
 
     private var agendaView: some View {
@@ -283,6 +280,21 @@ struct CalendarPage: View {
         case .month, .agenda:
             return month.formatted(.dateTime.month(.wide).year())
         }
+    }
+}
+
+/// Isolates the sidebar month's marked-days query from `day` changes when scrolling weeks in the same month.
+private struct SidebarMonthGrid: View {
+    let model: MailModel
+    @Binding var month: Date
+    @Binding var day: Date
+
+    var body: some View {
+        let calendar = model.calendar
+        MonthGrid(month: $month, day: $day,
+                  marked: model.daysWithEvents(from: MonthGrid.firstShown(in: month, calendar: calendar),
+                                               to: MonthGrid.lastShown(in: month, calendar: calendar)),
+                  calendar: calendar)
     }
 }
 

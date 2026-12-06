@@ -6,7 +6,7 @@ import SwiftUI
 
 /// A meeting placed in a day's column: where it starts and ends that day, and which of the
 /// side-by-side lanes it takes when meetings overlap.
-struct PlacedMeeting: Identifiable {
+struct PlacedMeeting: Identifiable, Equatable {
     let item: AgendaItem
     let start: Date
     let end: Date
@@ -163,11 +163,11 @@ struct CalendarTimeline: View {
     /// down the side of every day.
     private var people: [ComparedPerson] { model.comparedPeople }
     private var sideBySide: Bool { visibleDays.count == 1 && !people.isEmpty }
-    /// While sliding, as many days again come along on each side, so the fingers only move a
-    /// picture: nothing is rebuilt until the days settle.
-    private var buffer: Int { max(visibleDays.count, 2) }
+    /// Adjacent days kept mounted on each side (a week each way in Week, two days in Day),
+    /// so starting, gliding, and finishing a swipe never builds or tears down day columns mid-motion.
+    private var buffer: Int { sideBySide ? 0 : max(visibleDays.count, 2) }
     private var days: [Date] {
-        guard slider.isSliding, let first = visibleDays.first else { return visibleDays }
+        guard buffer > 0, let first = visibleDays.first else { return visibleDays }
         let calendar = Calendar.current
         return (-buffer..<(visibleDays.count + buffer)).compactMap { calendar.date(byAdding: .day, value: $0, to: first) }
     }
@@ -177,8 +177,15 @@ struct CalendarTimeline: View {
         let first = days.first ?? calendar.startOfDay(for: Date())
         let end = calendar.date(byAdding: .day, value: days.count, to: first) ?? first
         let items = model.calendarItems(from: first, to: end)
-        let cardsByDay = Dictionary(uniqueKeysWithValues: days.map { ($0, model.liveCards(on: $0, among: items)) })
-        GeometryReader { geometry in
+        let dayData = TimelineDayData(
+            days: days,
+            visibleDays: visibleDays,
+            items: items,
+            cards: model.shownLiveCards,
+            reminders: model.isCalendarShown(MailModel.remindersKey) ? model.dueReminders : [],
+            calendar: calendar
+        )
+        return GeometryReader { geometry in
             let width = geometry.size.width
             let column = (width - gutter - trailing) / CGFloat(max(visibleDays.count, 1))
             TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -190,39 +197,53 @@ struct CalendarTimeline: View {
                     Color.clear
                         .frame(height: Look.gap(22) + 6)
                         .overlay(alignment: .top) {
-                            rolling(width: width, column: column) { allDayStrip(items, cardsByDay: cardsByDay) } gutter: { Paper.panel }
-                                // Its height stays put while the days slide (a day sliding in with
-                                // more is cut off), and eases to the new days' once they settle:
-                                // resizing mid-slide made the swipe catch.
-                                .animation(Motion.quick) { $0.frame(height: allDayHeight(items, cardsByDay: cardsByDay), alignment: .top) }
+                            rolling(width: width, column: column) { allDayStrip(dayData) } gutter: {
+                                allDayLabel.frame(maxHeight: .infinity, alignment: .top).background(Paper.panel)
+                            }
+                                // Height eases once the settled week commits (never mid-slide).
+                                .animation(Motion.quick) { $0.frame(height: allDayHeight(dayData), alignment: .top) }
                                 .clipped()
                                 .background(Paper.panel)
                                 .overlay(alignment: .bottom) { Rectangle().fill(Line.hairline).frame(height: 1) }
                         }
                         .zIndex(1)
-                    hours(items, cardsByDay: cardsByDay, now: context.date, width: width, column: column)
+                    hours(dayData, now: context.date, width: width, column: column)
                 }
             }
             .onAppear { columnWidth = column }
-            .onChange(of: column) { _, new in columnWidth = new }
+            .onChange(of: column) { _, new in
+                slider.completeImmediately()
+                columnWidth = new
+            }
         }
         #if os(macOS)
-        .background(DayScroller(start: { slider.travel = 0 }, move: slideBy, end: { settle(velocity: $0) }, step: { scrollDays($0) }))
+        .background(DayScroller(start: beginSlide, move: slideBy, end: { settle(velocity: $0) }, step: { scrollDays($0) }))
         #endif
     }
 
-    /// While sliding, the content is a day wider on each side and moves under a fixed gutter.
-    @ViewBuilder
+    /// Always wrapped in `RollingContent` with the adjacent buffer mounted when `!sideBySide`,
+    /// so `CalendarTimeline.body` never observes `slider` and swipes run as pure translations.
     private func rolling<Content: View, Gutter: View>(width: CGFloat, column: CGFloat, @ViewBuilder _ content: () -> Content,
                                                       @ViewBuilder gutter: () -> Gutter) -> some View {
-        if slider.isSliding {
-            RollingContent(slider: slider, width: width, column: column, buffer: buffer, gutterWidth: self.gutter, content: content(), gutter: gutter())
-        } else {
-            content()
-        }
+        RollingContent(slider: slider, width: width, column: column, buffer: buffer,
+                       gutterWidth: self.gutter, showsGutter: buffer > 0, content: content(), gutter: gutter())
     }
 
     // MARK: Sliding sideways
+
+    /// A new sideways swipe begins: if a previous spring was still gliding towards another week,
+    /// absorb whole columns already crossed so the new swipe starts near offset 0 with full buffer.
+    private func beginSlide() {
+        slider.cancelSpring()
+        slider.travel = 0
+        if columnWidth > 0, abs(slider.offset) >= columnWidth * 0.5 {
+            let crossed = Int((-slider.offset / columnWidth).rounded())
+            if crossed != 0 {
+                scrollDays(crossed)
+                slider.offset += CGFloat(crossed) * columnWidth
+            }
+        }
+    }
 
     /// Moves the days with the fingers; each whole column moved is a day.
     private func slideBy(_ dx: CGFloat) {
@@ -231,11 +252,7 @@ struct CalendarTimeline: View {
             return
         }
         // A swipe during the snap takes over from where the days are now.
-        slider.stopSpring()
-        if !slider.isSliding {
-            slider.heldRows = allDayRows(visibleItems)
-            slider.isSliding = true
-        }
+        slider.cancelSpring()
         // One swipe moves at most the days in view (a week, or a day): it grows heavier towards
         // that, rather than hitting a wall.
         let cap = CGFloat(visibleDays.count) * columnWidth
@@ -264,11 +281,19 @@ struct CalendarTimeline: View {
         let total = CalendarScroll.swipeDays(travel: slider.travel, speed: slider.speed, column: columnWidth, days: visibleDays.count,
                                              daysToWeekStart: visibleDays.count == 7 ? began.map { CalendarScroll.daysToWeekStart(from: $0, calendar: model.calendar) } : nil)
         let days = total - alreadyMoved
-        if days != 0 { scrollDays(days) }
-        slider.offset += CGFloat(days) * columnWidth
-        // A soft spring, run frame by frame from the speed the days were really moving, so
-        // there's no catch at the hand-over, no bounce, and a new swipe can take it over.
-        slider.springHome()
+        // Target lies inside the already-mounted buffer: glide straight there with zero view
+        // rebuilds during the spring, then commit `scrollDays` and reset `offset` atomically.
+        if abs(days) <= buffer {
+            let target = -CGFloat(days) * columnWidth
+            slider.spring(to: target) {
+                if days != 0 { scrollDays(days) }
+                slider.offset = 0
+            }
+        } else {
+            if days != 0 { scrollDays(days) }
+            slider.offset += CGFloat(days) * columnWidth
+            slider.spring(to: 0) { slider.offset = 0 }
+        }
     }
 
     // MARK: Zooming
@@ -289,26 +314,14 @@ struct CalendarTimeline: View {
     // MARK: Headings and the all-day strip
 
     private func headings(now: Date) -> some View {
-        HStack(spacing: 0) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        return HStack(spacing: 0) {
             Color.clear.frame(width: gutter, height: 1)
             ForEach(days, id: \.self) { day in
-                let isToday = Calendar.current.isDateInToday(day)
-                Button { openDay(day) } label: {
-                    HStack(spacing: 5) {
-                        Text(verbatim: day.formatted(.dateTime.weekday(.abbreviated)))
-                            .font(.system(size: Look.size(12), weight: .medium))
-                            .foregroundStyle(isToday ? accent : Ink.tertiary)
-                        Text(verbatim: "\(Calendar.current.component(.day, from: day))")
-                            .font(.system(size: Look.size(13), weight: .semibold).monospacedDigit())
-                            .foregroundStyle(isToday ? accentInk : Ink.primary)
-                            .frame(minWidth: 24, minHeight: 24)
-                            .background { if isToday { Circle().fill(accent) } }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .tip(String(localized: "Show this day", table: "Calendar"))
+                DayHeading(day: day, isToday: calendar.isDate(day, inSameDayAs: today),
+                           scale: Look.scale, openDay: openDay)
+                    .equatable()
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -335,55 +348,40 @@ struct CalendarTimeline: View {
         .padding(.bottom, 8)
     }
 
-    /// How many all-day rows the days in view need (not the ones sliding in), from one to four.
-    /// `items` covers at least those days.
-    private func allDayRows(_ items: [AgendaItem], cardsByDay: [Date: [LiveCard]] = [:]) -> Int {
-        let busiest = visibleDays.map { day in
-            items.filter { $0.isAllDay && Self.covers($0, day) }.count + model.reminders(on: day).count
-                + (cardsByDay[day] ?? model.liveCards(on: day, among: items)).filter(\.isAllDay).count
-        }.max() ?? 0
-        return max(min(busiest, 4), 1)
+    /// The all-day strip's height: the rows the visible days need.
+    private func allDayHeight(_ dayData: TimelineDayData) -> CGFloat {
+        CGFloat(dayData.visibleAllDayRows) * Look.gap(22) + 6 + (visibleDays.count > 1 ? 0 : 4)
     }
 
-    /// The all-day strip's height: the rows the days need, held as they were while sliding.
-    private func allDayHeight(_ items: [AgendaItem], cardsByDay: [Date: [LiveCard]]) -> CGFloat {
-        CGFloat(slider.heldRows ?? allDayRows(items, cardsByDay: cardsByDay)) * Look.gap(22) + 6 + (visibleDays.count > 1 ? 0 : 4)
+    private var allDayLabel: some View {
+        Text("All day", tableName: "Calendar")
+            .font(.system(size: Look.size(10), weight: .medium))
+            .foregroundStyle(Ink.quaternary)
+            .frame(width: gutter - 8, alignment: .trailing)
+            .padding(.trailing, 8)
+            .padding(.top, 3)
+            .padding(.top, visibleDays.count > 1 ? 0 : 4)
     }
 
-    /// What's on the days in view, read once (not for each day).
-    private var visibleItems: [AgendaItem] {
-        guard let first = visibleDays.first else { return [] }
-        return model.calendarItems(from: first, to: Calendar.current.date(byAdding: .day, value: visibleDays.count, to: first) ?? first)
-    }
-
-    private func allDayStrip(_ items: [AgendaItem], cardsByDay: [Date: [LiveCard]]) -> some View {
-        let allDay = days.map { day in (day, items.filter { $0.isAllDay && Self.covers($0, day) }, model.reminders(on: day)) }
-        return HStack(alignment: .top, spacing: 0) {
-            Text("All day", tableName: "Calendar")
-                .font(.system(size: Look.size(10), weight: .medium))
-                .foregroundStyle(Ink.quaternary)
-                .frame(width: gutter - 8, alignment: .trailing)
-                .padding(.trailing, 8)
-                .padding(.top, 3)
-            ForEach(allDay, id: \.0) { day, events, reminders in
-                VStack(alignment: .leading, spacing: 3) {
-                    let cards = (cardsByDay[day] ?? []).filter(\.isAllDay)
-                    let total = events.count + reminders.count + cards.count
-                    let room = total > 4 ? 3 : 4
-                    ForEach(cards.prefix(room)) { card in LiveCardChip(model: model, card: card) }
-                    ForEach(events.prefix(max(0, room - cards.count))) { item in AllDayChip(model: model, item: item) }
-                    ForEach(reminders.prefix(max(0, room - events.count - cards.count))) { reminder in
-                        ReminderChip(model: model, reminder: reminder)
-                    }
-                    if total > room {
-                        AllDayMore(model: model, day: day, count: total - room,
-                                   cards: Array(cards.dropFirst(room)),
-                                   events: Array(events.dropFirst(max(0, room - cards.count))),
-                                   reminders: Array(reminders.dropFirst(max(0, room - events.count - cards.count))))
-                    }
-                }
-                .padding(.horizontal, 2)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+    private func allDayStrip(_ dayData: TimelineDayData) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            if buffer == 0 {
+                Text("All day", tableName: "Calendar")
+                    .font(.system(size: Look.size(10), weight: .medium))
+                    .foregroundStyle(Ink.quaternary)
+                    .frame(width: gutter - 8, alignment: .trailing)
+                    .padding(.trailing, 8)
+                    .padding(.top, 3)
+            } else {
+                Color.clear.frame(width: gutter, height: 1)
+            }
+            ForEach(days, id: \.self) { day in
+                AllDayDayColumn(model: model, day: day,
+                                cards: dayData.allDayCards[day] ?? [],
+                                events: dayData.allDayEvents[day] ?? [],
+                                reminders: dayData.reminders[day] ?? [],
+                                scale: Look.scale, density: Look.density)
+                    .equatable()
             }
             if sideBySide, let day = days.first {
                 ForEach(people) { person in
@@ -416,21 +414,33 @@ struct CalendarTimeline: View {
 
     // MARK: The hours
 
-    private func hours(_ items: [AgendaItem], cardsByDay: [Date: [LiveCard]], now: Date, width: CGFloat, column: CGFloat) -> some View {
-            ScrollView {
+    private func hours(_ dayData: TimelineDayData, now: Date, width: CGFloat, column: CGFloat) -> some View {
+            let calendar = Calendar.current
+            let todayStart = calendar.startOfDay(for: now)
+            let dayColumnWidth = sideBySide ? (width - gutter - trailing) / CGFloat(1 + people.count) : column
+            let dragRange = -visibleDays.count...visibleDays.count
+            let scale = Look.scale
+            let density = Look.density
+            let showsNowInVisible = visibleDays.contains { calendar.isDate($0, inSameDayAs: todayStart) }
+            let showsNowInBuffer = showsNowInVisible || days.contains { calendar.isDate($0, inSameDayAs: todayStart) }
+            return ScrollView {
                 rolling(width: width, column: column) {
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
                         ForEach(0..<24, id: \.self) { hour in
                             HStack(alignment: .top, spacing: 0) {
-                                Text(verbatim: hour == 0 ? "" : Self.hourLabel(hour))
-                                    .font(.system(size: Look.size(10), weight: .medium).monospacedDigit())
-                                    .foregroundStyle(Ink.quaternary)
-                                    .frame(width: gutter - 8, alignment: .trailing)
-                                    .padding(.trailing, 8)
-                                    .offset(y: -6)
-                                    // The now pill sits in the same place; an hour it would cover steps aside.
-                                    .opacity(Self.covers(now: now, hour: hour, in: days) ? 0 : 1)
+                                if buffer == 0 {
+                                    Text(verbatim: hour == 0 ? "" : Self.hourLabel(hour))
+                                        .font(.system(size: Look.size(10), weight: .medium).monospacedDigit())
+                                        .foregroundStyle(Ink.quaternary)
+                                        .frame(width: gutter - 8, alignment: .trailing)
+                                        .padding(.trailing, 8)
+                                        .offset(y: -6)
+                                        // The now pill sits in the same place; an hour it would cover steps aside.
+                                        .opacity(Self.covers(now: now, hour: hour, in: visibleDays) ? 0 : 1)
+                                } else {
+                                    Color.clear.frame(width: gutter, height: 1)
+                                }
                                 Rectangle().fill(Line.hairline).frame(height: 1)
                             }
                             .frame(height: hourHeight, alignment: .top)
@@ -440,9 +450,25 @@ struct CalendarTimeline: View {
                     HStack(spacing: 0) {
                         Color.clear.frame(width: gutter)
                         ForEach(days, id: \.self) { day in
-                            self.column(PlacedMeeting.layout(items, on: day), day: day, cards: cardsByDay[day] ?? [], now: now)
-                                .overlay(alignment: .leading) { Rectangle().fill(Line.hairline).frame(width: 1) }
-                                .overlay(alignment: .trailing) { if days.count > 1 { busyBars(on: day) } }
+                            let dayStart = dayData.dayStarts[day] ?? calendar.startOfDay(for: day)
+                            let isToday = calendar.isDate(dayStart, inSameDayAs: todayStart)
+                            TimelineDayColumn(
+                                model: model,
+                                day: day,
+                                dayStart: dayStart,
+                                isWeekend: calendar.isDateInWeekend(day),
+                                todayNow: isToday ? now : nil,
+                                meetings: dayData.meetings[day] ?? [],
+                                cards: dayData.timedCards[day] ?? [],
+                                people: people,
+                                showsBusyBars: days.count > 1 && !people.isEmpty,
+                                dayWidth: dayColumnWidth,
+                                hourHeight: hourHeight,
+                                dragDayRange: dragRange,
+                                scale: scale,
+                                density: density
+                            )
+                            .equatable()
                         }
                         if sideBySide, let day = days.first {
                             ForEach(people) { person in
@@ -451,24 +477,17 @@ struct CalendarTimeline: View {
                             }
                         }
                     }
-                    // Now: a faint line across every day, the time in a pill by the hours; today's
-                    // own column has the strong line and its dot.
-                    if days.contains(where: { Calendar.current.isDateInToday($0) }) {
-                        let y = offset(of: now, on: Calendar.current.startOfDay(for: now))
+                    // Now: a faint line across every day; the pill sits in the fixed gutter when
+                    // buffered (or inline when side-by-side).
+                    if showsNowInBuffer {
+                        let y = offset(of: now, on: todayStart)
                         Rectangle().fill(accent.opacity(0.4)).frame(height: 1)
                             .padding(.leading, gutter)
                             .offset(y: y)
                             .allowsHitTesting(false)
-                        Text(verbatim: now.formatted(date: .omitted, time: .shortened))
-                            .font(.system(size: Look.size(10), weight: .semibold).monospacedDigit())
-                            .foregroundStyle(accentInk)
-                            .padding(.horizontal, 5)
-                            .frame(height: 16)
-                            .background(accent, in: Capsule())
-                            .frame(width: gutter - 3, alignment: .trailing)
-                            .offset(y: y - 8)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                        if buffer == 0 {
+                            nowPill(now: now, y: y)
+                        }
                     }
                     if sideBySide, let day = days.first {
                         ForEach(model.freeTogether(on: day, now: now), id: \.start) { slot in
@@ -480,7 +499,9 @@ struct CalendarTimeline: View {
                 .frame(height: hourHeight * 24)
                 .padding(.trailing, trailing)
                 } gutter: {
-                    hourLabels.frame(maxHeight: .infinity, alignment: .top).background(Paper.panel)
+                    hourLabels(now: now, todayStart: todayStart, showsNow: showsNowInVisible)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .background(Paper.panel)
                 }
             }
             .scrollPosition($position)
@@ -506,105 +527,41 @@ struct CalendarTimeline: View {
             }
     }
 
-    /// The hours down the left, drawn over the grid while it slides.
-    private var hourLabels: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<24, id: \.self) { hour in
-                Text(verbatim: hour == 0 ? "" : Self.hourLabel(hour))
-                    .font(.system(size: Look.size(10), weight: .medium).monospacedDigit())
-                    .foregroundStyle(Ink.quaternary)
-                    .frame(width: gutter - 8, alignment: .trailing)
-                    .offset(y: -6)
-                    .frame(width: gutter, height: hourHeight, alignment: .topLeading)
+    /// The hours down the left, drawn over the grid so they stay fixed while the days slide.
+    private func hourLabels(now: Date, todayStart: Date, showsNow: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                ForEach(0..<24, id: \.self) { hour in
+                    Text(verbatim: hour == 0 ? "" : Self.hourLabel(hour))
+                        .font(.system(size: Look.size(10), weight: .medium).monospacedDigit())
+                        .foregroundStyle(Ink.quaternary)
+                        .frame(width: gutter - 8, alignment: .trailing)
+                        .offset(y: -6)
+                        .opacity(showsNow && Self.covers(now: now, hour: hour, in: visibleDays) ? 0 : 1)
+                        .frame(width: gutter, height: hourHeight, alignment: .topLeading)
+                }
+            }
+            if showsNow {
+                nowPill(now: now, y: offset(of: now, on: todayStart))
             }
         }
     }
 
-    /// In Week: a thin bar per colleague down the right of the day, where they're busy.
-    private func busyBars(on day: Date) -> some View {
-        HStack(spacing: 2) {
-            ForEach(people) { person in
-                ZStack(alignment: .top) {
-                    ForEach(Array(model.busyTimes(of: person, on: day).enumerated()), id: \.offset) { _, busy in
-                        let top = offset(of: busy.start, on: day)
-                        Capsule()
-                            .fill(Palette.account(person.colorIndex).opacity(busy.kind == .outOfOffice ? 0.3 : busy.kind == .workingElsewhere ? 0.15 : 0.7))
-                            .frame(width: 3, height: max(offset(of: busy.end, on: day) - top, 4))
-                            .offset(y: top)
-                            .help(Text("\(person.address.displayName) is busy \(busy.start.formatted(date: .omitted, time: .shortened)) – \(busy.end.formatted(date: .omitted, time: .shortened))", tableName: "Calendar"))
-                    }
-                }
-                .frame(width: 3, alignment: .top)
-                .frame(maxHeight: .infinity, alignment: .top)
-            }
-        }
-        .padding(.trailing, 2)
+    private func nowPill(now: Date, y: CGFloat) -> some View {
+        Text(verbatim: now.formatted(date: .omitted, time: .shortened))
+            .font(.system(size: Look.size(10), weight: .semibold).monospacedDigit())
+            .foregroundStyle(accentInk)
+            .padding(.horizontal, 5)
+            .frame(height: 16)
+            .background(accent, in: Capsule())
+            .frame(width: gutter - 3, alignment: .trailing)
+            .offset(y: y - 8)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
-    private func column(_ meetings: [PlacedMeeting], day: Date, cards dayCards: [LiveCard], now: Date) -> some View {
-        GeometryReader { proxy in
-            // Room on the right for colleagues' busy bars in a week.
-            let width = proxy.size.width - 4 - (days.count > 1 ? CGFloat(people.count) * 5 : 0)
-            ZStack(alignment: .topLeading) {
-                // Weekends, and a weekday outside working hours, on quieter paper, so the
-                // shape of the week shows at a glance.
-                if Calendar.current.isDateInWeekend(day) {
-                    Paper.band.frame(width: proxy.size.width, height: hourHeight * 24).allowsHitTesting(false)
-                } else {
-                    VStack(spacing: 0) {
-                        Paper.band.frame(height: hourHeight * CGFloat(Self.workday.lowerBound))
-                        Color.clear.frame(height: hourHeight * CGFloat(Self.workday.count))
-                        Paper.band.frame(height: hourHeight * CGFloat(24 - Self.workday.upperBound))
-                    }
-                    .frame(width: proxy.size.width)
-                    .allowsHitTesting(false)
-                }
-                // Empty time: drag down it to make an event that long, or double-click for an hour.
-                NewEventSurface(day: day, hourHeight: hourHeight, width: proxy.size.width)
-                // Live cards run down the left of the day; meetings move over to make room.
-                let cards = PlacedCard.layout(dayCards.filter { !$0.isAllDay })
-                let inset = CGFloat(cards.lanes) * (LiveCardBar.width + 3)
-                ForEach(meetings) { meeting in
-                    let top = offset(of: meeting.start, on: day)
-                    let height = max(offset(of: meeting.end, on: day) - top, 18)
-                    let laneWidth = (width - inset) / CGFloat(meeting.lanes)
-                    MeetingBlock(model: model, item: meeting.item, height: height, hourHeight: hourHeight,
-                                 dayWidth: proxy.size.width, dayRange: dayRange(of: day))
-                        .frame(width: max(laneWidth - 2, 8), height: height - 2)
-                        .offset(x: inset + 2 + laneWidth * CGFloat(meeting.lane), y: top + 1)
-                }
-                ForEach(cards.bars) { placed in
-                    let top = max(offset(of: placed.start, on: day), 0)
-                    let height = min(offset(of: placed.end, on: day), hourHeight * 24) - top - 2
-                    Group {
-                        switch placed.bar {
-                        case .card(let card): LiveCardBar(model: model, card: card, height: height)
-                        case .more(let more): LiveCardStackBar(model: model, cards: more, height: height)
-                        }
-                    }
-                    .offset(x: 2 + CGFloat(placed.lane) * (LiveCardBar.width + 3), y: top + 1)
-                }
-                if Calendar.current.isDate(now, inSameDayAs: day) {
-                    HStack(spacing: 0) {
-                        Circle().fill(accent).frame(width: 7, height: 7)
-                        Rectangle().fill(accent).frame(height: 1.5)
-                    }
-                    .offset(x: -3.5, y: offset(of: now, on: day) - 3.5)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                }
-            }
-        }
-    }
-
-    /// How many columns a meeting in this day can be dragged to the left and right.
-    private func dayRange(of day: Date) -> ClosedRange<Int> {
-        let index = days.firstIndex { Calendar.current.isDate($0, inSameDayAs: day) } ?? 0
-        return -index...(days.count - 1 - index)
-    }
-
-    private func offset(of date: Date, on day: Date) -> CGFloat {
-        CGFloat(date.timeIntervalSince(Calendar.current.startOfDay(for: day)) / 3600) * hourHeight
+    private func offset(of date: Date, on dayStart: Date) -> CGFloat {
+        CGFloat(date.timeIntervalSince(dayStart) / 3600) * hourHeight
     }
 
     /// "09:00" or "9 AM", as the region writes hours.
@@ -969,6 +926,7 @@ struct MonthBoard: View {
         let byDay = Self.byDay(model.calendarItems(from: calendar.date(byAdding: .month, value: -2, to: month) ?? month,
                                             to: calendar.date(byAdding: .month, value: 3, to: month) ?? month))
         let cardsByDay = Self.cardsByDay(model.shownLiveCards, among: byDay)
+        let remindersByDay = Self.remindersByDay(model.dueReminders, shown: model.isCalendarShown(MailModel.remindersKey))
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
@@ -981,7 +939,7 @@ struct MonthBoard: View {
             }
             .padding(.bottom, 6)
             .overlay(alignment: .bottom) { Rectangle().fill(Line.hairline).frame(height: 1) }
-            MonthSheet(model: model, month: $month, byDay: byDay, cardsByDay: cardsByDay, openDay: openDay)
+            MonthSheet(model: model, month: $month, byDay: byDay, cardsByDay: cardsByDay, remindersByDay: remindersByDay, openDay: openDay)
                 .id(model.firstWeekday)
         }
         .padding(.horizontal, 12)
@@ -1029,6 +987,19 @@ struct MonthBoard: View {
         }
         return result
     }
+
+    /// Undone reminders by the day they're due (overdue ones on today), worked out once for the sheet.
+    static func remindersByDay(_ reminders: [DueReminder], shown: Bool, now: Date = Date()) -> [Date: [DueReminder]] {
+        guard shown, !reminders.isEmpty else { return [:] }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        var result: [Date: [DueReminder]] = [:]
+        for reminder in reminders where !reminder.isDone {
+            let dueDay = calendar.startOfDay(for: reminder.due)
+            result[dueDay < today ? today : dueDay, default: []].append(reminder)
+        }
+        return result
+    }
 }
 
 /// The scrolling weeks. Only this redraws while scrolling; the month changes (and the page with
@@ -1038,6 +1009,7 @@ private struct MonthSheet: View {
     @Binding var month: Date
     let byDay: [Date: [AgendaItem]]
     let cardsByDay: [Date: [LiveCard]]
+    let remindersByDay: [Date: [DueReminder]]
     let openDay: (Date) -> Void
     /// The first week in view, kept so the buttons and the scroll agree.
     @State private var topWeek: Date?
@@ -1063,7 +1035,8 @@ private struct MonthSheet: View {
             ScrollView(.vertical) {
                 LazyVStack(spacing: 0) {
                     ForEach(weeks, id: \.self) { week in
-                        MonthWeekRow(model: model, week: week, month: month, byDay: byDay, cardsByDay: cardsByDay, rowHeight: rowHeight, openDay: openDay)
+                        MonthWeekRow(model: model, week: week, month: month, byDay: byDay, cardsByDay: cardsByDay,
+                                     remindersByDay: remindersByDay, rowHeight: rowHeight, openDay: openDay)
                             .frame(height: rowHeight)
                             .id(week)
                     }
@@ -1119,6 +1092,7 @@ private struct MonthWeekRow: View {
     let month: Date
     let byDay: [Date: [AgendaItem]]
     let cardsByDay: [Date: [LiveCard]]
+    let remindersByDay: [Date: [DueReminder]]
     let rowHeight: CGFloat
     let openDay: (Date) -> Void
 
@@ -1132,6 +1106,7 @@ private struct MonthWeekRow: View {
                             inMonth: calendar.isDate(day, equalTo: month, toGranularity: .month),
                             items: byDay[dayStart] ?? [],
                             cards: cardsByDay[dayStart] ?? [],
+                            reminders: remindersByDay[dayStart] ?? [],
                             height: rowHeight) { openDay(day) }
             }
         }
@@ -1148,13 +1123,15 @@ private struct MonthDayBox: View {
     let inMonth: Bool
     let items: [AgendaItem]
     let cards: [LiveCard]
+    let reminders: [DueReminder]
     let height: CGFloat
     let open: () -> Void
     @State private var isHovered = false
 
     var body: some View {
-        let isToday = Calendar.current.isDateInToday(day)
-        let reminders = model.reminders(on: day).filter { !$0.isDone }
+        let calendar = Calendar.current
+        let isToday = calendar.isDateInToday(day)
+        let dayNumber = calendar.component(.day, from: day)
         let lineHeight = Look.gap(17)
         let room = max(0, Int((height - 34) / lineHeight))
         let total = cards.count + items.count + reminders.count
@@ -1162,9 +1139,9 @@ private struct MonthDayBox: View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 1) {
                 // The first of a month says which month, so the sheet reads as it scrolls.
-                let first = Calendar.current.component(.day, from: day) == 1
+                let first = dayNumber == 1
                 Text(verbatim: first && !isToday ? day.formatted(.dateTime.day().month(.abbreviated))
-                                                 : "\(Calendar.current.component(.day, from: day))")
+                                                 : "\(dayNumber)")
                     .font(.system(size: Look.size(12), weight: isToday || first ? .bold : .medium).monospacedDigit())
                     .foregroundStyle(isToday ? accentInk : inMonth ? Ink.primary : Ink.quaternary)
                     .padding(.horizontal, first && !isToday ? 4 : 0)
@@ -1470,24 +1447,31 @@ private struct FreeTogetherBand: View {
     }
 }
 
-/// Where a sideways swipe has the days: observed only by the layers that slide. Settling is a
-/// spring it runs itself on the display's refresh, so it can be taken over mid-way.
+/// Where a sideways swipe has the days: observed ONLY by `SlideOffset`, never by
+/// `CalendarTimeline.body`. Settling glides to the target column on the display's refresh and
+/// commits `scrollDays` only on arrival, so the entire drag and spring run with zero view rebuilds.
 @MainActor @Observable
 final class DaySlider: NSObject {
-    /// How far the days have moved, in points, short of a whole day.
+    /// How far the days have moved, in points, relative to `visibleDays`.
     var offset: CGFloat = 0
-    /// From the first sideways movement until the days settle on whole columns.
-    var isSliding = false
-    /// The all-day rows when the slide began, kept until it settles.
-    var heldRows: Int?
     /// How far this swipe has moved the days, to keep it within one week.
     @ObservationIgnored var travel: CGFloat = 0
     /// How fast the days are moving, in points a second.
     @ObservationIgnored private var velocity: CGFloat = 0
     @ObservationIgnored private var lastMove: CFTimeInterval = 0
+    @ObservationIgnored private var target: CGFloat = 0
+    @ObservationIgnored private var onFinish: (() -> Void)?
     #if os(macOS)
     @ObservationIgnored private var link: CADisplayLink?
     #endif
+
+    var isSpringing: Bool {
+        #if os(macOS)
+        link != nil
+        #else
+        onFinish != nil
+        #endif
+    }
 
     /// How fast the days were moving when the fingers lifted, in points a second.
     /// Held still before lifting: no speed at all.
@@ -1502,13 +1486,16 @@ final class DaySlider: NSObject {
         velocity = velocity * 0.4 + (dx / CGFloat(dt)) * 0.6
     }
 
-    /// Springs the offset to zero from the speed the days had.
-    func springHome() {
-        // Heading home, never faster than the spring can stop without passing it; heading
-        // away, it turns round.
-        let limit = CalendarScroll.springOmega * abs(offset)
-        if velocity * offset < 0 { velocity = max(min(velocity, limit), -limit) }
+    /// Springs `offset` to `target` from the speed the days had, then runs `onFinish` on arrival.
+    func spring(to target: CGFloat, onFinish: @escaping () -> Void) {
+        let delta = offset - target
+        // Heading towards target, never faster than the spring can stop without passing it;
+        // heading away, it turns round.
+        let limit = CalendarScroll.springOmega * abs(delta)
+        if velocity * delta < 0 { velocity = max(min(velocity, limit), -limit) }
         velocity = min(max(velocity, -3000), 3000)
+        self.target = target
+        self.onFinish = onFinish
         #if os(macOS)
         stopSpring()
         guard let screen = NSScreen.main else { finish(); return }
@@ -1516,13 +1503,26 @@ final class DaySlider: NSObject {
         link.add(to: .main, forMode: .common)
         self.link = link
         #else
-        withAnimation(.spring(response: 0.42, dampingFraction: 1)) { offset = 0 } completion: { [weak self] in
-            if self?.offset == 0 { self?.isSliding = false; self?.heldRows = nil }
+        withAnimation(.spring(response: 0.42, dampingFraction: 1)) { offset = target } completion: { [weak self] in
+            if let self, self.onFinish != nil, abs(self.offset - target) < 0.5 { self.finish() }
         }
         #endif
     }
 
-    func stopSpring() {
+    /// Stops an in-flight spring without committing its arrival callback (for a new swipe taking over).
+    func cancelSpring() {
+        stopSpring()
+        onFinish = nil
+        target = 0
+    }
+
+    /// Finishes an in-flight spring immediately (e.g., if the window resizes mid-glide).
+    func completeImmediately() {
+        guard isSpringing else { return }
+        finish()
+    }
+
+    private func stopSpring() {
         #if os(macOS)
         link?.invalidate()
         link = nil
@@ -1532,51 +1532,335 @@ final class DaySlider: NSObject {
     #if os(macOS)
     @objc private func step(_ link: CADisplayLink) {
         let dt = min(max(link.targetTimestamp - link.timestamp, 1.0 / 240), 1.0 / 30)
-        let next = CalendarScroll.springStep(offset: offset, velocity: velocity, dt: dt)
+        let next = CalendarScroll.springStep(offset: offset - target, velocity: velocity, dt: dt)
         velocity = next.velocity
         if abs(next.offset) < 0.3 && abs(next.velocity) < 6 {
             finish()
         } else {
-            offset = next.offset
+            offset = target + next.offset
         }
     }
     #endif
 
     private func finish() {
         stopSpring()
-        offset = 0
         velocity = 0
-        isSliding = false
-        heldRows = nil
+        let completion = onFinish
+        onFinish = nil
+        target = 0
+        if let completion {
+            completion()
+        } else {
+            offset = 0
+        }
     }
 }
 
-/// A layer of the grid while it slides: a day wider on each side, moved under a fixed gutter.
-/// Only this reads the offset, so each step of the fingers just moves it.
+/// One day's heading in the week header, equatable so unchanged days are skipped as weeks shift.
+private struct DayHeading: View, Equatable {
+    @Environment(\.mailAccent) private var accent
+    @Environment(\.mailAccentInk) private var accentInk
+    let day: Date
+    let isToday: Bool
+    let scale: CGFloat
+    let openDay: (Date) -> Void
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.day == rhs.day && lhs.isToday == rhs.isToday && lhs.scale == rhs.scale
+    }
+
+    var body: some View {
+        Button { openDay(day) } label: {
+            HStack(spacing: 5) {
+                Text(verbatim: day.formatted(.dateTime.weekday(.abbreviated)))
+                    .font(.system(size: Look.size(12), weight: .medium))
+                    .foregroundStyle(isToday ? accent : Ink.tertiary)
+                Text(verbatim: "\(Calendar.current.component(.day, from: day))")
+                    .font(.system(size: Look.size(13), weight: .semibold).monospacedDigit())
+                    .foregroundStyle(isToday ? accentInk : Ink.primary)
+                    .frame(minWidth: 24, minHeight: 24)
+                    .background { if isToday { Circle().fill(accent) } }
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .tip(String(localized: "Show this day", table: "Calendar"))
+    }
+}
+
+/// One day's timed column in `CalendarTimeline`, equatable so the 14 unchanged days in the 21-day
+/// buffer are skipped when a week settles and only the 7 new off-screen days are constructed.
+private struct TimelineDayColumn: View, Equatable {
+    @Environment(\.mailAccent) private var accent
+    let model: MailModel
+    let day: Date
+    let dayStart: Date
+    let isWeekend: Bool
+    /// Non-nil only for today's column, so the 60s clock tick never invalidates other days.
+    let todayNow: Date?
+    let meetings: [PlacedMeeting]
+    let cards: [LiveCard]
+    let people: [ComparedPerson]
+    let showsBusyBars: Bool
+    let dayWidth: CGFloat
+    let hourHeight: CGFloat
+    let dragDayRange: ClosedRange<Int>
+    let scale: CGFloat
+    let density: Density
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.people.isEmpty && rhs.people.isEmpty
+            && lhs.day == rhs.day && lhs.isWeekend == rhs.isWeekend && lhs.todayNow == rhs.todayNow
+            && lhs.meetings == rhs.meetings && lhs.cards == rhs.cards
+            && lhs.showsBusyBars == rhs.showsBusyBars
+            && lhs.dayWidth == rhs.dayWidth && lhs.hourHeight == rhs.hourHeight
+            && lhs.dragDayRange == rhs.dragDayRange
+            && lhs.scale == rhs.scale && lhs.density == rhs.density
+    }
+
+    var body: some View {
+        let width = dayWidth - 4 - (showsBusyBars ? CGFloat(people.count) * 5 : 0)
+        ZStack(alignment: .topLeading) {
+            if isWeekend {
+                Paper.band.frame(width: dayWidth, height: hourHeight * 24).allowsHitTesting(false)
+            } else {
+                VStack(spacing: 0) {
+                    Paper.band.frame(height: hourHeight * CGFloat(CalendarTimeline.workday.lowerBound))
+                    Color.clear.frame(height: hourHeight * CGFloat(CalendarTimeline.workday.count))
+                    Paper.band.frame(height: hourHeight * CGFloat(24 - CalendarTimeline.workday.upperBound))
+                }
+                .frame(width: dayWidth)
+                .allowsHitTesting(false)
+            }
+            NewEventSurface(day: day, hourHeight: hourHeight, width: dayWidth)
+            let placedCards = PlacedCard.layout(cards)
+            let inset = CGFloat(placedCards.lanes) * (LiveCardBar.width + 3)
+            ForEach(meetings) { meeting in
+                let top = offset(of: meeting.start)
+                let height = max(offset(of: meeting.end) - top, 18)
+                let laneWidth = (width - inset) / CGFloat(meeting.lanes)
+                MeetingBlock(model: model, item: meeting.item, height: height, hourHeight: hourHeight,
+                             dayWidth: dayWidth, dayRange: dragDayRange)
+                    .frame(width: max(laneWidth - 2, 8), height: height - 2)
+                    .offset(x: inset + 2 + laneWidth * CGFloat(meeting.lane), y: top + 1)
+            }
+            ForEach(placedCards.bars) { placed in
+                let top = max(offset(of: placed.start), 0)
+                let height = min(offset(of: placed.end), hourHeight * 24) - top - 2
+                Group {
+                    switch placed.bar {
+                    case .card(let card): LiveCardBar(model: model, card: card, height: height)
+                    case .more(let more): LiveCardStackBar(model: model, cards: more, height: height)
+                    }
+                }
+                .offset(x: 2 + CGFloat(placed.lane) * (LiveCardBar.width + 3), y: top + 1)
+            }
+            if let todayNow {
+                HStack(spacing: 0) {
+                    Circle().fill(accent).frame(width: 7, height: 7)
+                    Rectangle().fill(accent).frame(height: 1.5)
+                }
+                .offset(x: -3.5, y: offset(of: todayNow) - 3.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+        .frame(width: dayWidth, height: hourHeight * 24)
+        .overlay(alignment: .leading) { Rectangle().fill(Line.hairline).frame(width: 1) }
+        .overlay(alignment: .trailing) { if showsBusyBars { busyBars } }
+    }
+
+    private func offset(of date: Date) -> CGFloat {
+        CGFloat(date.timeIntervalSince(dayStart) / 3600) * hourHeight
+    }
+
+    private var busyBars: some View {
+        HStack(spacing: 2) {
+            ForEach(people) { person in
+                ZStack(alignment: .top) {
+                    ForEach(Array(model.busyTimes(of: person, on: day).enumerated()), id: \.offset) { _, busy in
+                        let top = offset(of: busy.start)
+                        Capsule()
+                            .fill(Palette.account(person.colorIndex).opacity(busy.kind == .outOfOffice ? 0.3 : busy.kind == .workingElsewhere ? 0.15 : 0.7))
+                            .frame(width: 3, height: max(offset(of: busy.end) - top, 4))
+                            .offset(y: top)
+                            .help(Text("\(person.address.displayName) is busy \(busy.start.formatted(date: .omitted, time: .shortened)) – \(busy.end.formatted(date: .omitted, time: .shortened))", tableName: "Calendar"))
+                    }
+                }
+                .frame(width: 3, alignment: .top)
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .padding(.trailing, 2)
+    }
+}
+
+/// A layer of the grid: `buffer` days wider on each side while sliding, moved under a fixed gutter.
+/// Only `SlideOffset` reads `slider.offset`, so each 60–120Hz step never re-evaluates `content` or `gutter`.
 private struct RollingContent<Content: View, Gutter: View>: View {
     let slider: DaySlider
     let width: CGFloat
     let column: CGFloat
-    /// Days drawn on each side of the ones in view.
+    /// Days drawn on each side of the ones in view (0 when still).
     let buffer: Int
     let gutterWidth: CGFloat
+    let showsGutter: Bool
     let content: Content
     let gutter: Gutter
 
     var body: some View {
         content
             .frame(width: width + 2 * CGFloat(buffer) * column)
-            .offset(x: -CGFloat(buffer) * column + slider.offset)
+            .modifier(SlideOffset(slider: slider, base: -CGFloat(buffer) * column))
             .frame(width: width, alignment: .leading)
             .clipped()
-            .overlay(alignment: .leading) { gutter.frame(width: gutterWidth).allowsHitTesting(false) }
+            .overlay(alignment: .leading) {
+                if showsGutter {
+                    gutter.frame(width: gutterWidth).allowsHitTesting(false)
+                }
+            }
     }
 }
 
-/// The hours' scroll position, kept without telling SwiftUI (see `CalendarTimeline.scroll`).
+/// Observes `slider.offset` in isolation so drag and spring frames only update the translation.
+private struct SlideOffset: ViewModifier {
+    let slider: DaySlider
+    let base: CGFloat
+
+    func body(content: Content) -> some View {
+        content.offset(x: base + slider.offset)
+    }
+}
+
+/// One day's column in the all-day strip, equatable so unchanged days are skipped as weeks shift.
+private struct AllDayDayColumn: View, Equatable {
+    let model: MailModel
+    let day: Date
+    let cards: [LiveCard]
+    let events: [AgendaItem]
+    let reminders: [DueReminder]
+    let scale: CGFloat
+    let density: Density
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.day == rhs.day && lhs.cards == rhs.cards && lhs.events == rhs.events
+            && lhs.reminders == rhs.reminders && lhs.scale == rhs.scale && lhs.density == rhs.density
+    }
+
+    var body: some View {
+        let total = events.count + reminders.count + cards.count
+        let room = total > 4 ? 3 : 4
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(cards.prefix(room)) { card in LiveCardChip(model: model, card: card) }
+            ForEach(events.prefix(max(0, room - cards.count))) { item in AllDayChip(model: model, item: item) }
+            ForEach(reminders.prefix(max(0, room - events.count - cards.count))) { reminder in
+                ReminderChip(model: model, reminder: reminder)
+            }
+            if total > room {
+                AllDayMore(model: model, day: day, count: total - room,
+                           cards: Array(cards.dropFirst(room)),
+                           events: Array(events.dropFirst(max(0, room - cards.count))),
+                           reminders: Array(reminders.dropFirst(max(0, room - events.count - cards.count))))
+            }
+        }
+        .padding(.horizontal, 2)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Single-pass per-day bucketing for `CalendarTimeline`: avoids O(days × items) `Calendar.current`
+/// calls and repeated `liveCards`/`reminders` scans across the 21-day sliding window.
+struct TimelineDayData {
+    let dayStarts: [Date: Date]
+    let allDayEvents: [Date: [AgendaItem]]
+    let meetings: [Date: [PlacedMeeting]]
+    let allDayCards: [Date: [LiveCard]]
+    let timedCards: [Date: [LiveCard]]
+    let reminders: [Date: [DueReminder]]
+    let visibleAllDayRows: Int
+
+    @MainActor
+    init(days: [Date], visibleDays: [Date], items: [AgendaItem], cards: [LiveCard], reminders dueReminders: [DueReminder],
+         calendar: Calendar = .current, now: Date = Date()) {
+        let bounds: [(day: Date, start: Date, end: Date)] = days.map { day in
+            let start = calendar.startOfDay(for: day)
+            let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+            return (day, start, end)
+        }
+        self.dayStarts = Dictionary(bounds.map { ($0.day, $0.start) }, uniquingKeysWith: { first, _ in first })
+        var allDayByDay: [Date: [AgendaItem]] = [:]
+        var timedByDay: [Date: [AgendaItem]] = [:]
+        if let firstStart = bounds.first?.start, let lastEnd = bounds.last?.end {
+            for item in items where item.end > firstStart && item.start < lastEnd {
+                for (day, dayStart, dayEnd) in bounds {
+                    if item.end <= dayStart { break }
+                    if item.start < dayEnd {
+                        if item.isAllDay {
+                            allDayByDay[day, default: []].append(item)
+                        } else {
+                            timedByDay[day, default: []].append(item)
+                        }
+                    }
+                }
+            }
+        }
+        var placedMeetings: [Date: [PlacedMeeting]] = [:]
+        for (day, timed) in timedByDay {
+            placedMeetings[day] = PlacedMeeting.layout(timed, on: day)
+        }
+        var remindersByDay: [Date: [DueReminder]] = [:]
+        if !dueReminders.isEmpty {
+            let today = calendar.startOfDay(for: now)
+            let dayByStart = Dictionary(bounds.map { ($0.start, $0.day) }, uniquingKeysWith: { first, _ in first })
+            for reminder in dueReminders {
+                let dueDay = calendar.startOfDay(for: reminder.due)
+                if dueDay < today && !reminder.isDone {
+                    if let todayKey = dayByStart[today] { remindersByDay[todayKey, default: []].append(reminder) }
+                } else if let dayKey = dayByStart[dueDay] {
+                    remindersByDay[dayKey, default: []].append(reminder)
+                }
+            }
+        }
+        var allDayCardsByDay: [Date: [LiveCard]] = [:]
+        var timedCardsByDay: [Date: [LiveCard]] = [:]
+        if let firstStart = bounds.first?.start, let lastEnd = bounds.last?.end, !cards.isEmpty {
+            for card in cards where card.end > firstStart && card.start < lastEnd {
+                for (day, dayStart, dayEnd) in bounds {
+                    if card.end <= dayStart { break }
+                    if card.start < dayEnd, MailModel.event(for: card, among: timedByDay[day] ?? []) == nil {
+                        if card.isAllDay {
+                            allDayCardsByDay[day, default: []].append(card)
+                        } else {
+                            timedCardsByDay[day, default: []].append(card)
+                        }
+                    }
+                }
+            }
+            for (day, dayCards) in allDayCardsByDay {
+                allDayCardsByDay[day] = dayCards.filter { !$0.isCollapsed(now: now) } + dayCards.filter { $0.isCollapsed(now: now) }
+            }
+            for (day, dayCards) in timedCardsByDay {
+                timedCardsByDay[day] = dayCards.filter { !$0.isCollapsed(now: now) } + dayCards.filter { $0.isCollapsed(now: now) }
+            }
+        }
+        self.allDayEvents = allDayByDay
+        self.meetings = placedMeetings
+        self.allDayCards = allDayCardsByDay
+        self.timedCards = timedCardsByDay
+        self.reminders = remindersByDay
+        let busiest = visibleDays.map { day in
+            (allDayByDay[day]?.count ?? 0) + (remindersByDay[day]?.count ?? 0) + (allDayCardsByDay[day]?.count ?? 0)
+        }.max() ?? 0
+        self.visibleAllDayRows = max(min(busiest, 4), 1)
+    }
+}
+
+/// The hours' scroll position and cached all-day row count, kept without telling SwiftUI (see `CalendarTimeline.scroll`).
 final class ScrollMetrics {
     var y: CGFloat = 0
     var height: CGFloat = 600
+    var allDayRows: Int = 1
 }
 
 /// "3 more" under a day's all-day row: opens what didn't fit, each as it shows on the calendar

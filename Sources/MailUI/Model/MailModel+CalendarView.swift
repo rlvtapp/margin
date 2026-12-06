@@ -160,8 +160,9 @@ extension MailModel {
         // An invitation in the mail and the same meeting in a calendar are one item. They're
         // matched by UID (as calendars write it, see `meetingUID`), else by title and start.
         let invitations = Dictionary(calendarEntries.map { (Self.meetingUID($0.id), $0.threadID) }, uniquingKeysWith: { first, _ in first })
-        let invitationsByTime = Dictionary(calendarEntries.map { (Self.sameMeetingKey($0.title, $0.start), $0.threadID) },
-                                           uniquingKeysWith: { first, _ in first })
+        let invitationsByTime = Dictionary(calendarEntries.lazy.filter { $0.finish > start && $0.start < end }
+            .map { (Self.sameMeetingKey($0.title, $0.start), $0.threadID) },
+            uniquingKeysWith: { first, _ in first })
         var shownAt = Set<String>()
         func invitation(uid: String?, title: String, start: Date) -> String? {
             uid.flatMap { invitations[Self.meetingUID($0)] } ?? invitationsByTime[Self.sameMeetingKey(title, start)]
@@ -223,8 +224,11 @@ extension MailModel {
             if case .account(let id, _) = item.source, hiddenCalendars.contains(Self.calendarKey(account: id)) { return false }
             return true
         }
-        return items.sorted { ($0.isAllDay ? 0 : 1, $0.start, $0.title) < ($1.isAllDay ? 0 : 1, $1.start, $1.title) }
-            .sorted { Calendar.current.startOfDay(for: $0.start) < Calendar.current.startOfDay(for: $1.start) }
+        let calendar = Calendar.current
+        return items
+            .map { (item: $0, day: calendar.startOfDay(for: $0.start)) }
+            .sorted { ($0.day, $0.item.isAllDay ? 0 : 1, $0.item.start, $0.item.title) < ($1.day, $1.item.isAllDay ? 0 : 1, $1.item.start, $1.item.title) }
+            .map(\.item)
     }
 
     /// A meeting's UID the same way however it arrived. Microsoft calendars give a meeting

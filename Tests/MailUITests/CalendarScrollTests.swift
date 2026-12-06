@@ -120,3 +120,107 @@ import Testing
         #expect(CalendarScroll.swipeDays(travel: -60, speed: -300, column: 100, days: 7, daysToWeekStart: weeks) == 2)
     }
 }
+
+@MainActor @Suite struct TimelineDayDataTests {
+    /// Buckets multi-day all-day events, timed meetings and reminders in one pass, and counts
+    /// `visibleAllDayRows` only from the visible days (capped at 4), ignoring busier buffer days.
+    @Test func bucketsDaysAndCountsVisibleAllDayRows() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let days = (-7..<14).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let visibleDays = Array(days[7..<14])
+        let bufferDay = days[0]
+        let day0 = visibleDays[0]
+        let day1 = visibleDays[1]
+        let day2 = visibleDays[2]
+
+        var items: [AgendaItem] = [
+            AgendaItem(id: "span", title: "Conference", start: day0, end: day2, isAllDay: true,
+                       isMine: true, repeats: false, source: .device(eventID: "span")),
+            AgendaItem(id: "single", title: "Release freeze", start: day1, end: day2, isAllDay: true,
+                       isMine: true, repeats: false, source: .device(eventID: "single")),
+            AgendaItem(id: "timed", title: "Sync", start: day0.addingTimeInterval(10 * 3600),
+                       end: day0.addingTimeInterval(11 * 3600), isAllDay: false,
+                       isMine: true, repeats: false, source: .device(eventID: "timed")),
+        ]
+        // 5 all-day events on an off-screen buffer day must not inflate visibleAllDayRows.
+        for index in 0..<5 {
+            items.append(AgendaItem(id: "buf-\(index)", title: "Buffer \(index)",
+                                    start: bufferDay, end: days[1], isAllDay: true,
+                                    isMine: true, repeats: false, source: .device(eventID: "buf-\(index)")))
+        }
+        let reminders = [
+            DueReminder(id: "r1", title: "Overdue", due: calendar.date(byAdding: .day, value: -2, to: today)!,
+                        hasTime: false, isDone: false, list: "Tasks"),
+            DueReminder(id: "r2", title: "Done", due: calendar.date(byAdding: .day, value: -2, to: today)!,
+                        hasTime: false, isDone: true, list: "Tasks"),
+        ]
+
+        let data = TimelineDayData(days: days, visibleDays: visibleDays, items: items, cards: [],
+                                   reminders: reminders, calendar: calendar, now: today)
+        #expect(data.allDayEvents[day0]?.map(\.id) == ["span"])
+        #expect(data.allDayEvents[day1]?.map(\.id) == ["span", "single"])
+        #expect(data.allDayEvents[day2] == nil)
+        #expect(data.allDayEvents[bufferDay]?.count == 5)
+        #expect(data.meetings[day0]?.map(\.id) == ["timed"])
+        #expect(data.reminders[day0]?.map(\.id) == ["r1"])
+        // day0 has 1 all-day event + 1 overdue reminder = 2; day1 has 2 all-day events = 2.
+        #expect(data.visibleAllDayRows == 2)
+    }
+
+    /// Month reminders bucketing routes undone overdue reminders to today and skips done/hidden ones.
+    @Test func monthRemindersByDayBucketsUndoneAndOverdue() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
+        let reminders = [
+            DueReminder(id: "over", title: "Overdue", due: yesterday, hasTime: false, isDone: false, list: "Tasks"),
+            DueReminder(id: "done", title: "Done", due: tomorrow, hasTime: false, isDone: true, list: "Tasks"),
+            DueReminder(id: "next", title: "Tomorrow", due: tomorrow, hasTime: false, isDone: false, list: "Tasks"),
+        ]
+        #expect(MonthBoard.remindersByDay(reminders, shown: false, now: today).isEmpty)
+        let byDay = MonthBoard.remindersByDay(reminders, shown: true, now: today)
+        #expect(byDay[today]?.map(\.id) == ["over"])
+        #expect(byDay[tomorrow]?.map(\.id) == ["next"])
+    }
+
+    /// Preparing a 21-day sliding week window with many all-day events stays well within a 16ms frame.
+    @Test func weekScrollWithManyAllDayEventsIsFast() async throws {
+        let model = MailModel(environment: .preview())
+        await model.reload()
+        let account = try #require(model.accounts.first)
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        var events: [CalendarEvent] = []
+        for index in 0..<60 {
+            let start = calendar.date(byAdding: .day, value: (index % 21) - 7, to: today)!
+            let end = calendar.date(byAdding: .day, value: (index % 4) + 1, to: start)!
+            events.append(CalendarEvent(id: "ad-\(index)", title: "All day \(index)", start: start, end: end, isAllDay: true))
+        }
+        for index in 0..<120 {
+            let day = calendar.date(byAdding: .day, value: (index % 21) - 7, to: today)!
+            let start = day.addingTimeInterval(Double(8 + (index % 10)) * 3600)
+            events.append(CalendarEvent(id: "tm-\(index)", title: "Meeting \(index)", start: start, end: start.addingTimeInterval(1800)))
+        }
+        model.calendarEvents[account.id] = events
+        let days = (-7..<14).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let visibleDays = Array(days[7..<14])
+        let first = days.first!
+        let end = calendar.date(byAdding: .day, value: days.count, to: first)!
+
+        // Warm up, then average 20 runs.
+        _ = TimelineDayData(days: days, visibleDays: visibleDays, items: model.calendarItems(from: first, to: end),
+                            cards: model.shownLiveCards, reminders: model.dueReminders, calendar: calendar, now: today)
+        let runs = 20
+        let elapsed = ContinuousClock().measure {
+            for _ in 0..<runs {
+                let items = model.calendarItems(from: first, to: end)
+                _ = TimelineDayData(days: days, visibleDays: visibleDays, items: items,
+                                    cards: model.shownLiveCards, reminders: model.dueReminders, calendar: calendar, now: today)
+            }
+        }
+        let ms = (Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15) / Double(runs)
+        #expect(ms < 16, "21-day week scroll prep took \(ms) ms")
+    }
+}

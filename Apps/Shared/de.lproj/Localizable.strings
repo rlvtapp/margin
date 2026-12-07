@@ -1676,3 +1676,5 @@
 "Not delivered to %@ yet" = "Noch nicht an %@ zugestellt";
 "Couldn't be delivered to %@" = "Konnte nicht an %@ zugestellt werden";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "Microsoft sendet Lesebestätigungen für dieses Postfach selbst. Stelle in Outlook die Lesebestätigungen auf „Fragen“ oder „Nie“, damit diese Einstellung entscheidet.";
+"Check for Calendar Card" = "Nach Kalenderkarte suchen";
+"Looking for a calendar card…" = "Kalenderkarte wird gesucht…";

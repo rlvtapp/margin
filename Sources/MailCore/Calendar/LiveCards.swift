@@ -53,6 +53,11 @@ public struct LiveCard: Codable, Hashable, Identifiable, Sendable {
     /// parcel moves to, so a carrier's mail and the shop's join on it (`isSameThing`), in
     /// whichever order they come.
     public var tracking: [String]?
+    /// The carrier's parcels shown on this card by a guess rather than a number both name: on
+    /// its day, this was the shop's only order and the carrier's only parcel from that shop
+    /// (`LiveCardInput.joinedParcels`). Set only on the card the calendar shows, so the person
+    /// can take them apart (`LiveCardApart`).
+    public var guessedParcels: [String]?
     /// The date of the mail that last set its time (put on, or an edit moving it): when one
     /// parcel's cards are joined, the newer time wins, not merely the newer mail. Nil on cards
     /// made before it was kept, which go by `asOf`.

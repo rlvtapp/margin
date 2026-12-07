@@ -477,7 +477,7 @@ extension MailModel {
         }
                 result["thread"] = thread.messages.map { message -> [String: Any] in
             let body = body(of: message, in: thread)
-            var text = String((body?.text ?? message.snippet).prefix(20_000))
+            var text = String((body.map { HTMLText.readable(text: $0.text, html: $0.html) } ?? message.snippet).prefix(20_000))
             // Mail saved before prices with raised cents were read right (€4<sup>22</sup> as
             // €422): its text is made again from the HTML.
             if let html = body?.html, HTMLText.keepingCents(html) != html { text = String(HTMLText.plain(html).prefix(20_000)) }

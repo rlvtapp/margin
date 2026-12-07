@@ -12,6 +12,10 @@ public enum LiveCardPictures {
         /// The product's page, as the mail links the picture: where it really goes
         /// (`TrackerBlocker.destination`).
         public var link: URL?
+
+        public init(name: String, url: URL, link: URL? = nil) {
+            (self.name, self.url, self.link) = (name, url, link)
+        }
     }
 
     private static let tag = try! NSRegularExpression(pattern: #"<img\b[^>]*>"#, options: [.caseInsensitive])
@@ -90,6 +94,23 @@ public enum LiveCardPictures {
             if let width = attribute("width", in: tag).flatMap({ Int($0) }), width < 24 { return nil }
             return (alt, url, links.first { $0.range.contains(range.lowerBound) }?.url)
         }
+    }
+
+    /// The poster in a ticket's mail (a cinema's or a theatre's): a web picture whose address
+    /// or description says it's one ("media.pathe.nl/movie/…/poster/lg/…"). Not every mail has
+    /// one; nil then, and no other picture stands in.
+    public static func poster(in htmls: [String]) -> URL? {
+        for html in htmls {
+            for match in tag.matches(in: html, range: NSRange(html.startIndex..., in: html)) {
+                guard let range = Range(match.range, in: html) else { continue }
+                let tag = String(html[range])
+                guard let src = attribute("src", in: tag).map(HTMLText.decodeEntities), let url = URL(string: src), url.scheme == "https" else { continue }
+                let alt = attribute("alt", in: tag).map(HTMLText.decodeEntities) ?? ""
+                let says = { (text: String) in text.range(of: #"(?i)(^|[^a-z])(poster|affiche|plakat|cartel|locandina)([^a-z]|$)"#, options: .regularExpression) != nil }
+                if says(url.path) || says(alt) { return url }
+            }
+        }
+        return nil
     }
 
     /// A picture for each name that has one, in the names' order.

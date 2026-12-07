@@ -182,3 +182,6 @@
 "You marked it done" = "完了としてマークしました";
 "You marked it not done" = "未完了としてマークしました";
 "Collected" = "受け取り済み";
+"Unjoin Parcel" = "荷物を切り離す";
+"Join Parcel Again" = "荷物を再びまとめる";
+"Package %lld" = "荷物 %lld";

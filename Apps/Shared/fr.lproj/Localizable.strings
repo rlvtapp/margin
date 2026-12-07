@@ -1676,3 +1676,5 @@
 "Not delivered to %@ yet" = "Pas encore distribué à %@";
 "Couldn't be delivered to %@" = "Distribution impossible à %@";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "Microsoft envoie lui-même les accusés de lecture de cette boîte. Dans Outlook, réglez les accusés de lecture sur « Me demander » ou « Jamais » pour que ce réglage décide.";
+"Check for Calendar Card" = "Rechercher une carte d’agenda";
+"Looking for a calendar card…" = "Recherche d’une carte d’agenda…";

@@ -182,3 +182,6 @@
 "You marked it done" = "你标记为已完成";
 "You marked it not done" = "你标记为未完成";
 "Collected" = "已取件";
+"Unjoin Parcel" = "拆分包裹";
+"Join Parcel Again" = "重新合并包裹";
+"Package %lld" = "包裹 %lld";

@@ -182,3 +182,6 @@
 "You marked it done" = "Вы отметили как выполненное";
 "You marked it not done" = "Вы отметили как невыполненное";
 "Collected" = "Получено";
+"Unjoin Parcel" = "Отделить посылку";
+"Join Parcel Again" = "Снова объединить посылку";
+"Package %lld" = "Посылка %lld";

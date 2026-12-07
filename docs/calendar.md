@@ -396,8 +396,28 @@ flight, a table booked) can sit on the calendar as live cards, made by the perso
   along from the newer mail; links and numbers from both. Mail without a company to tell the
   two apart (free mail) counts as another source under another key, so it's never written over. So the shop's mail found days later fills the
   carrier's card in, a carrier moving the parcel to another day moves the shop's card, and
-  newer mail from one never wipes what the other said. A card taken off takes its parcel's
-  other cards with it. The carrier's domain is never watched, so its other parcels don't come
+  newer mail from one never wipes what the other said. Where no number joins them (Amazon's
+  mail never names DHL's code, and DHL's never names the order), the calendar guesses only
+  when it can't be wrong in more than one way: a carrier's card whose header names the shop
+  ("Amazon" on DHL's card) joins that shop's order on the same day when that day has exactly
+  one of each, and the order has no parcel of its own yet. With as many boxes as parcels, all
+  from one carrier (two Amazon boxes, two DHL parcels from Amazon), every box is on that van
+  but which code is which box isn't known, so they show as one card: the shop's, with its
+  logo, in the carrier's window. Fewer parcels than boxes (one may come another way), or two
+  carriers, and nothing is joined. The card says it was guessed
+  (`guessedParcels`) and its menu has Unjoin Parcel, kept as the person's own event
+  (`LiveCardApart`) so the two stay apart whatever mail comes after, until Join Parcel Again.
+  Taking a guessed card off, or marking it done, does the same to its parcel.
+- **Boxes:** Amazon packs several orders into one box, and its shipping mail ("Out for
+  delivery: … and 3 more items") lists every item in it under one shipment, while naming only
+  some of the orders. Margin reads that mail itself (`LiveCardBox`, `findLiveCardBoxes`), never
+  the assistant: the items tie the box to that day's order cards, and when it's clear (an order
+  it names has a card, every card found holds only things in the box) it's kept as an event
+  (`boxOrders`). The calendar then shows the box as one card: every item once, the header and
+  bar of the furthest along, no single order's total. The guess above counts boxes, so a day
+  with one box and one DHL parcel from Amazon joins them. Taking a box's card off, or marking
+  it done, does it to each order in it on that day. A card taken
+  off takes its parcel's other cards with it. The carrier's domain is never watched, so its other parcels don't come
   to the card.
 - **Only things arranged ahead:** a card needs a date or time the mail gives for the thing
   itself (a delivery window, a departure, a booking), never when the mail was sent. Receipts

@@ -24,3 +24,25 @@ extension HTMLPriceTests {
         #expect(HTMLText.plain(html) == "€59.06")
     }
 }
+
+/// What the assistant reads of a mail: the plain part, unless the HTML says much more.
+struct ReadableTextTests {
+    @Test func aPlainPartMissingTheBookingIsReadFromTheHTML() {
+        let text = "Booking number\n\nWKFRHGG\n\nThank you for your order! You will find your ticket(s) in this email.\n\n[www.pathe.nl] http://click.pathe.nl/f/a/abc"
+        let html = """
+        <body><p>Booking number</p><p>WKFRHGG</p><p>Thank you for your order! You will find your ticket(s) in this email.</p>
+        <p>Avengers: Doomsday OV</p><p>Wednesday 16/12/26, 13:00</p><p>Expected to end at 15:51</p>
+        <a href="https://example.com/cal">Add to calendar</a><p>Pathé Schouwburgplein, Schouwburgplein 101, 3012CL Rotterdam</p>
+        <p>Auditorium 1 - Row 5 Seat 27</p></body>
+        """
+        let read = HTMLText.readable(text: text, html: html)
+        #expect(read.contains("Avengers: Doomsday") && read.contains("13:00") && read.contains("Row 5 Seat 27"))
+    }
+
+    @Test func aWholePlainPartStays() {
+        let text = "Your order 123 has shipped. It arrives Monday between 17:00 and 20:00."
+        let html = "<body><p>Your order 123 has shipped.</p><p>It arrives Monday between 17:00 and 20:00.</p><a href=\"https://shop.example/track?id=1\">Track package</a></body>"
+        #expect(HTMLText.readable(text: text, html: html) == text)
+        #expect(HTMLText.readable(text: text, html: nil) == text)
+    }
+}

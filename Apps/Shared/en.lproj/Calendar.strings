@@ -182,3 +182,6 @@
 "You marked it done" = "You marked it done";
 "You marked it not done" = "You marked it not done";
 "Collected" = "Collected";
+"Unjoin Parcel" = "Unjoin Parcel";
+"Join Parcel Again" = "Join Parcel Again";
+"Package %lld" = "Package %lld";

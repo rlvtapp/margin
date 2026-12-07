@@ -182,3 +182,6 @@
 "You marked it done" = "Segnato come fatto da te";
 "You marked it not done" = "Segnato come non fatto da te";
 "Collected" = "Ritirato";
+"Unjoin Parcel" = "Separa pacco";
+"Join Parcel Again" = "Unisci di nuovo pacco";
+"Package %lld" = "Pacco %lld";

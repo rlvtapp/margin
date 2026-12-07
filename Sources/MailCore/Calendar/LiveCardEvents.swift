@@ -78,6 +78,23 @@ public struct LiveCardEvent: Codable, Equatable, Identifiable, Sendable {
         guard isByYou, action == .edit else { return nil }
         return LiveCardLedger.fields(input)["finished"]?.bool
     }
+    /// The person's "these aren't the same parcel", when this is one: a guessed join undone.
+    public var apart: LiveCardApart? {
+        guard isByYou, action == .edit else { return nil }
+        return LiveCardApart(LiveCardLedger.fields(input))
+    }
+    /// The orders Margin found in one box (`LiveCardBox`), when this is that: shown as one card.
+    public var boxOrders: Set<String>? {
+        guard action == .edit, let orders = LiveCardLedger.fields(input)["box"]?.arrayValue else { return nil }
+        let numbers = Set(orders.compactMap(\.string).map(LiveCard.normalized).filter { !$0.isEmpty })
+        return numbers.count > 1 ? numbers : nil
+    }
+    /// Who reads boxes from the shop's mail.
+    public static let byMargin = "Margin"
+    /// The person's own change that isn't to any one card (kept apart, or joined again).
+    var isAboutJoining: Bool {
+        isByYou && action == .edit && LiveCardLedger.fields(input)["apart"] != nil
+    }
     /// The run it came from: events of one run never replace each other.
     public var run: String?
     /// `LiveCard.currentFormat` when it was made.
@@ -131,7 +148,17 @@ public enum LiveCardLedger {
             marks[card.id] = mark
             cards[index] = card
         }
+        var apart: [LiveCardApart] = []
+        var boxes: [Set<String>] = []
         for event in ordered(events) {
+            if event.isAboutJoining {
+                if let pair = event.apart { apart.append(pair) }
+                continue
+            }
+            if let box = event.boxOrders {
+                if !boxes.contains(box) { boxes.append(box) }
+                continue
+            }
             switch event.action {
             case .put:
                 guard var card = event.card else { continue }
@@ -143,9 +170,12 @@ public enum LiveCardLedger {
             case .edit:
                 guard let index = target(of: event, in: cards, calendar: calendar) else { continue }
                 // The person's own mark is about the parcel: every company's card for it.
-                let parcels = Set(cards[index].trackingNumbers)
-                let indices = event.isByYou && !parcels.isEmpty
-                    ? cards.indices.filter { $0 == index || !parcels.isDisjoint(with: cards[$0].trackingNumbers) }
+                var parcels = Set(cards[index].trackingNumbers)
+                // And a parcel guessed onto the card they saw (its numbers are among the event's).
+                if event.isByYou { parcels.formUnion(cards.flatMap(\.trackingNumbers).filter(event.references.contains)) }
+                let indices = event.isByYou
+                    ? cards.indices.filter { $0 == index || !parcels.isDisjoint(with: cards[$0].trackingNumbers)
+                        || inSameBox(cards[$0], as: cards[index], references: event.references, calendar: calendar) }
                     : [index]
                 for index in indices {
                     // What still fits is applied: an item already gone doesn't stop a new status.
@@ -166,13 +196,17 @@ public enum LiveCardLedger {
             case .remove:
                 guard let index = target(of: event, in: cards, calendar: calendar) else { continue }
                 // The parcel goes with it: a carrier's card for an order taken off isn't coming either.
-                let parcels = Set(cards[index].trackingNumbers)
-                let gone = cards[index].id
-                cards.removeAll { $0.id == gone || !parcels.isDisjoint(with: $0.trackingNumbers) }
+                // The person took off the card they saw: with a guessed parcel on it, that too
+                // (its numbers are among the event's).
+                var parcels = Set(cards[index].trackingNumbers)
+                if event.isByYou { parcels.formUnion(cards.flatMap(\.trackingNumbers).filter(event.references.contains)) }
+                let target = cards[index]
+                cards.removeAll { $0.id == target.id || !parcels.isDisjoint(with: $0.trackingNumbers)
+                    || (event.isByYou && inSameBox($0, as: target, references: event.references, calendar: calendar)) }
             }
         }
         // Each company's card moved on by its own mail; one parcel shows as one card.
-        return LiveCardInput.joinedParcels(cards, calendar: calendar).sorted { $0.start < $1.start }
+        return LiveCardInput.joinedParcels(cards, boxes: boxes, apart: apart, calendar: calendar).sorted { $0.start < $1.start }
     }
 
     /// An order's or booking's events, oldest first: how it changed, mail by mail.
@@ -229,6 +263,14 @@ public enum LiveCardLedger {
         }
     }
 
+    /// Another order of the box the person saw as one card (its order numbers are among the
+    /// event's), on that card's day: not the order's other days.
+    private static func inSameBox(_ card: LiveCard, as target: LiveCard, references: [String], calendar: Calendar) -> Bool {
+        card.id != target.id && calendar.isDate(card.start, inSameDayAs: target.start) && card.trackingNumbers.isEmpty
+            && !Set(card.allReferences).isDisjoint(with: references)
+            && LiveCardInput.company(of: card) != nil && LiveCardInput.company(of: card) == LiveCardInput.company(of: target)
+    }
+
     static func target(of event: LiveCardEvent, in cards: [LiveCard], calendar: Calendar) -> Int? {
         if let key = event.target.map(LiveCard.normalized), let index = cards.firstIndex(where: { LiveCard.normalized($0.key) == key }) {
             return index
@@ -243,7 +285,7 @@ public enum LiveCardLedger {
         return found.count == 1 ? found[0] : nil
     }
 
-    static func fields(_ value: MCPValue) -> [String: MCPValue] {
+    public static func fields(_ value: MCPValue) -> [String: MCPValue] {
         if case .object(let fields) = value { fields } else { [:] }
     }
 }

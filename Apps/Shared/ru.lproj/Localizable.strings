@@ -1676,3 +1676,5 @@
 "Not delivered to %@ yet" = "Ещё не доставлено: %@";
 "Couldn't be delivered to %@" = "Не удалось доставить: %@";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "Microsoft сам отправляет уведомления о прочтении для этого ящика. В Outlook выберите для уведомлений о прочтении «Спрашивать» или «Никогда», чтобы решала эта настройка.";
+"Check for Calendar Card" = "Проверить карточку календаря";
+"Looking for a calendar card…" = "Поиск карточки календаря…";

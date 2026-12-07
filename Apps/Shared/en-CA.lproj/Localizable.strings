@@ -62,3 +62,5 @@
 "Couldn't be delivered to %@" = "Couldn't be delivered to %@";
 "Open in Outlook" = "Open in Outlook";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides.";
+"Check for Calendar Card" = "Check for Calendar Card";
+"Looking for a calendar card…" = "Looking for a calendar card…";

@@ -1676,3 +1676,5 @@
 "Not delivered to %@ yet" = "Nog niet afgeleverd bij %@";
 "Couldn't be delivered to %@" = "Kon niet worden afgeleverd bij %@";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "Microsoft stuurt zelf leesbevestigingen voor deze mailbox. Zet in Outlook Leesbevestigingen op ‘Vragen’ of ‘Nooit’, dan beslist deze instelling.";
+"Check for Calendar Card" = "Controleren op agendakaart";
+"Looking for a calendar card…" = "Zoeken naar een agendakaart…";

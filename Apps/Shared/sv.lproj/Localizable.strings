@@ -1637,3 +1637,5 @@
 "Not delivered to %@ yet" = "Inte levererat till %@ än";
 "Couldn't be delivered to %@" = "Kunde inte levereras till %@";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "Microsoft skickar själv läskvitton för den här brevlådan. Ställ in Läskvitton på ”Fråga mig” eller ”Aldrig” i Outlook så avgör den här inställningen.";
+"Check for Calendar Card" = "Sök efter kalenderkort";
+"Looking for a calendar card…" = "Söker efter ett kalenderkort…";

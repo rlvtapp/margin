@@ -1676,3 +1676,5 @@
 "Not delivered to %@ yet" = "%@ にはまだ配信されていません";
 "Couldn't be delivered to %@" = "%@ に配信できませんでした";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "このメールボックスの開封確認は Microsoft が自分で送信します。Outlook で開封確認を「確認する」または「送信しない」にすると、この設定で決まります。";
+"Check for Calendar Card" = "カレンダーカードを確認";
+"Looking for a calendar card…" = "カレンダーカードを探しています…";

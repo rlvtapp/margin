@@ -182,3 +182,6 @@
 "You marked it done" = "완료로 표시했습니다";
 "You marked it not done" = "완료 안 됨으로 표시했습니다";
 "Collected" = "수령 완료";
+"Unjoin Parcel" = "택배 분리";
+"Join Parcel Again" = "택배 다시 합치기";
+"Package %lld" = "택배 %lld";

@@ -1676,3 +1676,5 @@
 "Not delivered to %@ yet" = "%@ 님에게 아직 전달되지 않음";
 "Couldn't be delivered to %@" = "%@ 님에게 전달할 수 없음";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "이 사서함의 읽음 확인은 Microsoft가 직접 보냅니다. Outlook에서 읽음 확인을 ‘묻기’ 또는 ‘안 함’으로 설정하면 이 설정이 결정합니다.";
+"Check for Calendar Card" = "캘린더 카드 확인";
+"Looking for a calendar card…" = "캘린더 카드를 찾는 중…";

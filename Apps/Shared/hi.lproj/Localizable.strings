@@ -1676,3 +1676,5 @@
 "Not delivered to %@ yet" = "%@ तक अभी नहीं पहुँचा";
 "Couldn't be delivered to %@" = "%@ तक नहीं पहुँचाया जा सका";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "इस मेलबॉक्स के लिए Microsoft खुद पठन रसीदें भेजता है। Outlook में पठन रसीदें “मुझसे पूछें” या “कभी नहीं” पर सेट करें, ताकि यह सेटिंग तय करे।";
+"Check for Calendar Card" = "कैलेंडर कार्ड खोजें";
+"Looking for a calendar card…" = "कैलेंडर कार्ड खोजा जा रहा है…";

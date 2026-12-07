@@ -11,15 +11,15 @@ import Testing
     static let hour: TimeInterval = 3600
 
     /// Apple's mail: the order with its items, estimated for a day.
-    static func apple(_ key: String = "apple order \(order)", day: String = "2026-12-05", tracking: [String] = [],
+    static func apple(_ key: String = "apple order \(order)", day: String = "2026-12-05", tracking: [String] = [], reference: String = order,
                       at offset: TimeInterval, conversation: String = "c-apple", status: String = "has confirmed your order",
                       current: Int = 0) throws -> LiveCardEvent {
         var arguments: [String: Any] = [
-            "key": key, "title": "iPad & Pencil", "general_title": "Apple delivery", "start": day, "reference": order, "kind": "delivery",
+            "key": key, "title": "iPad & Pencil", "general_title": "Apple delivery", "start": day, "reference": reference, "kind": "delivery",
             "watch_senders": ["apple.com"],
             "items": [["name": "iPad Air", "price": "€699"], ["name": "Apple Pencil", "price": "€149"]],
             "blocks": [
-                ["type": "header", "title": "Apple", "status": status, "subtitle": "Order \(order)"],
+                ["type": "header", "title": "Apple", "status": status, "subtitle": "Order \(reference)"],
                 ["type": "progress", "steps": ["Ordered", "Shipped", "Delivered"], "current": current],
                 ["type": "list", "rows": [["label": "iPad Air", "value": "€699"], ["label": "Apple Pencil", "value": "€149"]]],
                 ["type": "total", "label": "Total", "value": "€848"],
@@ -278,10 +278,13 @@ import Testing
     }
 
     /// Mail naming two Amazon orders doesn't say which one the parcel is: no number is added.
+    /// Only the day's guess joins it to the one Amazon order that day, and says it's a guess.
     @Test func twoAmazonOrdersInOneMailAddNothing() throws {
         let dragonfly = try Self.dragonfly(source: "402-2179800-4849941 and 403-2649913-4180313", at: 0)
         #expect(dragonfly.card?.references == nil)
-        #expect(LiveCardLedger.project([try Self.amazon(at: 0), dragonfly]).count == 2)
+        let cards = LiveCardLedger.project([try Self.amazon(at: 0), dragonfly])
+        #expect(cards.count == 1)
+        #expect(cards.first?.guessedParcels == ["AMZNL000012345678"])
     }
 
     /// Hide My Email relays ("auto-confirm_at_amazon_nl_...@icloud.com") unwrap to the shop's
@@ -297,6 +300,82 @@ import Testing
         let followUp = "shipping_update_at_amazon_nl_xyz999_111222@icloud.com"
         #expect(card.watches(from: followUp, subject: "Out for delivery today", snippet: "Arriving by 10 pm",
                              date: Self.t0.addingTimeInterval(Self.hour)))
+    }
+
+    // MARK: The day's only order and parcel
+
+    /// Neither mail names the other's number, but that day has only the one order from Apple
+    /// and the one parcel DHL brings from Apple: shown as one, marked as a guess.
+    @Test func theDaysOnlyOrderAndParcelAreJoinedByGuess() throws {
+        let cards = LiveCardLedger.project([try Self.apple(day: "2026-12-06", at: 0), try Self.dhl(at: Self.hour)])
+        #expect(cards.count == 1)
+        let card = try #require(cards.first)
+        // Apple's items, then DHL's parcel under DHL.
+        #expect(card.title == "iPad & Pencil" && Self.rows(card) == ["iPad Air", "Apple Pencil", Self.parcel])
+        #expect(card.blocks.contains(.list(title: "DHL", rows: [LiveRow(label: Self.parcel)])))
+        #expect(card.logoDomain == "apple.com")
+        #expect(card.start == LiveCardInput.date("2026-12-06T10:00:00+01:00"))
+        #expect(card.guessedParcels == [Self.parcel])
+        // Joined by a number both name: not a guess.
+        let sure = LiveCardLedger.project([try Self.apple(day: "2026-12-06", tracking: [Self.parcel], at: 0), try Self.dhl(at: Self.hour)])
+        #expect(sure.count == 1 && sure.first?.guessedParcels == nil)
+    }
+
+    /// Two orders, or two parcels, from the shop that day: which is which can't be told.
+    @Test func twoOrdersOrTwoParcelsOnTheDayAreNotGuessed() throws {
+        let order = try Self.apple(day: "2026-12-06", at: 0)
+        let other = try Self.apple("apple order W9999999999", day: "2026-12-06", reference: "W9999999999", at: 1, conversation: "c-apple-2")
+        let parcel = try Self.dhl(at: Self.hour)
+        let second = try Self.dhl(tracking: "JJD0009876543210", at: 2 * Self.hour, conversation: "c-dhl-2")
+        for events in [[order, other, parcel], [order, parcel, second]] {
+            let cards = LiveCardLedger.project(events)
+            #expect(cards.count == 3)
+            #expect(cards.allSatisfy { $0.guessedParcels == nil })
+        }
+        // Another day's parcel doesn't count.
+        let monday = try Self.dhl(start: "2026-12-07T10:00:00+01:00", end: "2026-12-07T12:00:00+01:00", tracking: "JJD0009876543210",
+                                  at: 2 * Self.hour, conversation: "c-dhl-2")
+        #expect(LiveCardLedger.project([order, parcel, monday]).count == 2)
+    }
+
+    static func joinEvent(_ card: LiveCard, _ input: [String: MCPValue], at offset: TimeInterval) -> LiveCardEvent {
+        LiveCardEvent(action: .edit, mailDate: t0.addingTimeInterval(offset), sequence: Int(offset), target: card.key,
+                      conversations: [], messages: [], references: card.allReferences, input: .object(input), by: LiveCardEvent.byYou)
+    }
+
+    /// The person says the guess is wrong: two cards again, and newer mail doesn't join them;
+    /// joined again, one card.
+    @Test func aGuessedJoinCanBeUndoneAndRedone() throws {
+        let events = [try Self.apple(day: "2026-12-06", at: 0), try Self.dhl(at: Self.hour)]
+        let joined = try #require(LiveCardLedger.project(events).first)
+        let apart = Self.joinEvent(joined, LiveCardApart(joined).input, at: 2 * Self.hour)
+        let later = try Self.dhl(at: 3 * Self.hour, conversation: "c-dhl-later", status: "is nearly there")
+        let split = LiveCardLedger.project(events + [apart, later])
+        #expect(split.count == 2)
+        #expect(split.allSatisfy { $0.guessedParcels == nil })
+        #expect(split.contains { $0.title == "iPad & Pencil" } && split.contains { $0.key == "dhl parcel \(Self.parcel)" })
+
+        var undone = apart
+        undone.replacedBy = "again"
+        let again = Self.joinEvent(joined, ["apart": .bool(false)], at: 4 * Self.hour)
+        let rejoined = LiveCardLedger.project(events + [undone, later, again])
+        #expect(rejoined.count == 1)
+        #expect(rejoined.first?.guessedParcels == [Self.parcel])
+    }
+
+    /// Taking the guessed card off takes its parcel too; marking it done marks both.
+    @Test func aGuessedCardIsRemovedAndMarkedWhole() throws {
+        let events = [try Self.apple(day: "2026-12-06", at: 0), try Self.dhl(at: Self.hour)]
+        let joined = try #require(LiveCardLedger.project(events).first)
+        let removed = LiveCardEvent(action: .remove, mailDate: Self.t0.addingTimeInterval(2 * Self.hour), sequence: 7200, target: joined.key,
+                                    conversations: [], messages: [], references: joined.allReferences,
+                                    input: .object(["key": .string(joined.key)]), by: LiveCardEvent.byYou)
+        #expect(LiveCardLedger.project(events + [removed]).isEmpty)
+
+        let done = Self.joinEvent(joined, ["key": .string(joined.key), "finished": .bool(true)], at: 2 * Self.hour)
+        let apart = Self.joinEvent(joined, LiveCardApart(joined).input, at: 3 * Self.hour)
+        let split = LiveCardLedger.project(events + [done, apart])
+        #expect(split.count == 2 && split.allSatisfy(\.isFinished))
     }
 }
 

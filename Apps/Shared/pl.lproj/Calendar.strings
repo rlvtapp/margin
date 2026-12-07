@@ -182,3 +182,6 @@
 "You marked it done" = "Oznaczono przez ciebie jako gotowe";
 "You marked it not done" = "Oznaczono przez ciebie jako niegotowe";
 "Collected" = "Odebrano";
+"Unjoin Parcel" = "Odłącz paczkę";
+"Join Parcel Again" = "Połącz paczkę ponownie";
+"Package %lld" = "Paczka %lld";

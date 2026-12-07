@@ -182,3 +182,6 @@
 "You marked it done" = "Du markerade det som klart";
 "You marked it not done" = "Du markerade det som inte klart";
 "Collected" = "Hämtat";
+"Unjoin Parcel" = "Koppla bort paket";
+"Join Parcel Again" = "Koppla ihop paket igen";
+"Package %lld" = "Paket %lld";

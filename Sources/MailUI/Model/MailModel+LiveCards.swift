@@ -205,6 +205,38 @@ extension MailModel {
                             replacing: marks)
     }
 
+    /// "Not the same parcel": a carrier's parcel the calendar guessed was this order's
+    /// (`LiveCard.guessedParcels`) goes back to its own card, and stays there.
+    public func unjoinLiveCard(_ card: LiveCard) {
+        let pair = LiveCardApart(card)
+        guard !pair.orders.isEmpty, !pair.parcels.isEmpty else { return }
+        recordLiveCardEvent(LiveCardEvent(action: .edit, mailDate: max(Date(), card.asOf), sequence: 0, target: card.key,
+                                          conversations: [], messages: [], references: card.allReferences,
+                                          input: .object(pair.input), by: LiveCardEvent.byYou))
+    }
+
+    /// A card the person took apart from another (either half), so they can put it back.
+    public func isLiveCardUnjoinedByYou(_ card: LiveCard) -> Bool { !liveCardUnjoins(card).isEmpty }
+
+    /// Puts back what was taken apart: the unjoins kept, marked replaced, and the calendar
+    /// guesses again.
+    public func joinLiveCardAgain(_ card: LiveCard) {
+        let unjoins = liveCardUnjoins(card).map(\.id)
+        guard !unjoins.isEmpty else { return }
+        recordLiveCardEvent(LiveCardEvent(action: .edit, mailDate: max(Date(), card.asOf), sequence: 0, target: card.key,
+                                          conversations: [], messages: [], references: card.allReferences,
+                                          input: .object(["apart": .bool(false)]), by: LiveCardEvent.byYou),
+                            replacing: unjoins)
+    }
+
+    private func liveCardUnjoins(_ card: LiveCard) -> [LiveCardEvent] {
+        let numbers = Set(card.allReferences)
+        return LiveCardLedger.ordered(liveCardEvents).filter { event in
+            guard let pair = event.apart else { return false }
+            return !pair.parcels.isDisjoint(with: numbers) || !pair.orders.isDisjoint(with: numbers)
+        }
+    }
+
     /// Whether the person ticked this card off themselves (and so can take it back).
     public func isLiveCardMarkedByYou(_ card: LiveCard) -> Bool { !liveCardMarks(card).isEmpty }
 
@@ -313,13 +345,57 @@ extension MailModel {
         let seen = liveCardSeen
         // Read into events before: replayed, never sent again.
         let read = LiveCardLedger.readMessages(liveCardEvents)
-        return inboxThreads(nil).filter { thread in
+        // Asked for by hand: first, whatever group, folder or earlier look.
+        var asked: [MailThread] = []
+        for thread in inboxThreads(nil) + folder + visibleThreads
+        where liveCardRechecks.contains(thread.id) && !asked.contains(where: { $0.id == thread.id }) {
+            asked.append(thread)
+        }
+        return asked + inboxThreads(nil).filter { thread in
+            !liveCardRechecks.contains(thread.id) &&
             thread.date > now.addingTimeInterval(-14 * 86_400) && isVisible(thread)
                 && Self.isCardGroup(group(of: thread)) && !known.contains(thread.id)
                 // A real invitation is an event already, not a card.
                 && invite(in: thread) == nil
                 && thread.date > seen[thread.id] ?? .distantPast
                 && !thread.messages.allSatisfy { read.contains($0.id) }
+        }
+    }
+
+    /// The boxes in the shop mail of cards still to come (`LiveCardBox`): Amazon's "Out for
+    /// delivery" lists everything in one box, several orders, and the calendar shows them as
+    /// one card. Read here on the device, not by the assistant, each mail once; kept as an event
+    /// so a replay keeps it.
+    func findLiveCardBoxes() async {
+        let soon = Date().addingTimeInterval(-86_400)
+        let cards = liveCards.filter { $0.end > soon && !($0.items ?? []).isEmpty }
+        let conversations = Set(cards.flatMap(\.conversations))
+        guard !conversations.isEmpty else { return }
+        // The mail is named in the event's input, not its messages: an event from the same mail
+        // would take the place of the assistant's reading of it (`LiveCardLedger.adding`).
+        let read = Set(liveCardEvents.compactMap { LiveCardLedger.fields($0.input)["box_mail"]?.string })
+        // The cards as they'd be without boxes, so a box isn't found again in its own card.
+        var unboxed: [LiveCard]?
+        var seen = Set<String>()
+        let threads = (inboxThreads(nil) + folder + visibleThreads).filter { conversations.contains($0.id) && seen.insert($0.id).inserted }
+        for thread in threads {
+            let fresh = thread.messages.filter { !read.contains($0.id) }
+            guard !fresh.isEmpty else { continue }
+            await loadAllBodies(of: thread)
+            for message in fresh {
+                guard let mail = body(of: message, in: thread), let box = LiveCardBox.read(text: mail.text, html: mail.html ?? "") else { continue }
+                let cards = unboxed ?? LiveCardLedger.project(liveCardEvents.filter { $0.boxOrders == nil })
+                unboxed = cards
+                guard let members = box.members(in: cards) else { continue }
+                let orders = LiveCardBox.orders(of: members)
+                // Already one card.
+                if liveCardEvents.contains(where: { $0.replacedBy == nil && $0.boxOrders == Set(orders) }) { continue }
+                recordLiveCardEvent(LiveCardEvent(action: .edit, mailDate: message.date, sequence: 0, target: members[0].key,
+                                                  conversations: [thread.id], messages: [], references: orders,
+                                                  input: .object(["box": .array(orders.map(MCPValue.string)), "shipment": .string(box.shipment),
+                                                                  "box_mail": .string(message.id)]),
+                                                  by: LiveCardEvent.byMargin, run: "box-\(box.shipment)"))
+            }
         }
     }
 
@@ -331,6 +407,7 @@ extension MailModel {
     func refreshLiveCards() async {
         guard makesLiveCards else { return }
         fillInLogos()
+        await findLiveCardBoxes()
         if liveCardRefresh != nil { liveCardsAgain = true; return }
         let choices = actionChoices().filter { !$0.model.isCompact }
         guard agentTask == nil, canAskAgent, !choices.isEmpty else { return }
@@ -383,7 +460,7 @@ extension MailModel {
         if rebuilt { saveLiveCards(cards) }
         // Mail an update job reads already isn't sent again as a new card in the same pass.
         let updating = Set(orders.flatMap { $0.threads.prefix(3).map(\.id) })
-        let candidates = Array(cardCandidates().filter { !updating.contains($0.id) }.prefix(3))
+        let candidates = Array(cardCandidates().filter { !updating.contains($0.id) || liveCardRechecks.contains($0.id) }.prefix(3))
         // Marked as looked at only once the run gets through, so mail a failed run (signed out,
         // timed out, busy) didn't get to is tried again on the next pass.
         var newCardJob: Int?
@@ -462,6 +539,49 @@ extension MailModel {
         var seen = liveCardSeen
         for thread in threads { seen[thread.id] = thread.date }
         liveCardSeen = seen
+        liveCardRechecks.subtract(threads.map(\.id))
+    }
+
+    /// A ticket's poster for its card: the one in its mail when the person shows that sender's
+    /// pictures, or else the film's, from Wikipedia (`FilmPoster`). Nil for other cards.
+    func liveCardPoster(_ card: LiveCard) async -> URL? {
+        guard card.kind == "ticket" else { return nil }
+        let key = card.id + "|" + card.title
+        if liveCardPostersAsked.contains(key) { return liveCardPosters[key] }
+        liveCardPostersAsked.insert(key)
+        var htmls: [String] = []
+        var trusted = false
+        for id in liveCardOwnConversationIDs(card) {
+            guard let thread = await invitationThread(id) else { continue }
+            await loadAllBodies(of: thread)
+            let mine = myAddresses(for: thread)
+            trusted = trusted || thread.messages.contains { !mine.contains($0.from.address.lowercased()) && trustsPictures(from: $0.from) }
+            htmls += thread.messages.compactMap { body(of: $0, in: thread)?.html }
+        }
+        let found: URL?
+        if trusted, let poster = LiveCardPictures.poster(in: htmls) { found = poster } else { found = await filmPoster(card) }
+        liveCardPosters[key] = found
+        return found
+    }
+
+    /// The film's poster from Wikipedia, for a ticket card: by its title, asked once a run.
+    func filmPoster(_ card: LiveCard) async -> URL? {
+        guard card.kind == "ticket", !environment.isPreview else { return nil }
+        let title = FilmPoster.filmTitle(card.title(.contents))
+        if filmPostersAsked.contains(title) { return filmPosters[title] }
+        filmPostersAsked.insert(title)
+        let found = await FilmPoster.lookUp(title)
+        filmPosters[title] = found
+        return found
+    }
+
+    /// The person's "Check for Calendar Card": the conversation goes to the assistant again on
+    /// the next pass, now, as new mail would (a ticket whose first look found nothing, mail
+    /// sorted somewhere else).
+    func recheckLiveCard(_ thread: MailThread) {
+        liveCardRechecks.insert(thread.id)
+        notice = Notice(text: String(localized: "Looking for a calendar card…"))
+        Task { await refreshLiveCards() }
     }
 
     /// Cards made before they had a company (or whose mail wasn't loaded then) get one from

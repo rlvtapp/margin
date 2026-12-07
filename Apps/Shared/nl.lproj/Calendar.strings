@@ -182,3 +182,6 @@
 "You marked it done" = "Door jou als klaar gemarkeerd";
 "You marked it not done" = "Door jou als niet klaar gemarkeerd";
 "Collected" = "Opgehaald";
+"Unjoin Parcel" = "Pakket loskoppelen";
+"Join Parcel Again" = "Pakket weer koppelen";
+"Package %lld" = "Pakket %lld";

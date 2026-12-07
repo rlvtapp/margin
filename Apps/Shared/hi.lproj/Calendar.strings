@@ -182,3 +182,6 @@
 "You marked it done" = "आपने पूरा हुआ चिह्नित किया";
 "You marked it not done" = "आपने पूरा नहीं हुआ चिह्नित किया";
 "Collected" = "ले लिया";
+"Unjoin Parcel" = "पैकेज अलग करें";
+"Join Parcel Again" = "पैकेज फिर से जोड़ें";
+"Package %lld" = "पैकेज %lld";

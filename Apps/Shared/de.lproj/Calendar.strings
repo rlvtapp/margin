@@ -182,3 +182,6 @@
 "You marked it done" = "Von dir als erledigt markiert";
 "You marked it not done" = "Von dir als nicht erledigt markiert";
 "Collected" = "Abgeholt";
+"Unjoin Parcel" = "Sendung trennen";
+"Join Parcel Again" = "Sendung wieder verbinden";
+"Package %lld" = "Paket %lld";

@@ -2,3 +2,6 @@
 "Cancelled by %@" = "Cancelled by %@";
 "Couldn't answer “%@”: its account isn't in Margin anymore." = "Couldn't answer “%@”: its account isn't in Margin anymore.";
 "Couldn't answer “%@”: the account's calendar can't be reached." = "Couldn't answer “%@”: the account's calendar can't be reached.";
+"Unjoin Parcel" = "Unjoin Parcel";
+"Join Parcel Again" = "Join Parcel Again";
+"Package %lld" = "Package %lld";

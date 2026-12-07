@@ -182,3 +182,6 @@
 "You marked it done" = "Tamamlandı olarak işaretledin";
 "You marked it not done" = "Tamamlanmadı olarak işaretledin";
 "Collected" = "Teslim alındı";
+"Unjoin Parcel" = "Paketi ayır";
+"Join Parcel Again" = "Paketi yeniden birleştir";
+"Package %lld" = "Paket %lld";

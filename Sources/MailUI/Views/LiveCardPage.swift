@@ -237,6 +237,14 @@ struct LiveCardPage: View {
         for thread in found { await model.loadAllBodies(of: thread) }
         let htmls = found.flatMap { thread in thread.messages.compactMap { model.body(of: $0, in: thread)?.html } }
         pictures = LiveCardPictures.pictures(for: card.itemNames, in: htmls)
+        // A ticket's poster, when its mail has one: what's on, as an item's picture is.
+        if pictures.isEmpty, let poster = LiveCardPictures.poster(in: htmls) {
+            pictures = [LiveCardPictures.Picture(name: card.title(.contents), url: poster, link: nil)]
+        } else if pictures.isEmpty, let poster = await model.filmPoster(card) {
+            // From Wikipedia, not the sender: loading it tells the sender nothing.
+            pictures = [LiveCardPictures.Picture(name: card.title(.contents), url: poster, link: nil)]
+            loadsPictures = true
+        }
         // By the names the rows show, which can differ a little from the items' own.
         productLinks = LiveCardPictures.productLinks(for: card.rowLabels, in: htmls)
     }

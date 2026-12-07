@@ -243,6 +243,20 @@ public enum HTMLText {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// The mail's text for reading it whole: its plain part, unless that leaves out what the
+    /// HTML says (Pathé's plain part has the booking number but not the film, the day or the
+    /// seat), then the HTML's. Words, not length: an HTML's links and buttons make it longer
+    /// without saying more.
+    public static func readable(text: String, html: String?) -> String {
+        guard let html, !html.isEmpty else { return text }
+        let fromHTML = plain(keepingCents(html))
+        func words(_ string: String) -> Set<String> {
+            let noLinks = string.replacingOccurrences(of: #"\S*(?:https?://|www\.)\S*"#, with: " ", options: [.regularExpression, .caseInsensitive])
+            return Set(noLinks.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count >= 3 }.map(String.init))
+        }
+        return words(fromHTML).subtracting(words(text)).count >= 12 ? fromHTML : text
+    }
+
     private static let centsExpression = try! NSRegularExpression(
         pattern: #"(\d)((?:\s*(?:<[^>]*>|[.,])){0,6}?)\s*(?:<sup\b[^>]*>|<span\b[^>]*(?:vertical-align\s*:\s*(?:super|top|text-top)|class\s*=\s*["'][^"']*fraction)[^>]*>)\s*(\d{2})\s*</(?:sup|span)>"#,
         options: .caseInsensitive)

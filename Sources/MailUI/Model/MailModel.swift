@@ -736,6 +736,13 @@ public final class MailModel {
     var liveCardDatabaseStore: LiveCardEventStore?
     /// Orders and Travel mail already looked at for a new card, loaded on first use.
     var liveCardSeenStore: [String: Date]?
+    /// Conversations the person asked to be looked at again for a card (`recheckLiveCard`).
+    var liveCardRechecks: Set<String> = []
+    /// Posters found for ticket cards, by card and title (`liveCardPoster`); asked once a run.
+    var liveCardPosters: [String: URL] = [:]
+    var liveCardPostersAsked: Set<String> = []
+    var filmPosters: [String: URL] = [:]
+    var filmPostersAsked: Set<String> = []
     var liveCardRefresh: Task<Void, Never>?
     /// New mail came while cards were being looked at: looked at again right after.
     var liveCardsAgain = false

@@ -14,6 +14,7 @@ struct LiveCardBar: View {
     static let width: CGFloat = 16
 
     private var tint: Color { Palette.account(model.account(card.accountID)?.colorIndex ?? 0) }
+    private var parcels: Int { card.trackingNumbers.count }
 
     var body: some View {
         RoundedRectangle(cornerRadius: Self.width / 2, style: .continuous)
@@ -23,9 +24,20 @@ struct LiveCardBar: View {
                     .clipShape(RoundedRectangle(cornerRadius: Self.width / 2, style: .continuous))
             }
             .overlay(alignment: .top) {
-                LiveCardMark(card: card, size: Self.width - 3, tint: tint, round: true).padding(.top, 1.5)
+                VStack(spacing: 2) {
+                    LiveCardMark(card: card, size: Self.width - 3, tint: tint, round: true)
+                    // Two parcels on one card (an order's, or two boxes on one van): how many.
+                    if parcels > 1 {
+                        Text(verbatim: "\(parcels)")
+                            .font(.system(size: Look.size(8.5), weight: .bold).monospacedDigit())
+                            .foregroundStyle(Paper.panel)
+                            .minimumScaleFactor(0.6)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.top, 1.5)
             }
-            .frame(width: Self.width, height: max(height, Self.width + 4))
+            .frame(width: Self.width, height: max(height, parcels > 1 ? Self.width * 2 + 4 : Self.width + 4))
             .contentShape(Rectangle())
             .onTapGesture { showsCard = true }
             .contextMenu { LiveCardMenu(model: model, card: card) }
@@ -326,6 +338,12 @@ struct LiveCardMenu: View {
         } else if model.isLiveCardMarkedByYou(card) {
             Button(card.doneWord.unmark) { model.markLiveCard(card, done: false) }
         }
+        // Joined by a guess (the day's only order and parcel from the shop): it can be wrong.
+        if card.guessedParcels?.isEmpty == false {
+            Button(String(localized: "Unjoin Parcel", table: "Calendar")) { model.unjoinLiveCard(card) }
+        } else if model.isLiveCardUnjoinedByYou(card) {
+            Button(String(localized: "Join Parcel Again", table: "Calendar")) { model.joinLiveCardAgain(card) }
+        }
         Button(String(localized: "Remove from Calendar", table: "Calendar"), role: .destructive) { model.removeLiveCard(card) }
     }
 }
@@ -343,6 +361,8 @@ struct LiveCardDetail: View {
     /// items open their page.
     var productLinks: [String: URL] = [:]
     @State private var openLists: Set<Int> = []
+    /// A ticket's poster, in place of the logo (`MailModel.liveCardPoster`).
+    @State private var poster: URL?
 
     static let width: CGFloat = 340
     private static let maxHeight: CGFloat = 560
@@ -367,6 +387,10 @@ struct LiveCardDetail: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(width: Self.width)
         .contextMenu { LiveCardMenu(model: model, card: current) }
+        .task(id: card.id + card.title) {
+            guard !inWindow else { return }
+            poster = await model.liveCardPoster(current)
+        }
     }
 
     /// The card's links and its mail, as buttons along the bottom: always in reach, however
@@ -457,8 +481,31 @@ struct LiveCardDetail: View {
         switch block {
         case .header(let title, let status, let subtitle):
             HStack(alignment: .center, spacing: 12) {
-                if let mark { LiveCardMark(card: mark, size: 34, tint: tint) }
+                if let mark {
+                    if let poster {
+                        AsyncImage(url: poster) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                LiveCardMark(card: mark, size: 34, tint: tint)
+                            }
+                        }
+                        .frame(width: 48, height: 72)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Line.hairline))
+                        .accessibilityHidden(true)
+                    } else {
+                        LiveCardMark(card: mark, size: 34, tint: tint)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 3) {
+                    // What it is ("Avengers: Doomsday") over who and what happened, once: the
+                    // header doesn't always say it, and the calendar's bar is cut short.
+                    if mark != nil, let what = Self.what(current, besides: title, status, subtitle) {
+                        Text(verbatim: what)
+                            .font(.system(size: Look.size(15), weight: .semibold))
+                            .foregroundStyle(Ink.primary)
+                    }
                     // "**Amazon** has dispatched your order": who in bold, what happened after it.
                     (Text(verbatim: LiveCardInput.brand(title)).fontWeight(.semibold)
                         + Text(verbatim: status.map { " " + $0 } ?? "").foregroundStyle(Ink.secondary))
@@ -500,12 +547,14 @@ struct LiveCardDetail: View {
             }
         case .list(let title, let rows):
             let open = openLists.contains(index)
+            // "Show 1 more" takes the room of the row it hides: four show as four.
+            let few = rows.count <= 4 ? rows.count : 3
             VStack(alignment: .leading, spacing: 14) {
                 if let title {
                     Text(verbatim: title).font(.system(size: Look.size(11), weight: .medium)).foregroundStyle(Ink.tertiary)
                 }
-                ForEach(Array(rows.prefix(open ? rows.count : 3).enumerated()), id: \.offset) { _, row in linked(row) }
-                if rows.count > 3 {
+                ForEach(Array(rows.prefix(open ? rows.count : few).enumerated()), id: \.offset) { _, row in linked(row) }
+                if rows.count > few {
                     Button {
                         withAnimation(.snappy(duration: 0.2)) { if open { openLists.remove(index) } else { openLists.insert(index) } }
                     } label: {
@@ -514,7 +563,7 @@ struct LiveCardDetail: View {
                                 .font(.system(size: Look.size(9), weight: .bold))
                                 .rotationEffect(.degrees(open ? 180 : 0))
                             Text(verbatim: open ? String(localized: "Show fewer", table: "Calendar")
-                                                : String(localized: "Show \(rows.count - 3) more", table: "Calendar"))
+                                                : String(localized: "Show \(rows.count - few) more", table: "Calendar"))
                         }
                         .font(.system(size: Look.size(12), weight: .medium))
                         .foregroundStyle(Ink.secondary)
@@ -539,6 +588,14 @@ struct LiveCardDetail: View {
             // Links are the buttons at the bottom.
             EmptyView()
         }
+    }
+
+    /// The card's title for the top of its header, or nil when the header says it already.
+    static func what(_ card: LiveCard, besides parts: String?...) -> String? {
+        let title = card.title(.contents)
+        let plain = LiveCard.normalized(title)
+        guard !plain.isEmpty, !parts.compactMap({ $0 }).contains(where: { LiveCard.normalized($0).contains(plain) }) else { return nil }
+        return title
     }
 
     /// A row that opens its product's page when the mail links one.

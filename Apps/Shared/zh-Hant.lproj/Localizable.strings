@@ -1637,3 +1637,5 @@
 "Not delivered to %@ yet" = "尚未送達 %@";
 "Couldn't be delivered to %@" = "無法送達 %@";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "此信箱的已讀回條由 Microsoft 自行傳送。在 Outlook 中將已讀回條設為「詢問我」或「永不」，即可由此設定決定。";
+"Check for Calendar Card" = "檢查行事曆卡片";
+"Looking for a calendar card…" = "正在尋找行事曆卡片…";

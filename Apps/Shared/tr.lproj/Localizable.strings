@@ -1637,3 +1637,5 @@
 "Not delivered to %@ yet" = "%@ adresine henüz teslim edilmedi";
 "Couldn't be delivered to %@" = "%@ adresine teslim edilemedi";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "Microsoft bu posta kutusu için okundu bilgisini kendisi gönderir. Bu ayarın karar vermesi için Outlook'ta okundu bilgisini “Bana sor” ya da “Asla” yapın.";
+"Check for Calendar Card" = "Takvim kartını kontrol et";
+"Looking for a calendar card…" = "Takvim kartı aranıyor…";

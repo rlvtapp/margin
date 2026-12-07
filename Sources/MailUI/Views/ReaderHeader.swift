@@ -193,6 +193,9 @@ struct ReaderMoreMenu: View {
         Divider()
         Button(model.isPinned(thread) ? "Unpin" : "Pin to top") { model.togglePin(thread) }
         Button("Add to Reminders") { model.addToReminders(thread) }
+        if model.makesLiveCards {
+            Button("Check for Calendar Card") { model.recheckLiveCard(thread) }
+        }
         #if os(macOS)
         Button("Add to Notes") { model.addToNotes(thread) }
         #endif

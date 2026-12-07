@@ -1676,3 +1676,5 @@
 "Not delivered to %@ yet" = "%@ részére még nincs kézbesítve";
 "Couldn't be delivered to %@" = "Nem kézbesíthető: %@";
 "Microsoft sends read receipts for this mailbox itself. Set Read receipts to “Ask me” or “Never” in Outlook so this setting decides." = "Ehhez a postafiókhoz a Microsoft maga küld olvasási visszaigazolást. Az Outlookban állítsd az olvasási visszaigazolást „Kérdezzen rá” vagy „Soha” értékre, hogy ez a beállítás döntsön.";
+"Check for Calendar Card" = "Naptárkártya keresése";
+"Looking for a calendar card…" = "Naptárkártya keresése…";

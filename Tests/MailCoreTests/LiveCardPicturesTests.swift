@@ -88,3 +88,47 @@ import Testing
         #expect(links[0].url == "https://www.amazon.nl/gp/r.html?C=1&U=https%3A%2F%2Fwww.amazon.nl%2Fprogress-tracker%2Fpackage")
     }
 }
+
+/// A ticket's poster, from its mail.
+struct LiveCardPosterTests {
+    @Test func findsThePosterByItsAddress() {
+        let html = """
+        <img src="https://s.pathe.fr/media/mail/pathe-chbe-logo-color.png" width="82">
+        <img src="https://s.pathe.nl/qrcode/default/WH64MT8" width="215">
+        <img src="https://media.pathe.nl/movie/alex/HO00002816/poster/lg/4/movie&amp;uuid=E84A181D">
+        """
+        #expect(LiveCardPictures.poster(in: [html])?.absoluteString == "https://media.pathe.nl/movie/alex/HO00002816/poster/lg/4/movie&uuid=E84A181D")
+    }
+
+    @Test func noPosterIsNoPicture() {
+        let html = """
+        <img src="https://s.pathe.fr/qrcode/default/WKFRHGG" width="215">
+        <img src="https://dl.asnapieu.com/binary/public/abc/4989ad50" width="82">
+        <img src="http://example.com/poster.jpg">
+        """
+        #expect(LiveCardPictures.poster(in: [html]) == nil)
+    }
+}
+
+/// A film's poster from Wikipedia, for a ticket whose mail has none.
+struct FilmPosterTests {
+    @Test func theTitleLosesHowItsShown() {
+        #expect(FilmPoster.filmTitle("Avengers: Doomsday OV") == "Avengers: Doomsday")
+        #expect(FilmPoster.filmTitle("Dune: Part Three (IMAX) 3D") == "Dune: Part Three")
+    }
+
+    @Test func onlyTheFilmWithThatTitleIsTaken() throws {
+        let answer = """
+        {"query":{"pages":[
+          {"title":"Avengers: Endgame","index":2,"description":"2019 American superhero film","thumbnail":{"source":"https://upload.wikimedia.org/endgame.jpg"}},
+          {"title":"Avengers: Doomsday","index":1,"description":"Upcoming American superhero film","thumbnail":{"source":"https://upload.wikimedia.org/doomsday.jpg"}},
+          {"title":"Doomsday (band)","index":3,"description":"Band","thumbnail":{"source":"https://upload.wikimedia.org/band.jpg"}}]}}
+        """
+        #expect(FilmPoster.poster(in: Data(answer.utf8), for: "Avengers: Doomsday OV")?.absoluteString == "https://upload.wikimedia.org/doomsday.jpg")
+        #expect(FilmPoster.poster(in: Data(answer.utf8), for: "Rammstein") == nil)
+        let film = #"{"query":{"pages":[{"title":"Wicked (2024 film)","index":1,"description":"2024 film by Jon M. Chu","thumbnail":{"source":"https://upload.wikimedia.org/wicked.jpg"}}]}}"#
+        #expect(FilmPoster.poster(in: Data(film.utf8), for: "Wicked") != nil)
+        let museum = #"{"query":{"pages":[{"title":"Rijksmuseum","index":1,"description":"Dutch national museum","thumbnail":{"source":"https://upload.wikimedia.org/r.jpg"}}]}}"#
+        #expect(FilmPoster.poster(in: Data(museum.utf8), for: "Rijksmuseum") == nil)
+    }
+}

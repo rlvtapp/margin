@@ -182,3 +182,6 @@
 "You marked it done" = "Késznek jelölted";
 "You marked it not done" = "Nem késznek jelölted";
 "Collected" = "Átvéve";
+"Unjoin Parcel" = "Csomag leválasztása";
+"Join Parcel Again" = "Csomag újra összekapcsolása";
+"Package %lld" = "%lld. csomag";

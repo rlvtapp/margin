@@ -1,0 +1,5 @@
+/* Margin 2026.12.13 release titles and descriptions. */
+"Margin no longer quits when Outlook is busy while your mail syncs in the background." = "Margin ne se ferme plus lorsqu'Outlook est surchargé pendant la synchronisation de vos mails en arrière-plan.";
+"One card per box" = "Une carte par colis";
+"Orders that arrive in one box, and a parcel with the order it belongs to, now share one card on your calendar." = "Les commandes livrées dans un même colis, et un colis avec la commande à laquelle il appartient, partagent désormais une seule carte dans votre calendrier.";
+"Outlook syncs steadily" = "Outlook se synchronise sans accroc";

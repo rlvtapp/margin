@@ -1,0 +1,5 @@
+/* Margin 2026.12.13 release titles and descriptions. */
+"Margin no longer quits when Outlook is busy while your mail syncs in the background." = "백그라운드에서 메일을 동기화하는 중 Outlook이 바쁠 때도 Margin이 더 이상 종료되지 않습니다.";
+"One card per box" = "상자마다 카드 하나";
+"Orders that arrive in one box, and a parcel with the order it belongs to, now share one card on your calendar." = "한 상자로 오는 주문들, 그리고 택배와 그 주문이 이제 캘린더에서 카드 하나로 함께 표시됩니다.";
+"Outlook syncs steadily" = "Outlook 동기화가 안정적으로";

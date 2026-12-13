@@ -1,0 +1,5 @@
+/* Margin 2026.12.13 release titles and descriptions. */
+"Margin no longer quits when Outlook is busy while your mail syncs in the background." = "バックグラウンドでメールを同期中に Outlook が混み合っていても、Margin が終了しなくなりました。";
+"One card per box" = "1つの箱に1枚のカード";
+"Orders that arrive in one box, and a parcel with the order it belongs to, now share one card on your calendar." = "同じ箱で届く注文や、荷物とその注文が、カレンダー上で1枚のカードにまとまるようになりました。";
+"Outlook syncs steadily" = "Outlook の同期が安定";

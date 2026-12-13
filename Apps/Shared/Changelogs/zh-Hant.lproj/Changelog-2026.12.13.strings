@@ -1,0 +1,5 @@
+/* Margin 2026.12.13 release titles and descriptions. */
+"Margin no longer quits when Outlook is busy while your mail syncs in the background." = "在背景同步郵件時，即使 Outlook 忙碌，Margin 也不會再結束。";
+"One card per box" = "一個箱子一張卡片";
+"Orders that arrive in one box, and a parcel with the order it belongs to, now share one card on your calendar." = "同一箱送達的訂單，以及包裹和它所屬的訂單，現在會在行事曆上合併為一張卡片。";
+"Outlook syncs steadily" = "Outlook 同步更穩定";

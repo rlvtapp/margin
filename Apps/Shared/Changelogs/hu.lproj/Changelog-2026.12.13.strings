@@ -1,0 +1,5 @@
+/* Margin 2026.12.13 release titles and descriptions. */
+"Margin no longer quits when Outlook is busy while your mail syncs in the background." = "A Margin már nem lép ki, ha az Outlook túlterhelt, miközben a leveleid a háttérben szinkronizálódnak.";
+"One card per box" = "Egy kártya dobozonként";
+"Orders that arrive in one box, and a parcel with the order it belongs to, now share one card on your calendar." = "Az egy dobozban érkező rendelések, illetve egy csomag a hozzá tartozó rendeléssel, most egy kártyán jelennek meg a naptáradban.";
+"Outlook syncs steadily" = "Az Outlook megbízhatóan szinkronizál";

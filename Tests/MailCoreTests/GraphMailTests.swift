@@ -242,6 +242,25 @@ private struct FixedToken: CredentialSource {
         #expect(sent.withLock { $0 } == [["m1", "m2"], ["m2"]])
     }
 
+    /// A batch answer whose body isn't JSON comes as a base64 string (or anything else): read, not a crash.
+    @Test func nonJSONBatchBodiesAreRead() async throws {
+        GraphMailProvider.batchWaitScale = 0
+        let send: @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse) = { request in
+            let body = Data(#"""
+            {"responses":[{"id":"m1","status":503,"body":"U2VydmljZSBVbmF2YWlsYWJsZQ=="},
+                          {"id":"m2","status":502,"body":"Bad Gateway"},
+                          {"id":"m3","status":500,"body":null},{"id":"m4","status":500,"body":7}]}
+            """#.utf8)
+            return (body, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!)
+        }
+        let graph = try GraphMailProvider(account: Self.me, credentials: FixedToken(), send: send)
+        let items = ["m1", "m2", "m3", "m4"].map { GraphBatchItem(id: $0, method: "PATCH", url: "/me/messages/\($0)", body: ["isRead": true]) }
+        let answers = try await graph.batch(items)
+        #expect(answers["m1"].map { String(decoding: $0.body, as: UTF8.self) } == "Service Unavailable")
+        #expect(answers["m2"].map { String(decoding: $0.body, as: UTF8.self) } == "Bad Gateway")
+        #expect(answers["m3"]?.body.isEmpty == true && answers["m4"]?.body.isEmpty == true)
+    }
+
     @Test func trashMovesToDeletedItemsAndDeletesWhatsAlreadyThere() async throws {
         let fake = try foldersFake()
         fake.on("POST", "/$batch", body: "destinationId", json: #"{"responses":[{"id":"m1","status":201,"body":{}}]}"#)

@@ -712,8 +712,7 @@ public actor GraphMailProvider: MailProvider {
             for response in responses {
                 guard let id = response["id"] as? String else { continue }
                 let status = response["status"] as? Int ?? 500
-                let body = response["body"].flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
-                answers[id] = (status, body)
+                answers[id] = (status, Self.batchBody(response["body"]))
                 if Self.isBusy(status), let headers = response["headers"] as? [String: Any],
                    let wait = headers.first(where: { $0.key.caseInsensitiveCompare("Retry-After") == .orderedSame })?.value,
                    let seconds = (wait as? NSNumber)?.doubleValue ?? (wait as? String).flatMap(Double.init) {
@@ -722,6 +721,18 @@ public actor GraphMailProvider: MailProvider {
             }
         }
         return (answers, retryAfter)
+    }
+
+    /// One answer's body as bytes. Graph gives a body that isn't JSON (a plain-text 503, say) as a
+    /// base64 string; JSONSerialization raises an exception, not an error, for anything but an
+    /// object or array, so only those go through it (a 2026.12.6 crash).
+    static func batchBody(_ body: Any?) -> Data {
+        switch body {
+        case let text as String: Data(base64Encoded: text) ?? Data(text.utf8)
+        case let body? where JSONSerialization.isValidJSONObject(body):
+            (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
+        default: Data()
+        }
     }
 }
 
